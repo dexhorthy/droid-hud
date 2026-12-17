@@ -11,7 +11,7 @@ enum OverworldMode {
 
 private typealias OW = OverworldLayout
 
-private func owColour(_ s: ModeStatus) -> Color { s == .waiting ? DS.accent : DS.status(s) }
+private func owColour(_ s: ModeStatus, _ pal: DS.Palette) -> Color { s == .waiting ? pal.accent : pal.status(s) }
 
 /// Time for walking sprites, kept to a whole number of steps so the wrap never jumps.
 private func owTime(_ d: Date) -> Double {
@@ -19,6 +19,7 @@ private func owTime(_ d: Date) -> Double {
 }
 
 struct OverworldView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -27,8 +28,8 @@ struct OverworldView: View {
         Group {
             if towns.isEmpty {
                 VStack(spacing: DS.space(2)) {
-                    Image(systemName: "map").font(.system(size: 18, weight: .light)).foregroundStyle(DS.textFaint)
-                    Text("No towns yet").dsLabel(DS.textFaint, size: 9)
+                    Image(systemName: "map").font(.system(size: 18, weight: .light)).foregroundStyle(pal.faint)
+                    Text("No towns yet").dsLabel(pal.faint, size: 9, in: pal)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -41,7 +42,7 @@ struct OverworldView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func map(_ towns: [OW.Town], minCell: CGSize) -> some View {
@@ -93,12 +94,13 @@ struct OverworldView: View {
 
 /// "+3 towns · 2 need you" under a map that could not show every town.
 struct OverworldOverflow: View {
+    @Environment(\.modePalette) private var pal
     let hidden: [OverworldLayout.Town]
     var body: some View {
         let waiting = hidden.reduce(0) { $0 + $1.count(.waiting) }
         HStack(spacing: DS.space(2)) {
-            Text("+\(hidden.count) town\(hidden.count == 1 ? "" : "s")").dsLabel(DS.textFaint, size: 9)
-            if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
+            Text("+\(hidden.count) town\(hidden.count == 1 ? "" : "s")").dsLabel(pal.faint, size: 9, in: pal)
+            if waiting > 0 { Text("\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal) }
         }
         .help(hidden.map(\.name).joined(separator: ", "))
     }
@@ -107,6 +109,7 @@ struct OverworldOverflow: View {
 // MARK: - Town
 
 struct OverworldTownView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let town: OverworldLayout.Town
     @Binding var hovered: String?
@@ -114,12 +117,12 @@ struct OverworldTownView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DS.space(2)) {
-                Text(town.name).dsLabel(town.isWilds ? DS.textFaint : DS.textDim, size: 9).lineLimit(1).truncationMode(.tail)
+                Text(town.name).dsLabel(town.isWilds ? pal.faint : pal.text2, size: 9, in: pal).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 if town.count(.waiting) > 0 {
-                    Text("\(town.count(.waiting)) ?").font(DS.Typeface.micro).foregroundStyle(DS.accent).fixedSize()
+                    Text("\(town.count(.waiting)) ?").font(pal.mono(9)).foregroundStyle(pal.accent).fixedSize()
                 }
-                Text("\(town.droids.count)").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(DS.textFaint).fixedSize()
+                Text("\(town.droids.count)").font(pal.mono(9)).monospacedDigit().foregroundStyle(pal.faint).fixedSize()
             }
             .padding(.horizontal, DS.space(2))
             .frame(height: 18)
@@ -150,9 +153,9 @@ struct OverworldTownView: View {
                 .help(hovered.flatMap { id in town.droids.first { $0.id == id } }.map { "\($0.title) · \($0.status.label)" } ?? town.name)
             }
         }
-        .background(DS.surface)
+        .background(pal.surface)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(pal.line, lineWidth: DS.Stroke.line))
     }
 
     /// Glyph scale: 1 in small towns, up to 2 in big ones so a large map is not mostly empty.
@@ -172,11 +175,11 @@ struct OverworldTownView: View {
         road.move(to: pt(.house2)); road.addLine(to: pt(.gate))
         road.move(to: pt(.house3)); road.addLine(to: pt(.gate))
         road.move(to: pt(.sign)); road.addLine(to: pt(.house1)); road.addLine(to: pt(.inn))
-        g.stroke(road, with: .color(DS.line), style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [2, 3]))
+        g.stroke(road, with: .color(pal.line), style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [2, 3]))
 
-        for h in OW.houses { house(g, at: pt(h), w: 14 * k, h: 9 * k, colour: DS.lineStrong) }
-        house(g, at: pt(.inn), w: 20 * k, h: 11 * k, colour: town.count(.idle) > 0 ? DS.textDim : DS.lineStrong)
-        g.draw(Text("INN").font(DS.mono(7 * k)).foregroundColor(DS.textFaint), at: CGPoint(x: pt(.inn).x - 13 * k, y: pt(.inn).y + 2 * k), anchor: .trailing)
+        for h in OW.houses { house(g, at: pt(h), w: 14 * k, h: 9 * k, colour: pal.lineStrong) }
+        house(g, at: pt(.inn), w: 20 * k, h: 11 * k, colour: town.count(.idle) > 0 ? pal.text2 : pal.lineStrong)
+        g.draw(Text("INN").font(pal.mono(7 * k)).foregroundColor(pal.faint), at: CGPoint(x: pt(.inn).x - 13 * k, y: pt(.inn).y + 2 * k), anchor: .trailing)
         sign(g, at: pt(.sign), lit: town.count(.waiting) > 0, k: k)
         ruin(g, at: pt(.ruin), lit: town.count(.error) > 0, k: k)
         gate(g, at: pt(.gate), k: k)
@@ -187,15 +190,15 @@ struct OverworldTownView: View {
             guard let p = place.overflowLabel[l] else { continue }
             if l == .square {
                 // More walkers than the town shows: one badge with how many more are working.
-                let label = g.resolve(Text("+\(n)").font(DS.mono(8 * k)).foregroundColor(DS.status(.working)))
+                let label = g.resolve(Text("+\(n)").font(pal.mono(8 * k)).foregroundColor(pal.status(.working)))
                 let sz = label.measure(in: CGSize(width: 100, height: 40))
                 let box = CGRect(x: p.x - sz.width / 2 - 4 * k, y: p.y - sz.height / 2 - 2 * k, width: sz.width + 8 * k, height: sz.height + 4 * k)
-                g.fill(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(DS.surface))
-                g.stroke(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(DS.status(.working)), lineWidth: DS.Stroke.line)
+                g.fill(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(pal.surface))
+                g.stroke(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(pal.status(.working)), lineWidth: DS.Stroke.line)
                 g.draw(label, at: p)
                 continue
             }
-            g.draw(Text("+\(n)").font(DS.mono(8 * k)).foregroundColor(l == .sign ? DS.accent : DS.textFaint),
+            g.draw(Text("+\(n)").font(pal.mono(8 * k)).foregroundColor(l == .sign ? pal.accent : pal.faint),
                    at: p, anchor: l == .gate && p.x < pt(.gate).x ? .trailing : .leading)
         }
     }
@@ -205,25 +208,25 @@ struct OverworldTownView: View {
         var roof = Path()
         roof.move(to: CGPoint(x: body.minX - 2, y: body.minY)); roof.addLine(to: CGPoint(x: c.x, y: body.minY - h * 0.6))
         roof.addLine(to: CGPoint(x: body.maxX + 2, y: body.minY))
-        g.fill(Path(body), with: .color(DS.surface2))
+        g.fill(Path(body), with: .color(pal.hover))
         g.stroke(Path(body), with: .color(colour), lineWidth: DS.Stroke.line)
         g.stroke(roof, with: .color(colour), lineWidth: DS.Stroke.line)
         g.stroke(Path(CGRect(x: c.x - w * 0.11, y: body.maxY - h * 0.44, width: w * 0.22, height: h * 0.44)), with: .color(colour), lineWidth: DS.Stroke.hairline)
     }
 
     private func sign(_ g: GraphicsContext, at c: CGPoint, lit: Bool, k: CGFloat) {
-        let colour = lit ? DS.accent : DS.lineStrong
+        let colour = lit ? pal.accent : pal.lineStrong
         var post = Path(); post.move(to: CGPoint(x: c.x, y: c.y - 2 * k)); post.addLine(to: CGPoint(x: c.x, y: c.y + 8 * k))
         g.stroke(post, with: .color(colour), lineWidth: DS.Stroke.line)
         let board = CGRect(x: c.x - 6 * k, y: c.y - 11 * k, width: 12 * k, height: 9 * k)
-        g.fill(Path(board), with: .color(DS.surface2))
+        g.fill(Path(board), with: .color(pal.hover))
         g.stroke(Path(board), with: .color(colour), lineWidth: DS.Stroke.line)
-        g.draw(Text("?").font(DS.mono(8 * k)).foregroundColor(lit ? DS.accent : DS.textFaint), at: CGPoint(x: board.midX, y: board.midY))
+        g.draw(Text("?").font(pal.mono(8 * k)).foregroundColor(lit ? pal.accent : pal.faint), at: CGPoint(x: board.midX, y: board.midY))
     }
 
     /// A cracked floor tile: where droids that hit an error lie.
     private func ruin(_ g: GraphicsContext, at c: CGPoint, lit: Bool, k: CGFloat) {
-        let colour = lit ? DS.status(.error) : DS.line
+        let colour = lit ? pal.status(.error) : pal.line
         let tile = CGRect(x: c.x - 7 * k, y: c.y - 7 * k, width: 14 * k, height: 14 * k)
         g.stroke(Path(tile), with: .color(colour), lineWidth: DS.Stroke.line)
         var crack = Path()
@@ -238,11 +241,11 @@ struct OverworldTownView: View {
             p.move(to: CGPoint(x: c.x + dx, y: c.y)); p.addLine(to: CGPoint(x: c.x + dx, y: c.y - 11 * k))
         }
         p.move(to: CGPoint(x: c.x - 9 * k, y: c.y - 11 * k)); p.addLine(to: CGPoint(x: c.x + 9 * k, y: c.y - 11 * k))
-        g.stroke(p, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+        g.stroke(p, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
     }
 
     private func sprite(_ g: GraphicsContext, _ s: OW.Sprite, k: CGFloat) {
-        let c = s.position, col = owColour(s.status)
+        let c = s.position, col = owColour(s.status, pal)
         if s.status == .error {
             var x = Path()
             x.move(to: CGPoint(x: c.x - 3 * k, y: c.y - 3 * k)); x.addLine(to: CGPoint(x: c.x + 3 * k, y: c.y + 3 * k))
@@ -255,7 +258,7 @@ struct OverworldTownView: View {
             g.fill(Path(roundedRect: CGRect(x: c.x - 2.5 * k, y: c.y - 1.5 * k, width: 5 * k, height: bodyH), cornerRadius: k), with: .color(col))
         }
         if s.id == hovered {
-            g.stroke(Path(ellipseIn: CGRect(x: c.x - 6 * k, y: c.y - 8 * k, width: 12 * k, height: 12 * k)), with: .color(DS.text), lineWidth: DS.Stroke.line)
+            g.stroke(Path(ellipseIn: CGRect(x: c.x - 6 * k, y: c.y - 8 * k, width: 12 * k, height: 12 * k)), with: .color(pal.text), lineWidth: DS.Stroke.line)
         }
     }
 }
@@ -264,12 +267,13 @@ struct OverworldTownView: View {
 
 /// One row of towns: name, a "?" count when someone waits, and a dot per droid.
 struct OverworldStrip: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let towns: [OverworldLayout.Town]
 
     var body: some View {
         HStack(spacing: DS.space(3)) {
-            Image(systemName: "map").font(.system(size: 11, weight: .light)).foregroundStyle(DS.textFaint)
+            Image(systemName: "map").font(.system(size: 11, weight: .light)).foregroundStyle(pal.faint)
             ViewThatFits(in: .horizontal) {
                 ForEach((1...max(1, towns.count)).reversed(), id: \.self) { n in
                     row(Array(towns.prefix(n)), hidden: towns.count - n)
@@ -285,11 +289,11 @@ struct OverworldStrip: View {
             ForEach(shown, id: \.name) { t in
                 Button { if let d = t.droids.max(by: { $0.status.urgency < $1.status.urgency }) { ctx.open(d.id) } } label: {
                     HStack(spacing: DS.space(1)) {
-                        Text(t.name).dsLabel(DS.textDim, size: 9).lineLimit(1).fixedSize()
-                        if t.count(.waiting) > 0 { Text("\(t.count(.waiting)) ?").font(DS.Typeface.micro).foregroundStyle(DS.accent).fixedSize() }
+                        Text(t.name).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1).fixedSize()
+                        if t.count(.waiting) > 0 { Text("\(t.count(.waiting)) ?").font(pal.mono(9)).foregroundStyle(pal.accent).fixedSize() }
                         HStack(spacing: 2) {
                             ForEach(t.droids.prefix(10), id: \.id) { d in
-                                Circle().fill(owColour(d.status)).frame(width: 4, height: 4)
+                                Circle().fill(owColour(d.status, pal)).frame(width: 4, height: 4)
                             }
                         }
                     }
@@ -297,7 +301,7 @@ struct OverworldStrip: View {
                 .buttonStyle(.plain)
                 .help("\(t.name) · \(OverworldLayout.summary(t))")
             }
-            if hidden > 0 { Text("+\(hidden)").dsLabel(DS.textFaint, size: 9).fixedSize() }
+            if hidden > 0 { Text("+\(hidden)").dsLabel(pal.faint, size: 9, in: pal).fixedSize() }
         }
         .fixedSize()
     }
