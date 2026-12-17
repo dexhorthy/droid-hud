@@ -339,7 +339,7 @@ private struct HUDSettings: View {
                     }
                 }
                 LabeledContent("Opacity") {
-                    Slider(value: $store.settings.hudOpacity, in: 0.35...1.0)
+                    Slider(value: $store.settings.hudOpacity, in: HUDOpacity.range)
                     Text(HUDFormat.percent(store.settings.hudOpacity)).monospacedDigit().frame(width: 44)
                 }
                 Picker("View", selection: $store.settings.hudModeId) {
