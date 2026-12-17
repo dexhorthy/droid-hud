@@ -67,8 +67,10 @@ final class AttractController: ObservableObject {
     private func tick() {
         guard let store, var c = cycle else { return }
         let now = Date()
-        let pool = AttractCycle.pool(modes: ModeRegistry.modes.map { ($0.id, $0.sizes) },
-                                     favorites: store.settings.attract.modeIds, sizeClass: sizeClass)
+        let favorites = store.settings.attract.modeIds
+        // With no picks it cycles the featured views; picks can include any view, "More views" too.
+        let pool = AttractCycle.pool(modes: (favorites.isEmpty ? ModeRegistry.featured : ModeRegistry.modes).map { ($0.id, $0.sizes) },
+                                     favorites: favorites, sizeClass: sizeClass)
         let decision = c.tick(at: now, current: store.currentMode.id, pool: pool,
                               waitingNow: Self.waiting(in: store), interval: store.settings.attract.effectiveInterval)
         cycle = c
@@ -138,7 +140,7 @@ struct AttractMenuItems: View {
             ForEach(AttractSettings.intervalChoices, id: \.self) { Text("\(Int($0)) seconds").tag($0) }
         }
         Menu("Cycle through") {
-            Toggle("All views", isOn: Binding(get: { favorites.isEmpty },
+            Toggle("Featured views", isOn: Binding(get: { favorites.isEmpty },
                                               set: { if $0 { store.settings.attract.modeIds = [] } }))
             Divider()
             ForEach(ModeRegistry.modes) { mode in

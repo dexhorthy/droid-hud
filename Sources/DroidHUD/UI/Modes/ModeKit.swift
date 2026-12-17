@@ -77,6 +77,19 @@ extension ModeRegistry {
 
     static var ids: [String] { modes.map(\.id) }
 
+    /// The shortlist and utility views, in switcher order; see `ModeShortlist`.
+    static var featured: [ModeDescriptor] {
+        let byId = Dictionary(modes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ModeShortlist.split(ids).featured.compactMap { byId[$0] }
+    }
+    /// Every other view, listed under "More views".
+    static var more: [ModeDescriptor] {
+        let featured = Set(ModeShortlist.featured)
+        return modes.filter { !featured.contains($0.id) }
+    }
+    /// What ⌘[ / ⌘] step through and ⌘1–⌘9 pick from.
+    static var switcherIds: [String] { featured.map(\.id) }
+
     /// The mode with this id, or the default (then the first) when it isn't registered.
     static func mode(_ id: String?) -> ModeDescriptor {
         let list = modes

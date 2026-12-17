@@ -32,13 +32,13 @@ extension HUDStore {
 
     func stepMode(by delta: Int) {
         attract.interact()
-        if let next = ModeSelection.step(currentMode.id, ids: ModeRegistry.ids, by: delta) { settings.hudModeId = next }
+        if let next = ModeSelection.step(currentMode.id, ids: ModeRegistry.switcherIds, by: delta) { settings.hudModeId = next }
     }
 
     /// Select the n-th registered mode (1-based, for ⌘1–⌘9).
     func selectMode(number n: Int) {
         attract.interact()
-        let ids = ModeRegistry.ids
+        let ids = ModeRegistry.switcherIds
         if n >= 1 && n <= ids.count { settings.hudModeId = ids[n - 1] }
     }
 }
@@ -82,28 +82,36 @@ struct ModeHost: View {
     }
 }
 
-/// The view switcher: a menu button listing every mode by category, plus window size presets.
+/// The view switcher: the shortlist and utility views up front, every other view under "More views",
+/// plus window size presets.
 struct ModeSwitcherMenu: View {
     @EnvironmentObject var store: HUDStore
     var tint: Color = DS.textDim
 
     var body: some View {
         let current = store.currentMode
-        let modes = ModeRegistry.modes
+        let featured = ModeRegistry.featured
+        let shortlist = Set(ModeShortlist.shortlist)
+        let more = ModeRegistry.more
         Menu {
-            ForEach(ModeCategory.allCases, id: \.self) { category in
-                let inCategory = modes.enumerated().filter { $0.element.category == category }
-                if !inCategory.isEmpty {
-                    Section(category.label) {
-                        ForEach(inCategory, id: \.element.id) { pair in
-                            let index = pair.offset, mode = pair.element
-                            Button {
-                                store.selectMode(mode.id)
-                            } label: {
-                                Label(index < 9 ? "\(mode.name)  ⌘\(index + 1)" : mode.name,
-                                      systemImage: mode.id == current.id ? "checkmark" : mode.symbol)
+            Section("Views") {
+                ForEach(Array(featured.enumerated()).filter { shortlist.contains($0.element.id) }, id: \.element.id) { pair in
+                    item(pair.element, shortcut: pair.offset < 9 ? pair.offset + 1 : nil, current: current)
+                }
+            }
+            Section("Utilities") {
+                ForEach(Array(featured.enumerated()).filter { !shortlist.contains($0.element.id) }, id: \.element.id) { pair in
+                    item(pair.element, shortcut: pair.offset < 9 ? pair.offset + 1 : nil, current: current)
+                }
+            }
+            if !more.isEmpty {
+                Menu("More views") {
+                    ForEach(ModeCategory.allCases, id: \.self) { category in
+                        let inCategory = more.filter { $0.category == category }
+                        if !inCategory.isEmpty {
+                            Section(category.label) {
+                                ForEach(inCategory) { item($0, shortcut: nil, current: current) }
                             }
-                            .help(mode.blurb)
                         }
                     }
                 }
@@ -127,6 +135,16 @@ struct ModeSwitcherMenu: View {
         .foregroundStyle(tint)
         .help("View: \(current.name) (⌘[ / ⌘] to switch)")
         .accessibilityLabel("Switch view, current view \(current.name)")
+    }
+
+    private func item(_ mode: ModeDescriptor, shortcut: Int?, current: ModeDescriptor) -> some View {
+        Button {
+            store.selectMode(mode.id)
+        } label: {
+            Label(shortcut.map { "\(mode.name)  ⌘\($0)" } ?? mode.name,
+                  systemImage: mode.id == current.id ? "checkmark" : mode.symbol)
+        }
+        .help(mode.blurb)
     }
 }
 
