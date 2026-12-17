@@ -206,12 +206,15 @@ public enum RadarLayout {
         return RadarPicture(scale: scale, sectors: sectors, plots: plots)
     }
 
-    /// Ids that carry a title on the scope: every droid in `needsYou`, then the `nearest`
-    /// freshest others (smallest range first, ties by id).
-    public static func labelled(_ plots: [RadarPlot], needsYou: Set<String>, nearest: Int) -> [String] {
-        let urgent = plots.filter { needsYou.contains($0.id) }.sorted { ($0.range, $0.id) < ($1.range, $1.id) }
-        let fresh = plots.filter { !needsYou.contains($0.id) }.sorted { ($0.range, $0.id) < ($1.range, $1.id) }
-        return urgent.map(\.id) + fresh.prefix(max(0, nearest)).map(\.id)
+    /// Ids that carry a title on the scope, in placement order: every droid in `needsYou`, then
+    /// every droid in `errors`, then the `nearest` freshest others (smallest range first, ties by id).
+    public static func labelled(_ plots: [RadarPlot], needsYou: Set<String>, errors: Set<String> = [],
+                                nearest: Int) -> [String] {
+        let order: (RadarPlot, RadarPlot) -> Bool = { ($0.range, $0.id) < ($1.range, $1.id) }
+        let urgent = plots.filter { needsYou.contains($0.id) }.sorted(by: order)
+        let failed = plots.filter { errors.contains($0.id) && !needsYou.contains($0.id) }.sorted(by: order)
+        let fresh = plots.filter { !needsYou.contains($0.id) && !errors.contains($0.id) }.sorted(by: order)
+        return urgent.map(\.id) + failed.map(\.id) + fresh.prefix(max(0, nearest)).map(\.id)
     }
 
     /// The droid the callout should show, and why. `nil` when there are no droids.
@@ -232,37 +235,54 @@ public enum RadarLayout {
         return freshest(droids).map { ($0.id, .latest) }
     }
 
-    /// Places blip labels beside their blips. Each label tries the outward side first, then the
-    /// inward side, each level with its blip and then a step above or below. A label may not
-    /// leave `bounds`, overlap a `reserved` rect (rim and ring labels), another label, or any blip
-    /// in `obstacles`. A label with nowhere to go is dropped, unless it is `forced` (the hovered
-    /// droid), which takes its first candidate anyway. Placed labels moved more than `leaderAfter`
-    /// from their blip ask for a leader line.
+    /// Places blip labels so each one starts at its blip and grows outward, away from the hub:
+    /// to the right of blips on the right half and to the left of blips on the left half. When
+    /// that spot is taken, the label tries a row above or below, then spots further out along
+    /// the blip's own bearing (with a leader). A label never crosses to the other side of the
+    /// centre or over the hub, and may not leave `bounds`, overlap a `reserved` rect (rim and ring
+    /// labels), another label, or any blip in `obstacles`. A label with nowhere to go is dropped,
+    /// unless it is `forced` (the hovered droid), which takes its first outward candidate anyway.
     public static func placeLabels(_ requests: [RadarLabelRequest], reserved: [CGRect], obstacles: [CGPoint],
-                                   bounds: CGRect, gap: CGFloat = 7, leaderAfter: CGFloat = 24) -> [RadarLabelPlacement] {
+                                   bounds: CGRect, center: CGPoint, hubRadius: CGFloat,
+                                   gap: CGFloat = 7, leaderAfter: CGFloat = 24) -> [RadarLabelPlacement] {
         var taken = reserved
         var out: [RadarLabelPlacement] = []
+        let hub = CGRect(x: center.x - hubRadius, y: center.y - hubRadius, width: hubRadius * 2, height: hubRadius * 2)
         for r in requests {
             let w = r.size.width, h = r.size.height, step = h + 3
-            var candidates: [(rect: CGRect, shift: CGFloat)] = []
-            for right in [r.outwardRight, !r.outwardRight] {
-                for dy in [0, -step, step, -2 * step, 2 * step, -3 * step, 3 * step] {
-                    let x = right ? r.anchor.x + gap : r.anchor.x - gap - w
-                    candidates.append((CGRect(x: x, y: r.anchor.y + dy - h / 2, width: w, height: h), abs(dy)))
+            let dx = r.anchor.x - center.x, dy = r.anchor.y - center.y
+            let len = max(hypot(dx, dy), 0.001)
+            let dir = len > 0.5 ? CGPoint(x: dx / len, y: dy / len) : CGPoint(x: r.outwardRight ? 1 : -1, y: 0)
+            var candidates: [CGRect] = []
+            for k in 0...4 {
+                let q = CGPoint(x: r.anchor.x + dir.x * CGFloat(k) * 16, y: r.anchor.y + dir.y * CGFloat(k) * 16)
+                for row in [0, -step, step] {
+                    let x = r.outwardRight ? q.x + gap : q.x - gap - w
+                    candidates.append(CGRect(x: x, y: q.y + row - h / 2, width: w, height: h))
                 }
             }
+            let outward: (CGRect) -> Bool = { rect in
+                (r.outwardRight ? rect.minX >= center.x : rect.maxX <= center.x) && !rect.intersects(hub)
+            }
             let fits: (CGRect) -> Bool = { rect in
-                bounds.contains(rect)
+                bounds.contains(rect) && outward(rect)
                     && !taken.contains { $0.intersects(rect) }
                     && !obstacles.contains { rect.contains($0) }
             }
-            guard let pick = candidates.first(where: { fits($0.rect) }) ?? (r.forced ? candidates.first : nil) else { continue }
-            taken.append(pick.rect)
-            out.append(RadarLabelPlacement(id: r.id, rect: pick.rect, leader: pick.shift > leaderAfter))
+            let fallback = r.forced ? (candidates.first(where: outward) ?? candidates.first) : nil
+            guard let pick = candidates.first(where: fits) ?? fallback else { continue }
+            taken.append(pick)
+            let near = nearestPoint(on: pick, to: r.anchor)
+            out.append(RadarLabelPlacement(id: r.id, rect: pick,
+                                           leader: hypot(near.x - r.anchor.x, near.y - r.anchor.y) > leaderAfter))
         }
         return out
     }
 
+    /// The point of `rect` closest to `p` (where a leader from `p` should end).
+    public static func nearestPoint(on rect: CGRect, to p: CGPoint) -> CGPoint {
+        CGPoint(x: min(max(p.x, rect.minX), rect.maxX), y: min(max(p.y, rect.minY), rect.maxY))
+    }
     /// Ids that are new in `new` or whose value changed since `old`.
     public static func changed(from old: [String: String], to new: [String: String]) -> Set<String> {
         Set(new.compactMap { old[$0.key] == $0.value ? nil : $0.key })

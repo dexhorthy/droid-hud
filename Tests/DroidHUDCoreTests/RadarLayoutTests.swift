@@ -112,10 +112,12 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarLayout.sectorWidths([5]).first!, RadarLayout.twoPi, accuracy: 1e-9)
     }
 
-    func testLabelsNeverOverlapEachOtherRimLabelsOrBlips() {
+    func testLabelsGrowOutwardAndNeverOverlapEachOtherRimLabelsOrBlips() {
         var rng = SystemRandomNumberGenerator()
         let bounds = CGRect(x: 0, y: 0, width: 296, height: 330)
         let c = CGPoint(x: 148, y: 165)
+        let hubR: CGFloat = 130 * 0.12
+        let hub = CGRect(x: c.x - hubR, y: c.y - hubR, width: hubR * 2, height: hubR * 2)
         for _ in 0..<50 {
             let blips = (0..<26).map { _ in
                 RadarLayout.point(bearing: Double.random(in: 0..<RadarLayout.twoPi, using: &rng),
@@ -129,29 +131,62 @@ final class RadarLayoutTests: XCTestCase {
                 RadarLabelRequest(id: "\(i)", anchor: p, size: CGSize(width: CGFloat.random(in: 40...150, using: &rng), height: 15),
                                   outwardRight: p.x >= c.x)
             }
-            let placed = RadarLayout.placeLabels(Array(reqs), reserved: reserved, obstacles: blips, bounds: bounds)
+            let placed = RadarLayout.placeLabels(Array(reqs), reserved: reserved, obstacles: blips, bounds: bounds,
+                                                 center: c, hubRadius: hubR)
             for (i, a) in placed.enumerated() {
                 XCTAssertTrue(bounds.contains(a.rect))
                 for r in reserved { XCTAssertFalse(a.rect.intersects(r)) }
                 for b in placed[(i + 1)...] { XCTAssertFalse(a.rect.intersects(b.rect)) }
                 for p in blips { XCTAssertFalse(a.rect.contains(p)) }
-                // Each label stays beside its own blip.
-                let anchor = reqs.first { $0.id == a.id }!.anchor
-                XCTAssertLessThanOrEqual(abs(a.rect.midY - anchor.y), 3 * 18 + 1)
-                XCTAssertLessThanOrEqual(min(abs(a.rect.minX - anchor.x), abs(a.rect.maxX - anchor.x)), 8)
-                XCTAssertEqual(a.leader, abs(a.rect.midY - anchor.y) > 24)
+                let req = reqs.first { $0.id == a.id }!
+                // On its blip's side of the centre line, clear of the hub, growing away from the blip.
+                XCTAssertFalse(a.rect.intersects(hub))
+                if req.outwardRight {
+                    XCTAssertGreaterThanOrEqual(a.rect.minX, c.x)
+                    XCTAssertGreaterThan(a.rect.minX, req.anchor.x)
+                } else {
+                    XCTAssertLessThanOrEqual(a.rect.maxX, c.x)
+                    XCTAssertLessThan(a.rect.maxX, req.anchor.x)
+                }
+                // Never further from the hub's side than the blip: the label's nearest edge is not closer to the centre.
+                let near = RadarLayout.nearestPoint(on: a.rect, to: req.anchor)
+                let d = hypot(near.x - req.anchor.x, near.y - req.anchor.y)
+                XCTAssertLessThanOrEqual(d, 4 * 16 + 18 + 8)
+                XCTAssertEqual(a.leader, d > 24)
             }
         }
+    }
+
+    func testLabelPrefersTheSpotRightBesideItsBlip() {
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let c = CGPoint(x: 150, y: 150)
+        let right = RadarLabelRequest(id: "r", anchor: CGPoint(x: 200, y: 120), size: CGSize(width: 60, height: 14), outwardRight: true)
+        let left = RadarLabelRequest(id: "l", anchor: CGPoint(x: 100, y: 180), size: CGSize(width: 60, height: 14), outwardRight: false)
+        let placed = RadarLayout.placeLabels([right, left], reserved: [], obstacles: [], bounds: bounds, center: c, hubRadius: 15)
+        XCTAssertEqual(placed.map(\.id), ["r", "l"])
+        XCTAssertEqual(placed[0].rect.minX, 207); XCTAssertEqual(placed[0].rect.midY, 120)
+        XCTAssertEqual(placed[1].rect.maxX, 93); XCTAssertEqual(placed[1].rect.midY, 180)
+        XCTAssertFalse(placed[0].leader); XCTAssertFalse(placed[1].leader)
+    }
+
+    func testLabelThatWouldCrossTheCentreIsDropped() {
+        // A blip just right of centre with a wide label and a narrow right half: nowhere outward to go.
+        let bounds = CGRect(x: 0, y: 0, width: 120, height: 60)
+        let c = CGPoint(x: 60, y: 30)
+        let r = RadarLabelRequest(id: "a", anchor: CGPoint(x: 64, y: 30), size: CGSize(width: 80, height: 14), outwardRight: true)
+        XCTAssertTrue(RadarLayout.placeLabels([r], reserved: [], obstacles: [], bounds: bounds, center: c, hubRadius: 0).isEmpty)
     }
 
     func testForcedLabelIsAlwaysPlacedAndOthersDrop() {
         let bounds = CGRect(x: 0, y: 0, width: 100, height: 100)
         let blocked = [CGRect(x: 0, y: 0, width: 100, height: 100)]
-        let a = RadarLabelRequest(id: "a", anchor: CGPoint(x: 50, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true)
-        let b = RadarLabelRequest(id: "b", anchor: CGPoint(x: 50, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true, forced: true)
-        XCTAssertEqual(RadarLayout.placeLabels([a, b], reserved: blocked, obstacles: [], bounds: bounds).map(\.id), ["b"])
+        let a = RadarLabelRequest(id: "a", anchor: CGPoint(x: 60, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true)
+        let b = RadarLabelRequest(id: "b", anchor: CGPoint(x: 60, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true, forced: true)
+        let placed = RadarLayout.placeLabels([a, b], reserved: blocked, obstacles: [], bounds: bounds,
+                                             center: CGPoint(x: 50, y: 50), hubRadius: 5)
+        XCTAssertEqual(placed.map(\.id), ["b"])
+        XCTAssertGreaterThanOrEqual(placed[0].rect.minX, 50)
     }
-
     func testBearingIsStableAsDroidAges() {
         let early = RadarLayout.picture([contact("a", "w", ago: 10), contact("b", "w", ago: 20)], now: now)
         let later = RadarLayout.picture([contact("a", "w", ago: 500), contact("b", "w", ago: 20)], now: now)
@@ -200,6 +235,8 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], nearest: 2), ["e", "b", "d"])
         XCTAssertEqual(RadarLayout.labelled(plots, needsYou: [], nearest: 0), [])
         XCTAssertEqual(RadarLayout.labelled([], needsYou: ["x"], nearest: 3), [])
+        // Errors come after needs-you and before the freshest; a droid in both sets counts once.
+        XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], errors: ["a", "e"], nearest: 1), ["e", "a", "b"])
     }
 
     func testCalloutPrefersLongestWaitThenLatestFinishThenLatest() {
