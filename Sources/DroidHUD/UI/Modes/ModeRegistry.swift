@@ -5,6 +5,7 @@ enum ModeRegistry {
         AquariumMode.descriptor,
         BigNumbersMode.descriptor,
         CardsMode.descriptor,
+        ChessMode.descriptor,
         ConstellationMode.descriptor,
         ConveyorMode.descriptor,
         DeparturesMode.descriptor,
