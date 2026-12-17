@@ -206,25 +206,40 @@ struct RTSField: View {
         }
     }
 
-    /// Faint 15m / 1h / 4h rings around the biggest base, so distance reads as time.
+    /// Faint 15m / 1h / 4h rings around the biggest base, so distance reads as time. Each label goes at the first
+    /// of its ring's top end, bottom end or middle that doesn't collide with a label already placed.
     private func drawRings(_ t: RTSTerritory, in g: GraphicsContext) {
         guard t.rect.width >= 150, t.rect.height >= 130 else { return }
-        var lastLabel = -CGFloat.infinity
+        var placed: [CGRect] = [t.badge.insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2)]
         for r in RTSLayout.rings {
             let ring = RTSLayout.ring(territory: t, seconds: r.seconds)
+            func at(_ a: Double) -> CGPoint {
+                CGPoint(x: ring.center.x + CGFloat(cos(a)) * ring.rx, y: ring.center.y + CGFloat(sin(a)) * ring.ry)
+            }
             var arc = Path()
             let steps = 24
             for i in 0...steps {
-                let a = Double.pi / 2 * Double(i) / Double(steps)
-                let p = CGPoint(x: ring.center.x + CGFloat(cos(a)) * ring.rx, y: ring.center.y + CGFloat(sin(a)) * ring.ry)
+                let p = at(Double.pi / 2 * Double(i) / Double(steps))
                 if i == 0 { arc.move(to: p) } else { arc.addLine(to: p) }
             }
             g.stroke(arc, with: .color(pal.line), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
-            let x = ring.center.x + ring.rx - 3
-            guard x - lastLabel >= 30 else { continue }
-            lastLabel = x
-            g.draw(Text(r.label).font(pal.mono(10)).foregroundColor(pal.faint),
-                   at: CGPoint(x: x, y: ring.center.y - 2), anchor: .bottom)
+
+            let label = g.resolve(Text(r.label).font(pal.mono(10)).foregroundColor(pal.faint))
+            let sz = label.measure(in: CGSize(width: 60, height: 20))
+            let top = at(0), bottom = at(.pi / 2), mid = at(.pi / 4)
+            let spots: [(CGPoint, UnitPoint)] = [
+                (CGPoint(x: top.x, y: top.y - 3), .bottom),
+                (CGPoint(x: bottom.x - 4, y: bottom.y), .trailing),
+                (CGPoint(x: mid.x + 4, y: mid.y - 3), .bottomLeading),
+            ]
+            for (p, anchor) in spots {
+                let box = CGRect(x: p.x - sz.width * anchor.x, y: p.y - sz.height * anchor.y, width: sz.width, height: sz.height)
+                guard t.rect.insetBy(dx: 2, dy: 2).contains(box), !placed.contains(where: { $0.intersects(box.insetBy(dx: -3, dy: -1)) })
+                else { continue }
+                g.draw(label, at: p, anchor: anchor)
+                placed.append(box)
+                break
+            }
         }
     }
 
@@ -235,9 +250,10 @@ struct RTSField: View {
         g.draw(Text("\(t.number)").font(pal.mono(10)).foregroundColor(pal.text),
                at: CGPoint(x: t.badge.midX, y: t.badge.midY), anchor: .center)
 
+        // A base with nobody garrisoned is drawn quieter, so it reads as "none idle" rather than missing data.
         let base = Path(roundedRect: t.base, cornerRadius: DS.Radius.sm)
-        g.fill(base, with: .color(pal.surface))
-        g.stroke(base, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
+        g.fill(base, with: .color(t.idle > 0 ? pal.surface : pal.surface.opacity(0.4)))
+        g.stroke(base, with: .color(t.idle > 0 ? pal.lineStrong : pal.line), lineWidth: DS.Stroke.line)
         if t.idle > 0 {
             g.draw(Text("\(t.idle)").font(pal.mono(t.base.width >= 30 ? 13 : 10)).monospacedDigit().foregroundColor(pal.text2),
                    at: CGPoint(x: t.base.midX, y: t.base.midY), anchor: .center)
@@ -279,11 +295,13 @@ struct RTSRoster: View {
         }
     }
 
-    /// Counts go under the names, for every row alike, when the list is narrow and some row has more than two
-    /// kinds of count; otherwise a long name could break mid-word.
-    private var stacked: Bool {
-        guard !horizontal, width < 360 else { return false }
-        return names.contains { name in Set(units.filter { $0.group == name }.map(\.status)).count > 2 }
+    /// Counts move under the name when, beside them, the name would have under 110pt, where a long word could
+    /// break mid-word. Estimated from Geist Mono 10's advance (about 6pt) so the decision is made before layout.
+    private func stacked(_ counts: [(ModeStatus, Int)]) -> Bool {
+        guard !horizontal else { return false }
+        let countsWidth = counts.reduce(CGFloat(0)) { $0 + 10 + 3 + CGFloat(String($1.1).count) * 6.2 + DS.space(2) }
+        let nameWidth = width - 16 - DS.space(2) * 4 - countsWidth
+        return nameWidth < 110
     }
 
     private var list: some View {
@@ -298,7 +316,7 @@ struct RTSRoster: View {
         func n(_ s: ModeStatus) -> Int { members.filter { $0.status == s }.count }
         let counts = [ModeStatus.waiting, .error, .working, .idle, .done].map { ($0, n($0)) }.filter { $0.1 > 0 }
         let isOn = selected == number
-        let stacked = self.stacked
+        let stacked = stacked(counts)
         let title = Text(name ?? "Unassigned").font(pal.sans(13)).foregroundStyle(name == nil ? pal.text2 : pal.text)
         return Button { selected = isOn ? nil : number } label: {
             HStack(alignment: .top, spacing: DS.space(2)) {
