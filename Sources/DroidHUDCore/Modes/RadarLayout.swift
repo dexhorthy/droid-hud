@@ -28,10 +28,13 @@ public struct RadarScale: Equatable {
     public static let ladder: [TimeInterval] = [5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 7 * 86_400]
     /// Candidate ring distances; the scale shows the ones inside its range.
     static let ringCandidates: [TimeInterval] = [60, 5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 3 * 86_400, 7 * 86_400]
-    /// Knee of the log curve: ages well under this are spread almost linearly.
-    static let knee: TimeInterval = 60
+    /// Knee of the log curve: ages well under this are spread almost linearly. Kept short so a
+    /// busy fleet's working droids (seconds to a few minutes old) spread out instead of piling on the hub.
+    static let knee: TimeInterval = 15
     /// Fraction of the radius kept clear around the centre so fresh blips never sit on the hub.
-    public static let innerFraction = 0.1
+    public static let innerFraction = 0.12
+    /// Ink at the rim relative to the hub; stale contacts recede but stay visible.
+    public static let rimInk = 0.4
 
     public let maxAge: TimeInterval
 
@@ -64,6 +67,12 @@ public struct RadarScale: Equatable {
         r = kept
         if let last = r.last, fraction(forAge: maxAge) - fraction(forAge: last) < 0.14 { r.removeLast() }
         return r + [maxAge]
+    }
+
+    /// Opacity for a blip at `range`: 1 on the hub, falling linearly to `rimInk` at the rim.
+    public static func ink(range: Double) -> Double {
+        let t = min(max((range - innerFraction) / (1 - innerFraction), 0), 1)
+        return 1 - (1 - rimInk) * t
     }
 
     /// Short mono label for an age: `now`, `45s`, `12m`, `6h`, `3d`.
@@ -100,6 +109,16 @@ public struct RadarPicture: Equatable {
     public let scale: RadarScale
     public let sectors: [RadarSector]
     public let plots: [RadarPlot]
+}
+
+/// What the callout under the scope is about.
+public enum RadarCallout: Equatable {
+    /// `count` droids need you; the callout shows the one that has waited longest.
+    case needsYou(count: Int)
+    /// Nothing needs you; the callout shows the most recent finish.
+    case finished
+    /// Nothing needs you and nothing finished; the callout shows the most recently active droid.
+    case latest
 }
 
 public enum RadarLayout {
@@ -147,6 +166,63 @@ public enum RadarLayout {
         return RadarPicture(scale: scale, sectors: sectors, plots: plots)
     }
 
+    /// Ids that carry a title on the scope: every droid in `needsYou`, then the `nearest`
+    /// freshest others (smallest range first, ties by id).
+    public static func labelled(_ plots: [RadarPlot], needsYou: Set<String>, nearest: Int) -> [String] {
+        let urgent = plots.filter { needsYou.contains($0.id) }.sorted { ($0.range, $0.id) < ($1.range, $1.id) }
+        let fresh = plots.filter { !needsYou.contains($0.id) }.sorted { ($0.range, $0.id) < ($1.range, $1.id) }
+        return urgent.map(\.id) + fresh.prefix(max(0, nearest)).map(\.id)
+    }
+
+    /// The droid the callout should show, and why. `nil` when there are no droids.
+    public static func callout(_ droids: [ModeDroid], now: Date) -> (id: String, kind: RadarCallout)? {
+        func age(_ d: ModeDroid) -> TimeInterval? {
+            RadarContact(id: d.id, group: nil, lastActivity: d.lastActivity, startedAt: d.startedAt).age(at: now)
+        }
+        let waiting = droids.filter { $0.status == .waiting }
+        if !waiting.isEmpty {
+            // Longest wait first; unknown ages after known ones.
+            let pick = waiting.min { (-(age($0) ?? -1), $0.id) < (-(age($1) ?? -1), $1.id) }!
+            return (pick.id, .needsYou(count: waiting.count))
+        }
+        let freshest: ([ModeDroid]) -> ModeDroid? = { ds in
+            ds.min { (age($0) ?? .infinity, $0.id) < (age($1) ?? .infinity, $1.id) }
+        }
+        if let done = freshest(droids.filter { $0.status == .done }) { return (done.id, .finished) }
+        return freshest(droids).map { ($0.id, .latest) }
+    }
+
+    /// Ids that are new in `new` or whose value changed since `old`.
+    public static func changed(from old: [String: String], to new: [String: String]) -> Set<String> {
+        Set(new.compactMap { old[$0.key] == $0.value ? nil : $0.key })
+    }
+
+    /// A title without the "Prefix: " that at least one other title in the same workstream
+    /// starts with, so droids that share a naming scheme are told apart by what differs.
+    public static func shortTitle(_ title: String, peers: [String]) -> String {
+        guard let r = title.range(of: ": "), title.distance(from: title.startIndex, to: r.lowerBound) <= 24 else { return title }
+        let prefix = String(title[..<r.upperBound])
+        let rest = title[r.upperBound...].trimmingCharacters(in: .whitespaces)
+        guard !rest.isEmpty, peers.filter({ $0.hasPrefix(prefix) }).count >= 2 else { return title }
+        return rest
+    }
+
+    /// Beam bearing `elapsed` seconds into one sweep of `duration`, or nil before or after it.
+    public static func passBearing(elapsed: TimeInterval, duration: TimeInterval) -> Double? {
+        guard duration > 0, elapsed >= 0, elapsed < duration else { return nil }
+        return elapsed / duration * twoPi
+    }
+
+    /// Progress (`0..<1`) of the ping a blip at `bearing` gives once the sweep crosses it,
+    /// or nil before the beam reaches it and after the ping is spent.
+    public static func passPing(bearing: Double, elapsed: TimeInterval, duration: TimeInterval,
+                                pingDuration: TimeInterval) -> Double? {
+        guard duration > 0, pingDuration > 0 else { return nil }
+        let since = elapsed - normalize(bearing) / twoPi * duration
+        guard since >= 0, since < pingDuration else { return nil }
+        return since / pingDuration
+    }
+
     /// Screen point for a bearing (clockwise from north) and range fraction.
     public static func point(bearing: Double, range: Double, center: CGPoint, radius: CGFloat) -> CGPoint {
         CGPoint(x: center.x + CGFloat(sin(bearing) * range) * radius,
@@ -157,40 +233,6 @@ public enum RadarLayout {
     public static func polar(of p: CGPoint, center: CGPoint, radius: CGFloat) -> (bearing: Double, range: Double) {
         let dx = Double(p.x - center.x), dy = Double(center.y - p.y)
         return (normalize(atan2(dx, dy)), radius > 0 ? hypot(dx, dy) / Double(radius) : 0)
-    }
-
-    /// Bearing of the sweep beam at a moment; one full turn per `period`.
-    public static func sweepBearing(at date: Date, period: TimeInterval) -> Double {
-        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-        return normalize(t / period * twoPi)
-    }
-
-    /// Seconds since the beam last crossed `bearing`, in `0..<period`.
-    public static func sinceSwept(bearing: Double, sweep: Double, period: TimeInterval) -> TimeInterval {
-        normalize(sweep - bearing) / twoPi * period
-    }
-
-    /// Brightness of a blip after the beam crosses it, in discrete steps (no smooth fade):
-    /// full for one `step`, then half-way for another, then back to `floor`.
-    public static func illumination(sinceSwept dt: TimeInterval, step: TimeInterval, floor: Double = 0.5) -> Double {
-        guard step > 0, dt >= 0 else { return floor }
-        if dt < step { return 1 }
-        if dt < step * 2 { return (1 + floor) / 2 }
-        return floor
-    }
-
-    /// Progress of a ping ring started when the beam crossed a blip: `0...1`, or nil once spent.
-    public static func pingPhase(sinceSwept dt: TimeInterval, duration: TimeInterval) -> Double? {
-        guard duration > 0, dt >= 0, dt < duration else { return nil }
-        return dt / duration
-    }
-
-    /// A contact pings once, on the first beam pass after it changed (its age restarts at 0),
-    /// then holds still until it changes again. Returns the ping's progress, or nil.
-    public static func entryPing(age: TimeInterval?, sinceSwept dt: TimeInterval,
-                                 period: TimeInterval, duration: TimeInterval) -> Double? {
-        guard let age, dt <= age, age < dt + period else { return nil }
-        return pingPhase(sinceSwept: dt, duration: duration)
     }
 
     /// Id of the nearest point within `tolerance`, if any.
@@ -226,12 +268,6 @@ public enum RadarLayout {
     public static func normalize(_ a: Double) -> Double {
         let r = a.truncatingRemainder(dividingBy: twoPi)
         return r < 0 ? r + twoPi : r
-    }
-
-    /// Compass bearing in whole degrees, `000`...`359`.
-    public static func degrees(_ bearing: Double) -> String {
-        let d = Int((normalize(bearing) * 180 / .pi).rounded()) % 360
-        return String(format: "%03d", d)
     }
 
     /// FNV-1a: stable across launches, unlike `Hasher`.

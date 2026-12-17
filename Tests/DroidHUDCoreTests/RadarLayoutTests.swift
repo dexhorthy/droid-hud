@@ -54,9 +54,20 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarScale.label(15 * 60), "15m")
         XCTAssertEqual(RadarScale.label(6 * 3600), "6h")
         XCTAssertEqual(RadarScale.label(7 * 86_400), "7d")
-        XCTAssertEqual(RadarLayout.degrees(0), "000")
-        XCTAssertEqual(RadarLayout.degrees(.pi), "180")
-        XCTAssertEqual(RadarLayout.degrees(-.pi / 2), "270")
+    }
+
+    func testInkFadesTowardTheRim() {
+        XCTAssertEqual(RadarScale.ink(range: RadarScale.innerFraction), 1, accuracy: 1e-9)
+        XCTAssertEqual(RadarScale.ink(range: 0), 1, accuracy: 1e-9)
+        XCTAssertEqual(RadarScale.ink(range: 1), RadarScale.rimInk, accuracy: 1e-9)
+        XCTAssertGreaterThan(RadarScale.ink(range: 0.4), RadarScale.ink(range: 0.8))
+    }
+
+    func testFreshWorkSpreadsOffTheHub() {
+        // A busy fleet's working droids are seconds to minutes old; they must not pile on the hub.
+        let s = RadarScale(maxAge: 24 * 3600)
+        XCTAssertGreaterThan(s.fraction(forAge: 60) - s.fraction(forAge: 0), 0.12)
+        XCTAssertGreaterThan(s.fraction(forAge: 5 * 60) - s.fraction(forAge: 60), 0.08)
     }
 
     func testEmptyAndSingle() {
@@ -107,34 +118,60 @@ final class RadarLayoutTests: XCTestCase {
         }
     }
 
-    func testSweepIlluminationAndPing() {
-        let period: TimeInterval = 4
-        let t0 = Date(timeIntervalSinceReferenceDate: 400) // whole turns: beam at north
-        XCTAssertEqual(RadarLayout.sweepBearing(at: t0, period: period), 0, accuracy: 1e-9)
-        XCTAssertEqual(RadarLayout.sweepBearing(at: t0.addingTimeInterval(1), period: period), .pi / 2, accuracy: 1e-9)
-        // Beam at east; a blip at north was crossed a second ago, one at south is 2 s from now = 2 s since last pass.
-        XCTAssertEqual(RadarLayout.sinceSwept(bearing: 0, sweep: .pi / 2, period: period), 1, accuracy: 1e-9)
-        XCTAssertEqual(RadarLayout.sinceSwept(bearing: .pi, sweep: .pi / 2, period: period), 3, accuracy: 1e-9)
-
-        XCTAssertEqual(RadarLayout.illumination(sinceSwept: 0, step: 1), 1)
-        XCTAssertEqual(RadarLayout.illumination(sinceSwept: 1.5, step: 1), 0.75)
-        XCTAssertEqual(RadarLayout.illumination(sinceSwept: 3, step: 1), 0.5)
-        XCTAssertEqual(RadarLayout.illumination(sinceSwept: 3, step: 1, floor: 0.25), 0.25)
-
-        XCTAssertEqual(RadarLayout.pingPhase(sinceSwept: 0.5, duration: 2), 0.25)
-        XCTAssertNil(RadarLayout.pingPhase(sinceSwept: 2.5, duration: 2))
+    func testSinglePassSweepAndPing() {
+        // One turn over 2 s: north at the start, east half a second in, then it stops.
+        XCTAssertEqual(RadarLayout.passBearing(elapsed: 0, duration: 2)!, 0, accuracy: 1e-9)
+        XCTAssertEqual(RadarLayout.passBearing(elapsed: 0.5, duration: 2)!, .pi / 2, accuracy: 1e-9)
+        XCTAssertNil(RadarLayout.passBearing(elapsed: 2, duration: 2))
+        XCTAssertNil(RadarLayout.passBearing(elapsed: -0.1, duration: 2))
+        // A blip due east pings once the beam reaches it (0.5 s) and is spent 0.6 s later.
+        XCTAssertNil(RadarLayout.passPing(bearing: .pi / 2, elapsed: 0.4, duration: 2, pingDuration: 0.6))
+        XCTAssertEqual(RadarLayout.passPing(bearing: .pi / 2, elapsed: 0.8, duration: 2, pingDuration: 0.6)!, 0.5, accuracy: 1e-9)
+        XCTAssertNil(RadarLayout.passPing(bearing: .pi / 2, elapsed: 1.2, duration: 2, pingDuration: 0.6))
+        // A blip just west of north is crossed last and can ping after the beam has finished.
+        XCTAssertNotNil(RadarLayout.passPing(bearing: -0.01, elapsed: 2.1, duration: 2, pingDuration: 0.6))
     }
 
-    func testEntryPingFiresOnFirstPassOnly() {
-        // Changed 3 s ago; beam crossed 1 s ago: first pass since the change, so it pings.
-        XCTAssertEqual(RadarLayout.entryPing(age: 3, sinceSwept: 0.3, period: 8, duration: 0.6)!, 0.5, accuracy: 1e-9)
-        // Beam last crossed before the change: wait for the next pass.
-        XCTAssertNil(RadarLayout.entryPing(age: 0.2, sinceSwept: 0.3, period: 8, duration: 0.6))
-        // A later pass (second turn after the change) stays silent.
-        XCTAssertNil(RadarLayout.entryPing(age: 9, sinceSwept: 0.3, period: 8, duration: 0.6))
-        XCTAssertNil(RadarLayout.entryPing(age: nil, sinceSwept: 0.3, period: 8, duration: 0.6))
-        // Past the ping's duration it is spent.
-        XCTAssertNil(RadarLayout.entryPing(age: 3, sinceSwept: 0.9, period: 8, duration: 0.6))
+    func testChangedFindsNewAndStatusChangesOnly() {
+        let old = ["a": "working", "b": "idle", "c": "idle"]
+        let new = ["a": "working", "b": "waiting", "d": "working"]
+        XCTAssertEqual(RadarLayout.changed(from: old, to: new), ["b", "d"])
+        XCTAssertEqual(RadarLayout.changed(from: new, to: new), [])
+    }
+
+    func testLabelledPutsNeedsYouFirstThenFreshest() {
+        let plots = [("a", 0.9), ("b", 0.2), ("c", 0.5), ("d", 0.3), ("e", 0.95)].map {
+            RadarPlot(id: $0.0, bearing: 0, range: $0.1, age: nil)
+        }
+        XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], nearest: 2), ["e", "b", "d"])
+        XCTAssertEqual(RadarLayout.labelled(plots, needsYou: [], nearest: 0), [])
+        XCTAssertEqual(RadarLayout.labelled([], needsYou: ["x"], nearest: 3), [])
+    }
+
+    func testCalloutPrefersLongestWaitThenLatestFinishThenLatest() {
+        func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
+            ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })
+        }
+        let waiting = [d("w1", .waiting, ago: 60), d("w2", .waiting, ago: 600), d("x", .working, ago: 1)]
+        XCTAssertEqual(RadarLayout.callout(waiting, now: now)?.id, "w2")
+        XCTAssertEqual(RadarLayout.callout(waiting, now: now)?.kind, .needsYou(count: 2))
+
+        let calm = [d("old", .done, ago: 3000), d("new", .done, ago: 30), d("x", .working, ago: 1)]
+        XCTAssertEqual(RadarLayout.callout(calm, now: now)?.id, "new")
+        XCTAssertEqual(RadarLayout.callout(calm, now: now)?.kind, .finished)
+
+        let busy = [d("i", .idle, ago: 9000), d("x", .working, ago: 4), d("u", .working, ago: nil)]
+        XCTAssertEqual(RadarLayout.callout(busy, now: now)?.id, "x")
+        XCTAssertEqual(RadarLayout.callout(busy, now: now)?.kind, .latest)
+        XCTAssertNil(RadarLayout.callout([], now: now))
+    }
+
+    func testShortTitleDropsOnlyASharedPrefix() {
+        let peers = ["Mac views: Radar, RTS", "Mac views: Subway", "Mac: minimal restyle", "PR reviewer 2"]
+        XCTAssertEqual(RadarLayout.shortTitle("Mac views: Radar, RTS", peers: peers), "Radar, RTS")
+        XCTAssertEqual(RadarLayout.shortTitle("Mac: minimal restyle", peers: peers), "Mac: minimal restyle")
+        XCTAssertEqual(RadarLayout.shortTitle("PR reviewer 2", peers: peers), "PR reviewer 2")
+        XCTAssertEqual(RadarLayout.shortTitle("Fix: ", peers: ["Fix: ", "Fix: a"]), "Fix: ")
     }
 
     func testHitTestPicksNearestWithinTolerance() {
