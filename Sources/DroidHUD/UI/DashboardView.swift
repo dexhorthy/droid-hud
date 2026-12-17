@@ -3,7 +3,7 @@ import Charts
 import DroidHUDCore
 import SwiftUI
 
-/// The big window: overview, sessions, workstreams, automations, computers, activity, search.
+/// The big window: overview, sessions, workstreams, automations, computers, workspace, activity, search.
 struct DashboardView: View {
     @EnvironmentObject var store: HUDStore
     @State private var section: SidebarItem? = .overview
@@ -11,7 +11,7 @@ struct DashboardView: View {
 
     enum SidebarItem: String, CaseIterable, Identifiable {
         case overview = "Overview", needs = "Needs You", sessions = "All Droids", workstreams = "Workstreams"
-        case automations = "Automations", computers = "Computers", activity = "Activity", search = "Search"
+        case automations = "Automations", computers = "Computers", workspace = "Workspace", activity = "Activity", search = "Search"
         var id: String { rawValue }
         var icon: String {
             switch self {
@@ -21,6 +21,7 @@ struct DashboardView: View {
             case .workstreams: return "square.stack.3d.up.fill"
             case .automations: return "clock.arrow.2.circlepath"
             case .computers: return "desktopcomputer"
+            case .workspace: return "building.columns"
             case .activity: return "waveform.path.ecg"
             case .search: return "magnifyingglass"
             }
@@ -94,6 +95,7 @@ struct DashboardView: View {
         case .workstreams: WorkstreamsList()
         case .automations: AutomationsView()
         case .computers: ComputersView()
+        case .workspace: WorkspaceView()
         case .activity: ActivityView()
         case .search: MessageSearchView(seed: searchSeed)
         }

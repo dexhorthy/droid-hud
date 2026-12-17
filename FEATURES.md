@@ -197,7 +197,7 @@ The macOS items in this section were written against the macOS 14 SDK and review
 133. **done** Scale: snapshot build is index-based (10,000 sessions in about 0.25 s, debug build on Linux); per-workstream agents and progress are computed in one pass (`agentsByWorkstream()`, `workstreamProgress()`). Performance tests hold budgets for 2,000 and 10,000 sessions and a full refresh of 1,500 sessions through the mock.
 134. **done** More API coverage in the core client: computer by id and by name, computer providers, automation detail, automation run alerts, org default automation target, readiness reports, wiki runs and history, environments, token analytics. Each is a documented GET; demo mode answers all of them.
 135. **done** CLI: `droidhud usage` (credit windows and limits), `readiness [repo]`, `wiki [repo-url]`, `environments`, `computer <id|name>`, `automation <id>`, each with `--json`. Run read-only against the live API: the service account has no usage windows, readiness reports or wikis, and token analytics returns 403 for it, which the CLI explains.
-136. **planned** Show the new endpoints in the macOS app (readiness, wiki, environments, usage windows).
+136. **built** Dashboard "Workspace" page: plan usage windows (Standard and Core, 5 hours/week/month) as meters with "resets in", the newest agent readiness report per repo (click opens its session), wiki runs with page counts and video status, and environments with build status and failure reasons; each card loads in parallel and fails on its own, with a quiet "This key can't read …" for 403s.
 
 ## Release and distribution
 

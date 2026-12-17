@@ -328,6 +328,12 @@ final class HUDStore: ObservableObject {
         return (try? await client.automationRuns(id, limit: 25)) ?? []
     }
 
+    /// Usage, readiness, wikis and environments for the dashboard's Workspace page; nil when not connected.
+    func loadWorkspace() async -> WorkspaceOverview? {
+        guard let client else { return nil }
+        return await WorkspaceLoader(client: client).load()
+    }
+
     /// Runs one write. On failure it says what happened and, when Factory is the place to
     /// finish the job, opens the session there rather than leaving a dead button.
     private func perform<T>(_ kind: WriteAction, session id: String, _ success: String,
