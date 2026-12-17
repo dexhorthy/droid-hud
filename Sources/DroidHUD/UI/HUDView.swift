@@ -8,40 +8,28 @@ struct HUDRootView: View {
     var onClose: () -> Void
     @FocusState private var focused: Bool
     @State private var showFilter = false
-    @Namespace private var cards
 
     var body: some View {
         let theme = store.theme
         let colors = ThemeColors(theme: theme)
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                HUDHeader(onClose: onClose, showFilter: $showFilter)
-                if !store.hudSessions.isEmpty {
-                    ConnectionNoticeBar().padding(.horizontal, 10).padding(.bottom, 6)
-                }
-                if showFilter {
-                    TextField("Filter: is:running repo:web …", text: $store.filterText)
-                        .textFieldStyle(.roundedBorder)
-                        .controlSize(.small)
-                        .padding(.horizontal, 10).padding(.bottom, 6)
-                }
-                if store.settings.hudMode == .compact {
-                    CompactHUDList(namespace: cards)
-                } else {
-                    ExpandedHUDList(namespace: cards)
+        GeometryReader { geo in
+            let sizeClass = HUDSizeClass(size: geo.size)
+            ZStack(alignment: .bottom) {
+                layout(sizeClass, mode: store.currentMode, colors: colors)
+                if let toast = store.toast, sizeClass != .strip { ToastView(toast: toast).padding(.bottom, 8) }
+                if store.allClearFlash, sizeClass == .regular || sizeClass == .large {
+                    AllClearConfetti()
+                    AllClearBanner().transition(.scale.combined(with: .opacity))
                 }
             }
-            if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 8) }
-            if store.allClearFlash {
-                AllClearConfetti()
-                AllClearBanner().transition(.scale.combined(with: .opacity))
-            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+        .background { ModeShortcuts() }
         .background { HUDBackdrop(theme: theme) }
         .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4))
         .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius + 4)
             .stroke(theme.isFlat ? colors.border : colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: theme.style.borderWidth))
-        .animation(.hud(store.effectiveMotion), value: store.settings.hudMode)
+        .animation(.hud(store.effectiveMotion), value: store.settings.hudModeId)
         .hudTheme(theme)
         .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
@@ -62,6 +50,54 @@ struct HUDRootView: View {
         .animation(.spring(duration: 0.4), value: store.allClearFlash)
     }
 
+    /// Chrome around the selected mode. Big windows keep the full header; small ones get a one-line
+    /// bar; a strip gives the mode the whole height and keeps only the switcher and close buttons.
+    @ViewBuilder
+    private func layout(_ sizeClass: HUDSizeClass, mode: ModeDescriptor, colors: ThemeColors) -> some View {
+        switch sizeClass {
+        case .regular, .large:
+            VStack(spacing: 0) {
+                HUDHeader(onClose: onClose, showFilter: $showFilter)
+                if !store.hudSessions.isEmpty {
+                    ConnectionNoticeBar().padding(.horizontal, 10).padding(.bottom, 6)
+                }
+                filterField
+                ModeHost(mode: mode, windowClass: sizeClass)
+            }
+        case .column, .compact:
+            VStack(spacing: 0) {
+                SlimHUDBar(onClose: onClose)
+                filterField
+                ModeHost(mode: mode, windowClass: sizeClass)
+            }
+        case .strip:
+            HStack(spacing: 0) {
+                ModeHost(mode: mode, windowClass: sizeClass)
+                HStack(spacing: 8) {
+                    ModeSwitcherMenu(tint: colors.secondary)
+                    closeButton(colors)
+                }
+                .padding(.horizontal, 10)
+            }
+        }
+    }
+
+    @ViewBuilder private var filterField: some View {
+        if showFilter {
+            TextField("Filter: is:running repo:web …", text: $store.filterText)
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .padding(.horizontal, 10).padding(.bottom, 6)
+        }
+    }
+
+    private func closeButton(_ colors: ThemeColors) -> some View {
+        Button(action: onClose) { Image(systemName: "xmark") }
+            .buttonStyle(.plain)
+            .foregroundStyle(colors.secondary)
+            .help("Hide HUD (\(store.settings.hudHotkey.display))")
+    }
+
     private func handleKey(_ chars: String) -> KeyPress.Result {
         let selected = store.selectedSessionId
         switch chars {
@@ -71,7 +107,7 @@ struct HUDRootView: View {
         case "p": if let id = selected { store.togglePin(id) }
         case "m": if let id = selected { store.toggleMute(id) }
         case "a": if let id = selected { Task { await store.allowOnce(id) } }
-        case "c": store.settings.hudMode = store.settings.hudMode == .compact ? .expanded : .compact
+        case "c": store.stepMode(by: 1)
         case "f", "/": showFilter = true
         default: return .ignored
         }
@@ -83,6 +119,38 @@ struct HUDRootView: View {
         if let next = ListNavigation.move(in: ids, from: store.selectedSessionId, by: delta) {
             store.selectedSessionId = next
         }
+    }
+}
+
+/// One-line header for column and compact windows: brand, connection, view switcher, close.
+struct SlimHUDBar: View {
+    @EnvironmentObject var store: HUDStore
+    var onClose: () -> Void
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        let needs = store.stats.needsInput
+        HStack(spacing: 8) {
+            Text(theme.style.brandTitle)
+                .font(colors.font(size: 10, weight: .medium, mono: true))
+                .tracking(1.2)
+                .lineLimit(1)
+                .foregroundStyle(colors.accent)
+                .accessibilityAddTraits(.isHeader)
+            if needs > 0 {
+                Text("\(needs) need you").hudLabel(colors, size: 9).foregroundStyle(colors.state(.needsInput))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            ModeSwitcherMenu(tint: colors.secondary)
+            Button(action: onClose) { Image(systemName: "xmark") }
+                .buttonStyle(.plain)
+                .foregroundStyle(colors.secondary)
+                .help("Hide HUD (\(store.settings.hudHotkey.display))")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 }
 
@@ -106,6 +174,7 @@ struct HUDHeader: View {
                     .hudGlow(colors.accent, enabled: theme.glow)
                 Spacer()
                 ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
+                ModeSwitcherMenu(tint: colors.secondary)
                 optionsMenu(colors)
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
@@ -133,9 +202,6 @@ struct HUDHeader: View {
 
     private func optionsMenu(_ colors: ThemeColors) -> some View {
         Menu {
-            Picker("Mode", selection: $store.settings.hudMode) {
-                ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
-            }
             Picker("Sort", selection: $store.settings.sort) {
                 ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
             }

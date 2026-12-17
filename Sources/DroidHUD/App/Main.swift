@@ -8,6 +8,18 @@ enum DroidHUDMain {
     static let delegate = AppDelegate()
 
     static func main() {
+        let args = CommandLine.arguments
+        if args.contains("--list-modes") {
+            ModeRegistry.modes.forEach { print($0.id) }
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--render-modes") {
+            let dir = i + 1 < args.count ? args[i + 1] : "renders"
+            let only = args.firstIndex(of: "--only").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            NSApplication.shared.setActivationPolicy(.accessory)
+            let failures = ModeRenderer.renderAll(to: URL(fileURLWithPath: dir), only: only)
+            exit(failures == 0 ? 0 : 1)
+        }
         let app = NSApplication.shared
         app.delegate = delegate
         app.setActivationPolicy(.accessory)

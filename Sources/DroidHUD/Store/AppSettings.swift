@@ -2,12 +2,6 @@
 import Foundation
 import DroidHUDCore
 
-enum HUDMode: String, Codable, CaseIterable, Identifiable {
-    case compact, expanded
-    var id: String { rawValue }
-    var label: String { self == .compact ? "Compact" : "Expanded" }
-}
-
 enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
     case iconOnly, iconAndCounts, iconAndNeeds
     var id: String { rawValue }
@@ -37,7 +31,10 @@ enum HUDCorner: String, Codable, CaseIterable, Identifiable {
 struct AppSettings: Codable, Equatable {
     var themeId = HUDTheme.defaultTheme.id
     var hudOpacity = 0.92
-    var hudMode = HUDMode.expanded
+    /// Id of the selected HUD view mode (see `ModeRegistry`).
+    var hudModeId = "cards"
+    /// Last window size preset picked in the view switcher; `free` once the user resizes by hand.
+    var hudSizePreset = HUDSizePreset.free
     var hudVisible = true
     var clickThrough = false
     var hudOnAllSpaces = true
@@ -92,6 +89,8 @@ struct AppSettings: Codable, Equatable {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 
+    private enum LegacyKeys: String, CodingKey { case hudMode }
+
     // Tolerate settings written by older builds that lack newer keys.
     init() {}
     init(from decoder: Decoder) throws {
@@ -101,7 +100,15 @@ struct AppSettings: Codable, Equatable {
             do { if let value = try c.decodeIfPresent(T.self, forKey: k) { return value } } catch {}
             return fallback
         }
-        themeId = v(.themeId, d.themeId); hudOpacity = v(.hudOpacity, d.hudOpacity); hudMode = v(.hudMode, d.hudMode)
+        themeId = v(.themeId, d.themeId); hudOpacity = v(.hudOpacity, d.hudOpacity)
+        if let id = try? c.decodeIfPresent(String.self, forKey: .hudModeId) {
+            hudModeId = id
+        } else {
+            // Builds before view modes stored "compact" or "expanded" under hudMode.
+            let legacy = try? decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(String.self, forKey: .hudMode)
+            hudModeId = ModeSelection.migrateLegacyHUDMode(legacy)
+        }
+        hudSizePreset = v(.hudSizePreset, d.hudSizePreset)
         hudVisible = v(.hudVisible, d.hudVisible); clickThrough = v(.clickThrough, d.clickThrough)
         hudOnAllSpaces = v(.hudOnAllSpaces, d.hudOnAllSpaces); hudCorner = v(.hudCorner, d.hudCorner)
         hudMaxRows = v(.hudMaxRows, d.hudMaxRows); hideIdleInHUD = v(.hideIdleInHUD, d.hideIdleInHUD)

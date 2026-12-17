@@ -313,10 +313,12 @@ private struct HUDSettings: View {
                     Slider(value: $store.settings.hudOpacity, in: 0.35...1.0)
                     Text(HUDFormat.percent(store.settings.hudOpacity)).monospacedDigit().frame(width: 44)
                 }
-                Picker("Layout", selection: $store.settings.hudMode) {
-                    ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
+                Picker("View", selection: $store.settings.hudModeId) {
+                    ForEach(ModeRegistry.modes) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
                 }
-                .pickerStyle(.segmented)
+                Picker("Window size", selection: $store.settings.hudSizePreset) {
+                    ForEach(HUDSizePreset.allCases) { Text($0.label).tag($0) }
+                }
             }
             Section("Window") {
                 Toggle("Show the HUD", isOn: $store.settings.hudVisible)

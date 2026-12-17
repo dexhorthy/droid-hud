@@ -50,6 +50,22 @@ jobs:
       - run: swift --version
       - run: swift build -c release
       - run: swift test --parallel
+      # One process per mode so a crash in one view doesn't stop the rest; never fails the job.
+      - name: Render view modes
+        continue-on-error: true
+        run: |
+          mkdir -p renders
+          for slug in $(.build/release/DroidHUD --list-modes); do
+            .build/release/DroidHUD --render-modes renders --only "$slug" || echo "::warning::render failed for $slug"
+          done
+          ls -la renders
+      - uses: actions/upload-artifact@v7
+        if: always()
+        continue-on-error: true
+        with:
+          name: mode-renders
+          path: renders/
+          if-no-files-found: warn
       - name: Bundle app
         run: scripts/bundle-app.sh
       - uses: actions/upload-artifact@v7
