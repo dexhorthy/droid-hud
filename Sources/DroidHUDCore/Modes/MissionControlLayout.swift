@@ -7,11 +7,10 @@ import Foundation
 ///   Stations are ordered by their call (HOLD, NO-GO, GO, STBY, SAFED), then by name.
 /// - A call is a state: HOLD is a droid waiting on you (the only orange), NO-GO an error, GO working,
 ///   STBY idle, SAFED done. A station's call is its most urgent droid's.
-/// - Rows under a station are its droids, most urgent first, then most recently active. Rows are shared out
-///   one per station per round, top station first, up to three each; the rest fold into "+N". A NO-GO droid
-///   is always listed. A station with no room for rows folds to one line: its name and how many droids
-///   hold each call, in the call colours.
-/// - The flight loop is a log of status changes, newest first, each stamped with the clock time it
+/// - Busy stations (any HOLD, NO-GO or GO droid) show their name, "+N" for droids not named, and the call; named
+///   rows under them are their droids, most urgent first, then most recently active. A NO-GO droid is always
+///   named. Rows go out breadth-first: every busy station gets one before any gets two, up to three.
+/// - Quiet stations (only STBY or SAFED droids) fold to one line each: the name and how many hold each call./// - The flight loop is a log of status changes, newest first, each stamped with the clock time it
 ///   happened. Changes seen between two snapshots are stamped when they were seen. Before any change is
 ///   seen, the loop is seeded from the droids' own timestamps: when a working droid started, and when any
 ///   other droid was last active.
@@ -102,40 +101,50 @@ public enum MissionControlLayout {
         }
     }
 
-    /// Rows (0...3) for each station that fit `height` with stations dealt into `columns` columns. NO-GO
-    /// droids get theirs first, even past `height`; then rows go one per station per round, in station order.
-    public static func rows(_ stations: [Station], columns: Int, height: Double,
+    /// Named rows (0...3) for each station, with stations dealt into `columns` columns.
+    ///
+    /// Listed NO-GO droids come first, whatever the height. Then rows go out one round at a time, every station
+    /// getting its first row before any gets a second, most urgent call first and then the biggest station. A
+    /// round stops at the first station that doesn't fit, so a smaller station never shows more names than a
+    /// bigger one with the same call. First rows must fit `firstHeight`; later rows must fit `height`.
+    public static func rows(_ stations: [Station], columns: Int, height: Double, firstHeight: Double? = nil,
                             header: Double, row: Double, gap: Double) -> [Int] {
         var rows = stations.map { st in st.droids.prefix(3).filter { $0.status == .error }.count }
-        func fits(_ r: [Int]) -> Bool {
-            stationsHeight(stations, rows: r, columns: columns, header: header, row: row, gap: gap) <= height
+        let order = stations.indices.sorted { a, b in
+            let ua = stations[a].poll.status.urgency, ub = stations[b].poll.status.urgency
+            if ua != ub { return ua < ub }
+            let na = stations[a].droids.count + stations[a].pinned.count, nb = stations[b].droids.count + stations[b].pinned.count
+            return na != nb ? na > nb : a < b
         }
-        var grew = true
-        while grew {
-            grew = false
-            for i in stations.indices where rows[i] < min(3, stations[i].droids.count) {
+        for round in 1...3 {
+            let limit = round == 1 ? max(height, firstHeight ?? height) : height
+            for i in order where rows[i] < min(round, stations[i].droids.count) {
                 var next = rows
                 next[i] += 1
-                if fits(next) { rows = next; grew = true }
+                guard stationsHeight(stations, rows: next, columns: columns, header: header, row: row, gap: gap) <= limit else {
+                    return rows
+                }
+                rows = next
             }
         }
         return rows
     }
 
-    /// Height of the tallest column when stations showing `rows[i]` droids each are dealt row by row. A
-    /// station with rows costs `header`, a `row` per droid and one for "+N" when some are hidden; a folded
-    /// station costs only `header`.
+    /// Height of the tallest column when stations showing `rows[i]` droids each are dealt row by row: a
+    /// `header` and a `gap` per station and a `row` per named droid.
     public static func stationsHeight(_ stations: [Station], rows: [Int], columns: Int,
                                       header: Double, row: Double, gap: Double) -> Double {
         let cols = max(1, columns)
         var heights = Array(repeating: 0.0, count: cols)
         for (i, st) in stations.enumerated() {
             let shown = min(i < rows.count ? rows[i] : 0, st.droids.count)
-            let more = shown > 0 && st.droids.count > shown ? 1 : 0
-            heights[i % cols] += header + Double(shown > 0 ? shown + more : 0) * row + gap
+            heights[i % cols] += header + Double(shown) * row + gap
         }
         return heights.max() ?? 0
     }
+
+    /// True when the station has a droid holding, failed or working.
+    public static func isBusy(_ st: Station) -> Bool { st.poll == .hold || st.poll == .noGo || st.poll == .go }
 
     // MARK: Flight loop
 

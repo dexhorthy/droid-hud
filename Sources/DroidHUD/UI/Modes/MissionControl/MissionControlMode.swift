@@ -5,7 +5,7 @@ import SwiftUI
 /// - Position: needs-you droids first (the attention slot, only when something holds), then stations top
 ///   to bottom by call, then the flight loop, newest first.
 /// - Size: one type scale. 13pt station names, 12pt droid titles, 10pt mono for calls and times.
-/// - Colour: the call colour on the call word, the droid's dot and a folded station's counts; orange only for HOLD.
+/// - Colour: the call colour on the call word and the droid's dot; orange only for HOLD. Quiet stations are text2 and faint.
 /// - Motion: none on a timer; a new loop line fades in when a status change arrives.
 enum MissionControlMode {
     static let descriptor = ModeDescriptor(
@@ -23,7 +23,7 @@ struct MissionControlView: View {
     @State private var hovered: String?
 
     private var pal: DS.Palette { ctx.palette }
-    private static let stationHeader: CGFloat = 26, row: CGFloat = 19, stationGap: CGFloat = 10, loopRow: CGFloat = 18, idleRow: CGFloat = 20, loopHeader: CGFloat = 34
+    private static let stationHeader: CGFloat = 24, row: CGFloat = 19, stationGap: CGFloat = 8, loopRow: CGFloat = 18, idleRow: CGFloat = 20, loopHeader: CGFloat = 34
 
     var body: some View {
         let stations = MCLayout.stations(ctx.droids)
@@ -61,13 +61,16 @@ struct MissionControlView: View {
         let cols = ctx.size.width >= 600 ? 2 : 1
         // Droids already in the attention slot aren't listed again under their station.
         let listed = Set(shownHolds.map(\.id))
-        let active = stations.filter { $0.poll != .standby }.map { $0.listing(without: listed) }
-        let idle = stations.filter { $0.poll == .standby }
+        let active = stations.filter(MCLayout.isBusy).map { $0.listing(without: listed) }
+        let idle = stations.filter { !MCLayout.isBusy($0) }
         let idleHeight = idle.isEmpty ? 0 : CGFloat((idle.count + cols - 1) / cols) * Self.idleRow + Self.stationGap
-        // Stations get their rows with room kept for a short loop; the loop then takes whatever is left.
+        // Every busy station's first named row comes before all but one loop line; later rows leave the loop
+        // three. The loop then takes whatever is left.
         let minLoop = min(events.count, 3)
         let reserved = minLoop > 0 ? Self.loopHeader + CGFloat(minLoop) * Self.loopRow : 0
+        let reservedFirst = minLoop > 0 ? Self.loopHeader + Self.loopRow : 0
         let rows = MCLayout.rows(active, columns: cols, height: Double(inner - reserved - idleHeight),
+                                 firstHeight: Double(inner - reservedFirst - idleHeight),
                                  header: Double(Self.stationHeader), row: Double(Self.row), gap: Double(Self.stationGap))
         let used = CGFloat(MCLayout.stationsHeight(active, rows: rows, columns: cols, header: Double(Self.stationHeader),
                                                    row: Double(Self.row), gap: Double(Self.stationGap))) + idleHeight
@@ -79,12 +82,16 @@ struct MissionControlView: View {
                     ForEach(shownHolds, id: \.id) { d in
                         HStack(spacing: DS.space(2)) {
                             MCPollWord(poll: .hold, pal: pal)
-                            DroidTitle(d, ctx: ctx)
-                            Spacer(minLength: DS.space(2))
-                            if ctx.size.width >= 380 {
-                                Text(d.workstream ?? MCLayout.unassigned).font(pal.sans(12)).foregroundStyle(pal.faint)
-                                    .lineLimit(1).truncationMode(.tail).layoutPriority(-1)
+                            // The station follows the title only when both fit whole.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: DS.space(2)) {
+                                    DroidTitle(d, ctx: ctx).fixedSize()
+                                    Text("· " + (d.workstream ?? MCLayout.unassigned)).font(pal.sans(13)).foregroundStyle(pal.faint)
+                                        .lineLimit(1).fixedSize()
+                                }
+                                DroidTitle(d, ctx: ctx)
                             }
+                            Spacer(minLength: 0)
                         }
                         .frame(height: 18)
                         .contentShape(Rectangle())
@@ -105,17 +112,18 @@ struct MissionControlView: View {
                             MCStation(station: st, rows: n, ctx: ctx, hovered: $hovered)
                         }
                     }
-                    // Stations with nothing going on fold to one quiet line each.
+                    // Stations with only STBY or SAFED droids fold to one quiet line each.
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.space(4)), count: cols),
                               alignment: .leading, spacing: 0) {
                         ForEach(idle, id: \.id) { st in
                             HStack(spacing: DS.space(2)) {
                                 Text(st.name).font(pal.sans(12)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 0)
-                                Text("\(st.droids.count) \(MCLayout.Poll.standby.word)").font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize()
+                                Text(st.tally.map { "\($0.count) \($0.poll.word)" }.joined(separator: " "))
+                                    .font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize()
                             }
                             .frame(height: Self.idleRow)
-                            .help("\(st.name) · \(st.droids.count) idle")
+                            .help(st.droids.map { ctx.title($0) }.joined(separator: "\n"))
                         }
                     }
                 }
@@ -209,43 +217,21 @@ struct MCStation: View {
     var body: some View {
         let st = station
         let shown = Array(st.droids.prefix(rows))
-        let hidden = st.droids.count - shown.count
-        if shown.isEmpty {
-            folded(st)
-        } else {
-            listed(st, shown: shown, hidden: hidden)
-        }
-    }
-
-    /// One line: the name, then how many droids hold each call.
-    private func folded(_ st: MCLayout.Station) -> some View {
-        HStack(spacing: DS.space(2)) {
-            Text(st.name).font(pal.sans(13, weight: .medium)).foregroundStyle(st.workstream == nil ? pal.text2 : pal.text)
-                .lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 0)
-            HStack(spacing: DS.space(2)) {
-                ForEach(st.tally, id: \.poll) { t in
-                    Text("\(t.count) \(t.poll.word)").font(pal.mono(10)).foregroundStyle(callColour(t.poll, pal))
-                }
-            }
-            .fixedSize()
-        }
-        .frame(height: 22)
-        .padding(.bottom, 4)
-        .help((st.pinned + st.droids).map { ctx.title($0) }.joined(separator: "\n"))
-    }
-
-    private func listed(_ st: MCLayout.Station, shown: [ModeDroid], hidden: Int) -> some View {
+        let rest = Array(st.droids.dropFirst(shown.count))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DS.space(2)) {
                 Text(st.name).font(pal.sans(13, weight: .medium)).foregroundStyle(st.workstream == nil ? pal.text2 : pal.text)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
+                if !rest.isEmpty {
+                    Text("+\(rest.count)").font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize()
+                        .help(([tally(rest)] + rest.map { ctx.title($0) }).joined(separator: "\n"))
+                }
                 MCPollWord(poll: st.poll, pal: pal)
             }
             .frame(height: 22)
             .overlay(alignment: .bottom) { Rectangle().fill(pal.line).frame(height: DS.hairline) }
-            .padding(.bottom, 4)
+            .padding(.bottom, 2)
             ForEach(shown, id: \.id) { d in
                 let p = MCLayout.Poll(d.status)
                 Button { ctx.open(d.id) } label: {
@@ -265,26 +251,17 @@ struct MCStation: View {
                 .onHover { hovered = $0 ? d.id : (hovered == d.id ? nil : hovered) }
                 .help("\(d.title) · \(d.status.label)")
             }
-            if hidden > 0 {
-                Text(more(st, shown: shown, hidden: hidden)).font(pal.mono(10)).foregroundStyle(pal.faint).lineLimit(1)
-                    .frame(height: 19)
-                    .help(st.droids.dropFirst(shown.count).map { ctx.title($0) }.joined(separator: "\n"))
-            }
         }
     }
 
-    /// "+9 GO" or "+12 · 9 GO 3 STBY" for the droids not listed.
-    private func more(_ st: MCLayout.Station, shown: [ModeDroid], hidden: Int) -> String {
-        let ids = Set(shown.map(\.id))
-        let rest = st.droids.filter { !ids.contains($0.id) }
-        let parts = MCLayout.Poll.allCases.compactMap { p -> String? in
+    /// "9 GO 3 STBY" for droids not named.
+    private func tally(_ rest: [ModeDroid]) -> String {
+        MCLayout.Poll.allCases.compactMap { p -> String? in
             let n = rest.filter { MCLayout.Poll($0.status) == p }.count
             return n > 0 ? "\(n) \(p.word)" : nil
-        }
-        return parts.count == 1 ? "+" + parts[0] : "+\(hidden) · " + parts.joined(separator: " ")
+        }.joined(separator: " ")
     }
 }
-
 struct MCLoopView: View {
     /// "00:00" and "SAFED" in 10pt mono, measured once from the face actually in use.
     static let timeWidth: CGFloat = 31, callWidth: CGFloat = 31, headerHeight: CGFloat = 22
