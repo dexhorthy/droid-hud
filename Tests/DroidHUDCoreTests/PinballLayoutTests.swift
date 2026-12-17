@@ -63,6 +63,11 @@ final class PinballLayoutTests: XCTestCase {
         }
     }
 
+    func testBumperRadiusIsCapped() {
+        let b = PinballLayout.bumpers(for: [d("1", .working)], maxBumpers: 6)
+        XCTAssertEqual(PinballLayout.place(b, in: CGRect(x: 0, y: 0, width: 800, height: 800), maxRadius: 30)[0].radius, 30)
+    }
+
     func testRingMarksClearTheBumperAndKeepPitch() {
         let pts = PinballLayout.ring(count: 30, center: .zero, radius: 10, pitch: 8)
         XCTAssertEqual(pts.count, 30)

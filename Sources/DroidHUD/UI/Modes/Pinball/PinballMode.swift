@@ -16,8 +16,8 @@ struct PinballView: View {
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var W: CGFloat { ctx.size.width }
     private var H: CGFloat { ctx.size.height }
-    private var markR: CGFloat { sc == .large ? 3 : 2.5 }
-    private var pitch: Double { sc == .large ? 10 : 9 }
+    private var markR: CGFloat { sc == .large ? 3 : (sc == .compact ? 2.2 : 2.5) }
+    private var pitch: Double { sc == .large ? 10 : (sc == .compact ? 7.5 : 9) }
     private var ballR: CGFloat { sc == .compact ? 4 : 5 }
 
     private var maxBumpers: Int {
@@ -82,7 +82,7 @@ struct PinballView: View {
                 strip(bumpers, balls: balls, byId: byId, score: score, mult: mult)
             } else {
                 let geo = geometry(field)
-                let placed = PinballLayout.place(bumpers, in: geo.bumperArea)
+                let placed = PinballLayout.place(bumpers, in: geo.bumperArea, maxRadius: sc == .large ? 34 : 28)
                 let marks = self.marks(bumpers, placed, balls: balls, geo: geo, byId: byId)
                 Canvas { g, _ in
                     drawTable(g, geo)

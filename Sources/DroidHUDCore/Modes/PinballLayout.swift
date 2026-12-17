@@ -107,13 +107,13 @@ public enum PinballLayout {
     }
 
     /// Bumper centres and radii inside `area`. Bigger workstreams get bigger bumpers (70...100% of
-    /// the cell's base size), and rows with fewer bumpers are centred.
-    public static func place(_ bumpers: [Bumper], in area: CGRect) -> [PlacedBumper] {
+    /// the cell's base size, capped at `maxRadius`), and rows with fewer bumpers are centred.
+    public static func place(_ bumpers: [Bumper], in area: CGRect, maxRadius: Double = 30) -> [PlacedBumper] {
         let shape = rows(for: bumpers.count)
         guard !shape.isEmpty, area.width > 0, area.height > 0 else { return [] }
         let cols = shape.max() ?? 1
         let cellW = Double(area.width) / Double(cols), cellH = Double(area.height) / Double(shape.count)
-        let base = min(cellW, cellH) * 0.26
+        let base = min(min(cellW, cellH) * 0.26, maxRadius)
         let most = Double(bumpers.map(\.total).max() ?? 1)
         var out: [PlacedBumper] = []
         var i = 0
