@@ -42,6 +42,7 @@ struct DashboardView: View {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 16) }
         }
         .hudTheme(theme)
+        .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
         .tint(colors.accent)
         .onReceive(NotificationCenter.default.publisher(for: .dashboardSearch)) { note in

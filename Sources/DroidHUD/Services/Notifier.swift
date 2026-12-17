@@ -47,7 +47,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             guard decision.show, FocusBridge.allows(event, store: store) else { continue }
             post(event)
             if let sound = decision.sound, !soundPlayed {
-                NSSound(named: NSSound.Name(sound.systemSoundName))?.play()
+                SoundPlayer.shared.play(sound, pack: store.soundPack, volume: store.settings.visuals.soundVolume)
                 soundPlayed = true
             }
             if s.speak {

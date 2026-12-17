@@ -11,12 +11,14 @@ struct SettingsView: View {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
             APIKeySettings().tabItem { Label("API Keys", systemImage: "key") }
             HUDSettings().tabItem { Label("HUD", systemImage: "rectangle.on.rectangle") }
+            AppearanceSettings().tabItem { Label("Look & Sound", systemImage: "paintpalette") }
             NotificationSettingsTab().tabItem { Label("Notifications", systemImage: "bell") }
             IntegrationsSettings().tabItem { Label("Integrations", systemImage: "square.grid.2x2") }
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
         }
         .frame(width: 560, height: 480)
         .padding()
+        .hudVisuals()
     }
 }
 
@@ -41,7 +43,7 @@ private struct GeneralSettings: View {
                 Picker("Show", selection: $store.settings.menuBarStyle) {
                     ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Pulse the icon while a droid needs you", isOn: $store.settings.pulseMenuBar)
+                Toggle("Animate the icon (pulse when a droid needs you, orbit while one works)", isOn: $store.settings.pulseMenuBar)
             }
             Section("Keyboard") {
                 Toggle("Enable global hotkeys", isOn: $store.settings.hotkeyEnabled)

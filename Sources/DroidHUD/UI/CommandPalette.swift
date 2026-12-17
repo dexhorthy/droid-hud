@@ -56,6 +56,7 @@ struct CommandPaletteView: View {
         .background(colors.background.opacity(0.5))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .hudTheme(theme)
+        .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
         .onAppear { reset() }
         .onReceive(NotificationCenter.default.publisher(for: .paletteOpened)) { _ in reset() }

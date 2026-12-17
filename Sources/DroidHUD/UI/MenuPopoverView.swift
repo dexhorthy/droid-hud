@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuPopoverView: View {
     @EnvironmentObject var store: HUDStore
     @State private var tab = Tab.droids
+    @Namespace private var cards
 
     enum Tab: String, CaseIterable, Identifiable {
         case droids = "Droids", workstreams = "Workstreams", activity = "Activity"
@@ -35,7 +36,7 @@ struct MenuPopoverView: View {
             }
             Group {
                 switch tab {
-                case .droids: ExpandedHUDList()
+                case .droids: ExpandedHUDList(namespace: cards)
                 case .workstreams: WorkstreamsList(compact: true)
                 case .activity: ActivityFeedList(limit: 60)
                 }
@@ -63,6 +64,7 @@ struct MenuPopoverView: View {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 44) }
         }
         .hudTheme(theme)
+        .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
     }
 }

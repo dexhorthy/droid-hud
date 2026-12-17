@@ -59,7 +59,7 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                            monospaced: false, scanlines: false, glow: true, cornerRadius: 12, prefersDark: true)
     public static let paper = HUDTheme(id: "paper", name: "Paper", background: "#F7F5F0", panel: "#FFFFFF",
                                        text: "#1C1C1E", secondaryText: "#6E6E73", accent: "#5B4BDB", running: "#1E9E5A",
-                                       queued: "#2F7FD8", needsInput: "#D97706", idle: "#A1A1A6", danger: "#D92D4B",
+                                       queued: "#2F7FD8", needsInput: "#C46A05", idle: "#A1A1A6", danger: "#D92D4B",
                                        monospaced: false, scanlines: false, glow: false, cornerRadius: 12, prefersDark: false)
     // The Factory themes follow factory.ai: Geist type, warm neutrals, hairline borders, small radii,
     // and orange kept for the one thing that needs attention (a droid waiting on you).
@@ -70,13 +70,39 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                          border: "#2E2C2B", fontFamily: "Geist", monoFontFamily: "Geist Mono",
                                          uppercaseLabels: true, flat: true)
     public static let factoryLight = HUDTheme(id: "factory-light", name: "Factory Light", background: "#F9F9F9", panel: "#FFFFFF",
-                                              text: "#1D1A18", secondaryText: "#8A8380", accent: "#1D1A18", running: "#1F8F57",
-                                              queued: "#A49D9A", needsInput: "#EE6018", idle: "#B8B3B0", danger: "#D93036",
+                                              text: "#1D1A18", secondaryText: "#77716F", accent: "#1D1A18", running: "#1F8F57",
+                                              queued: "#948E8B", needsInput: "#EE6018", idle: "#B4AFAC", danger: "#D93036",
                                               monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
                                               border: "#D6D3D2", fontFamily: "Geist", monoFontFamily: "Geist Mono",
                                               uppercaseLabels: true, flat: true)
 
-    public static let all: [HUDTheme] = [.factory, .factoryLight, .midnight, .phosphor, .amber, .synthwave, .paper]
+    public static let crt = HUDTheme(id: "crt", name: "CRT Holo (Sci-Fi HUD)", background: "#01080C", panel: "#041820",
+                                     text: "#BFFBFF", secondaryText: "#5FC3D0", accent: "#00E5FF", running: "#00FFC6",
+                                     queued: "#6AB0FF", needsInput: "#FFC400", idle: "#4C8A94", danger: "#FF4F7B",
+                                     monospaced: true, scanlines: true, glow: true, cornerRadius: 2, prefersDark: true)
+    public static let tron = HUDTheme(id: "tron", name: "Grid (Tron)", background: "#000306", panel: "#03111A",
+                                      text: "#DFFCFF", secondaryText: "#7CC3D4", accent: "#2CF6FF", running: "#2CF6FF",
+                                      queued: "#4D95FF", needsInput: "#FF9E2C", idle: "#4F7C8A", danger: "#FF4545",
+                                      monospaced: false, scanlines: false, glow: true, cornerRadius: 3, prefersDark: true)
+    public static let glass = HUDTheme(id: "glass", name: "Minimal Glass", background: "#161821", panel: "#22252F",
+                                       text: "#F5F6FA", secondaryText: "#A3A8BA", accent: "#A5B4FC", running: "#86EFAC",
+                                       queued: "#93C5FD", needsInput: "#FCD34D", idle: "#868B9E", danger: "#FCA5A5",
+                                       monospaced: false, scanlines: false, glow: false, cornerRadius: 18, prefersDark: true)
+    public static let highContrast = HUDTheme(id: "contrast", name: "High Contrast", background: "#000000", panel: "#000000",
+                                              text: "#FFFFFF", secondaryText: "#E6E6E6", accent: "#3DE0FF", running: "#00FF7F",
+                                              queued: "#7DBEFF", needsInput: "#FFFF00", idle: "#C8C8C8", danger: "#FF7A7A",
+                                              monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: true)
+    public static let daylight = HUDTheme(id: "daylight", name: "Daylight", background: "#EEF2F7", panel: "#FFFFFF",
+                                          text: "#0F172A", secondaryText: "#475569", accent: "#4F46E5", running: "#047857",
+                                          queued: "#1D4ED8", needsInput: "#B45309", idle: "#64748B", danger: "#BE123C",
+                                          monospaced: false, scanlines: false, glow: false, cornerRadius: 14, prefersDark: false)
+    public static let highContrastLight = HUDTheme(id: "contrast-light", name: "High Contrast Light", background: "#FFFFFF", panel: "#FFFFFF",
+                                                   text: "#000000", secondaryText: "#1F1F1F", accent: "#0033B3", running: "#005C2E",
+                                                   queued: "#0040C0", needsInput: "#7A3500", idle: "#3D3D3D", danger: "#B00020",
+                                                   monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: false)
+
+    public static let all: [HUDTheme] = [.factory, .factoryLight, .midnight, .glass, .phosphor, .crt, .tron, .amber,
+                                         .synthwave, .paper, .daylight, .highContrast, .highContrastLight]
     public static let defaultTheme = HUDTheme.factory
 
     public static func named(_ id: String) -> HUDTheme { all.first { $0.id == id } ?? defaultTheme }

@@ -2,31 +2,12 @@
 import DroidHUDCore
 import SwiftUI
 
-/// A status dot that breathes while a droid is working and blinks when it needs you.
+/// A droid's status indicator. Kept as a thin wrapper so existing call sites pick up `StatusRing`.
 struct PulsingDot: View {
     var state: DroidState
     var size: CGFloat = 9
-    @Environment(\.hudTheme) private var theme
-    @State private var animate = false
 
-    var body: some View {
-        let colors = ThemeColors(theme: theme)
-        let color = colors.state(state)
-        ZStack {
-            if state == .running || state == .needsInput {
-                Circle()
-                    .stroke(color.opacity(animate ? 0 : 0.7), lineWidth: 2)
-                    .scaleEffect(animate ? 2.4 : 1)
-            }
-            Circle().fill(color).hudGlow(color, enabled: theme.glow, radius: 4)
-        }
-        .frame(width: size, height: size)
-        .onAppear {
-            guard state == .running || state == .needsInput else { return }
-            withAnimation(.easeOut(duration: state == .needsInput ? 0.9 : 1.6).repeatForever(autoreverses: false)) { animate = true }
-        }
-        .accessibilityLabel(state.label)
-    }
+    var body: some View { StatusRing(state: state, size: size) }
 }
 
 struct StateBadge: View {

@@ -43,12 +43,12 @@ Status legend:
 ## macOS app
 
 28. **built** Menu bar item with needs-you or running count and three display styles.
-29. **built** Pulsing menu bar icon while a droid needs you.
+29. **built** Animated menu bar droid, drawn in code: an orbiting dot and count while droids work, a tinted halo pulse when one needs you, a burst when one finishes, a "z" while snoozed, and distinct offline and signed-out marks. Each state stays distinguishable when motion is off.
 30. **built** Menu bar popover with droids, workstreams and an activity feed.
 31. **built** Right-click menu with quick actions.
 32. **built** Floating HUD panel that stays on top, on every Space and over full-screen apps.
 33. **built** Compact and expanded HUD layouts.
-34. **built** Seven themes: Factory Dark (the default), Factory Light, Midnight Glass, Phosphor, Amber Terminal, Synthwave and Paper, including a retro phosphor theme with scanlines and glow.
+34. **built** Thirteen themes in five families: Factory (Factory Dark, the default, and Factory Light), Standard (Midnight Glass, Minimal Glass), Retro and sci-fi (Phosphor, CRT Holo, Grid, Amber Terminal, Synthwave), Accessible (High Contrast, High Contrast Light) and Light (Paper, Daylight). Settings shows them as live swatches.
 35. **built** Factory look: Geist and Geist Mono are bundled in the app (OFL), labels and buttons use uppercase Geist Mono, surfaces are flat with 1px hairlines and small corners, and the accent is Factory orange. Buttons pick black or white text by fill brightness.
 36. **built** HUD opacity, click-through and corner snapping, with a remembered position.
 37. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
@@ -62,8 +62,8 @@ Status legend:
 45. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
 46. **built** Command palette with fuzzy search over droids and actions.
 47. **built** Notifications with actions: Allow once, Reply inline, Open, Mute. Allow once and Reply share the HUD's write paths and fallbacks above.
-48. **built** Notification sounds per event and optional spoken alerts.
-49. **built** All-clear celebration when every droid is done.
+48. **built** Notification sounds per event and optional spoken alerts, played from the synthesized sound packs (see 119) or macOS sounds.
+49. **built** All-clear celebration when every droid is done, with a confetti burst (none when motion is off).
 50. **built** Dashboard overview: metric tiles, state mix, activity chart, top repos and models.
 51. **built** Session browser with saved filters.
 52. **built** Automations view with schedules, recent runs and 7-day run stats chart.
@@ -169,3 +169,18 @@ Status legend:
 
 114. **built** Desktop widget: see 99–102.
 115. **planned** Screenshots in the README.
+
+## Look, motion and sound
+
+The macOS items in this section were written against the macOS 14 SDK and reviewed for compile risk; macOS CI has not built them yet.
+
+116. **done** Theme styles in the core: backdrop (solid, glass, scanlines, CRT, grid), status-ring style, glow, border width, label case, brand title, family and matching sound pack for every theme.
+117. **done** Contrast checks: every theme meets WCAG AA (4.5:1 text, 3:1 state colors) and a test keeps it that way; "Increase contrast" derives a 7:1 version of any theme. Factory Light's secondary, queued and idle grays were darkened slightly to pass.
+118. **done** Motion model: full, subtle and off, following the system's Reduce Motion unless you override it. Per-state motion (running sweeps, needs-you ripples faster, idle is still), deterministic confetti, and celebration rules (one per droid, a pull request beats a plain finish).
+119. **done** Six sound packs synthesized in code, no audio files: Factory (quiet wooden taps, the Factory themes' default), Holo, Arcade, Glass, Grid, plus macOS sounds and Silent. Rendered to 16-bit WAV, normalized, click-free; `DROIDHUD_EXPORT_SOUNDS=/some/dir swift test --filter testExportSoundsWhenAsked` writes them out for listening.
+120. **built** Animated status rings around each droid's dot (arc, ticks or orbit by theme; hairlines on the Factory themes), a ripple while it needs you, and a steady halo when motion is off.
+121. **built** Themed backdrops: CRT tube (scanlines, refresh bar, flicker, vignette, RGB fringe) and a scrolling Tron grid floor with a synthwave sun. A setting turns these effects off.
+122. **built** Matched-geometry transitions: cards morph between compact and expanded layouts, the selection highlight slides between rows, and new droids slide in.
+123. **built** "Done" and "PR opened" celebration on a card when its droid finishes, with a small confetti burst in the theme's colors (Factory themes keep to neutrals and orange).
+124. **built** Settings → Look & Sound: theme gallery, motion level, Reduce Motion override, text size, contrast, state shapes, celebrations, backdrop effects, sound pack, volume and previews, and a live contrast report.
+125. **built** Accessibility: VoiceOver labels for each card header (state, title, wait time, repo) with Reply, Open, Pin and Mute actions, spoken counters and fleet summary, header traits; text size setting scales every HUD font; optional shapes per state so state never relies on color alone (on by default in the Accessible themes and when the system asks to differentiate without color); Increase Contrast follows the system setting.
