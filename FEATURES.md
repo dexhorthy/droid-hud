@@ -165,6 +165,23 @@ Status legend:
 112. **built** `Xcode/project.yml` (XcodeGen) and `scripts/make-xcodeproj.sh`: an Xcode build of the app and widget extension, which is the build that makes Shortcuts and Siri list the actions.
 113. **planned** Lock Screen widgets: macOS has no Lock Screen widget slots; the same widgets show on the desktop and in Notification Center.
 
+## Terminal dashboard (`droidhud top`)
+
+100. **done** Full-screen dashboard on macOS and Linux with no dependencies: raw termios, alternate screen, only changed rows redrawn, resize-aware, terminal restored on exit.
+101. **done** Responsive layouts: wide (sidebar with activity, credits, workstreams, events), medium (sparkline strip, workstreams and events side by side), narrow, and a message below 40×12. `z` zooms the focused pane.
+102. **done** Needs-you pane: longest wait first, prompt gist (command and impact, or question and options), wait time turning red after 15 minutes, pulsing marker.
+103. **done** Droids table grouped under workstreams, with spinners, quiet (stuck) markers, elapsed time, per-droid credit burn sparklines, credits, model and repo. Columns drop as the terminal narrows.
+104. **done** Workstreams pane with segmented progress bars (done, working, waiting); `Enter` filters the droids to that workstream.
+105. **done** Activity chart (10 minutes, amber where droids waited on you), credits pane with burn rate and top spenders, event feed.
+106. **done** Keyboard navigation: `j`/`k`, `g`/`G`, page keys, `Tab`, `1`–`4`, `n` next waiting droid, `?` help.
+107. **done** Filter with the query language (`/`), six sorts (`s`), grouping (`w`), hide idle (`.`), pause (`p`), refresh (`R`).
+108. **partial** Answer from the terminal: allow once, pick any API-accepted option, answer questions by number or typed text (multi-question and multi-select), deny or dismiss, reply, interrupt. Each shows what it will send and its endpoint and waits for `y` (capital `Y` for broad grants); refusals explain and `o` opens Factory. Tested in demo mode and against the demo world through the real client; not run against live sessions.
+109. **done** Six themes from the app's palettes in truecolor or 256 colors, a live-preview theme picker (`t`), and a monochrome mode (`--color none`, `NO_COLOR`).
+110. **done** Session details with recent messages (`v`), open in Factory (`o`).
+111. **done** Demo mode replays ten minutes of the simulated fleet so the charts have history on first draw.
+112. **done** 49 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
+113. **done** `scripts/tui-screenshots.sh`: real PNG captures of `droidhud top` running in demo mode (tmux, rendered in headless Chrome).
+
 ## Planned
 
 114. **built** Desktop widget: see 99–102.

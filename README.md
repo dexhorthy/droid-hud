@@ -78,6 +78,7 @@ In the HUD: `j`/`k` move, `a` allows the selected droid's permission prompt once
 ```sh
 swift run droidhud --demo          # try it on simulated data
 swift run droidhud                 # snapshot of every droid
+swift run droidhud --demo top      # full-screen terminal dashboard (like htop, for droids)
 swift run droidhud watch           # live view with an event feed
 swift run droidhud needs           # only droids waiting on you
 swift run droidhud approve <id>    # allow a pending permission prompt once
@@ -88,6 +89,16 @@ swift run droidhud repos           # droids, PRs and credits per repository
 swift run droidhud status --json   # machine-readable output for scripts
 swift run droidhud help
 ```
+
+### `droidhud top`
+
+A full-screen terminal dashboard that runs on macOS and Linux with no dependencies beyond the binary (raw termios and ANSI escapes). Panes: Needs you (longest wait first, with each prompt's gist), Droids (grouped under their workstreams, with per-droid credit burn sparklines), Workstreams (segmented progress bars), Activity (10-minute chart), Credits (burn rate and top spenders), Events, and a strip for the selected droid.
+
+Keys: `j`/`k` move, `Tab` switches pane, `Enter` answers the selected prompt or shows details, `a` allows once, `d` denies, `r` replies, `i` interrupts, `n` jumps to the next droid waiting on you, `/` filters with the query language, `s` sorts, `t` picks a theme, `z` zooms a pane, `p` pauses, `o` opens in Factory, `?` lists everything. Every write shows what it will send and the endpoint, and waits for `y`; grants broader than one request need a capital `Y`. If Factory refuses, the dashboard says why and `o` opens the session in Factory.
+
+Options: `--theme midnight|phosphor|amber|synthwave|factory|paper`, `--color truecolor|256|none` (detected by default; `NO_COLOR` is respected), `--interval S`, plus `--stall`, `--budget` and `--remind` like `watch`. Trailing words are an initial filter: `droidhud top is:running repo:web`.
+
+`scripts/tui-screenshots.sh` captures PNGs of it running in demo mode (needs tmux and Chrome).
 
 ## Development
 
@@ -101,6 +112,8 @@ Layout:
 
 - `Sources/DroidHUDCore`: platform-independent API client, models, snapshot engine, query language, notification policy, themes, demo world.
 - `Sources/DroidHUDCLI`: the `droidhud` command.
+- `Sources/DroidHUDTUI`: `droidhud top`: screen buffer, layout, key parsing, the dashboard model and renderer, and the terminal run loop.
+- `Tests/DroidHUDTUITests`: layout, rendering and key-handling tests for `droidhud top`.
 - `Sources/DroidHUD`: the macOS app (SwiftUI + AppKit).
 - `Tests/DroidHUDCoreTests`: tests with scrubbed fixtures from the real API.
 
