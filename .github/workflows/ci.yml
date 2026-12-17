@@ -55,8 +55,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p renders
-          for slug in $(.build/release/DroidHUD --list-modes); do
-            .build/release/DroidHUD --render-modes renders --only "$slug" || echo "::warning::render failed for $slug"
+          for slug in $(.build/release/DroidHUDApp --list-modes); do
+            .build/release/DroidHUDApp --render-modes renders --only "$slug" || echo "::warning::render failed for $slug"
           done
           ls -la renders
       - uses: actions/upload-artifact@v7
