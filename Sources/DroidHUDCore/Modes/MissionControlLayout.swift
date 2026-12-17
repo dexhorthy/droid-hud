@@ -150,6 +150,8 @@ public enum MissionControlLayout {
         public let droidId: String
         public let poll: Poll
         public let at: Date
+        /// Made from a droid's own timestamps before any change was seen, rather than observed.
+        public var seeded = false
         public var id: String { "\(droidId)|\(poll.rawValue)|\(Int(at.timeIntervalSinceReferenceDate))" }
     }
 
@@ -166,7 +168,7 @@ public enum MissionControlLayout {
             last = Dictionary(droids.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
             events = droids.compactMap { d in
                 let when = d.status == .working ? (d.startedAt ?? d.lastActivity) : (d.lastActivity ?? d.startedAt)
-                return when.map { LoopEvent(droidId: d.id, poll: Poll(d.status), at: $0) }
+                return when.map { LoopEvent(droidId: d.id, poll: Poll(d.status), at: $0, seeded: true) }
             }
             trim()
         }

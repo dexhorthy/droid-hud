@@ -72,7 +72,7 @@ struct MissionControlView: View {
                                            header: Double(Self.stationHeader), row: Double(Self.row), gap: Double(Self.stationGap))
         let used = CGFloat(MCLayout.stationsHeight(active, rows: rows, columns: cols, header: Double(Self.stationHeader),
                                                    row: Double(Self.row), gap: Double(Self.stationGap))) + idleHeight
-        let loopLines = events.isEmpty ? 0 : max(minLoop, min(events.count, 10, Int((inner - used - Self.loopHeader) / Self.loopRow)))
+        let stationsHeight = max(0, min(used, inner - reserved))
         return VStack(alignment: .leading, spacing: 0) {
             if !shownHolds.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -121,10 +121,14 @@ struct MissionControlView: View {
                     }
                 }
             }
-            .frame(maxHeight: .infinity, alignment: .top)
-            if loopLines > 0 {
-                MCLoopView(events: Array(events.prefix(loopLines)), droids: ctx.droids, titles: titles, ctx: ctx)
-                    .padding(.top, Self.loopHeader - 22)
+            .frame(height: stationsHeight, alignment: .top)
+            // The loop is pinned to the bottom and takes every line that fits in the height left over.
+            GeometryReader { geo in
+                let fit = max(0, Int((geo.size.height - MCLoopView.headerHeight) / Self.loopRow))
+                if !events.isEmpty && fit > 0 {
+                    MCLoopView(events: Array(events.prefix(fit)), droids: ctx.droids, titles: titles, ctx: ctx)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+                }
             }
         }
         .padding(pad)
@@ -241,6 +245,7 @@ struct MCStation: View {
             if hidden > 0 {
                 Text(more(st, shown: shown, hidden: hidden)).font(pal.mono(10)).foregroundStyle(pal.faint).lineLimit(1)
                     .frame(height: 19)
+                    .help(st.droids.dropFirst(shown.count).map { titles[$0.id] ?? $0.title }.joined(separator: "\n"))
             }
         }
     }
@@ -258,6 +263,8 @@ struct MCStation: View {
 }
 
 struct MCLoopView: View {
+    /// "00:00" and "SAFED" in 10pt mono, measured once from the face actually in use.
+    static let timeWidth: CGFloat = 31, callWidth: CGFloat = 31, headerHeight: CGFloat = 22
     let events: [MCLayout.LoopEvent]
     let droids: [ModeDroid]
     let titles: [String: String]
@@ -269,18 +276,19 @@ struct MCLoopView: View {
         let byId = Dictionary(droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         VStack(alignment: .leading, spacing: 0) {
             Text("Flight loop").dsLabel(pal.faint, size: 10, in: pal)
-                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Self.headerHeight, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(pal.line).frame(height: DS.hairline) }
             ForEach(events, id: \.id) { e in
                 let d = byId[e.droidId]
                 HStack(alignment: .firstTextBaseline, spacing: DS.space(2)) {
                     Text(MCLayout.clock(e.at, now: ctx.now)).font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.faint)
-                        .frame(width: 36, alignment: .leading)
+                        .frame(width: Self.timeWidth, alignment: .leading)
                     Text(e.poll.word).font(pal.mono(10)).foregroundStyle(callColour(e.poll, pal))
-                        .frame(width: 40, alignment: .leading)
+                        .frame(width: Self.callWidth, alignment: .leading)
+                    // Titles are often comma lists, so a cut keeps the head rather than the middle.
                     Text(d.map { titles[$0.id] ?? $0.title } ?? "Closed session").font(pal.sans(12))
-                        .foregroundStyle(d == nil ? pal.faint : pal.text2)
-                        .lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(d == nil || e.seeded ? pal.faint : pal.text2)
+                        .lineLimit(1).truncationMode(.tail)
                 }
                 .frame(height: 18)
                 .contentShape(Rectangle())

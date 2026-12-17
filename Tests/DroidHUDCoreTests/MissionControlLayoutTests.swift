@@ -63,6 +63,7 @@ final class MissionControlLayoutTests: XCTestCase {
         XCTAssertEqual(loop.events.map(\.droidId), ["hold", "idle", "go"])
         XCTAssertEqual(loop.events.map(\.poll), [.hold, .standby, .go])
         XCTAssertEqual(loop.events[2].at, now.addingTimeInterval(-900), "a working droid is logged when it started")
+        XCTAssertTrue(loop.events.allSatisfy(\.seeded))
         XCTAssertEqual(L.Loop(seed: ModeDroid.demo(count: 60), limit: 10).events.count, 10)
         XCTAssertTrue(L.Loop(seed: []).events.isEmpty)
     }
@@ -75,6 +76,7 @@ final class MissionControlLayoutTests: XCTestCase {
         let t1 = now.addingTimeInterval(30)
         loop.observe([d("a", .waiting), d("b", .idle)], now: t1)
         XCTAssertEqual(loop.events.first, L.LoopEvent(droidId: "a", poll: .hold, at: t1))
+        XCTAssertFalse(loop.events[0].seeded, "an observed change is not seeded")
         let t2 = now.addingTimeInterval(60)
         loop.observe([d("a", .waiting), d("b", .idle), d("c", .working, started: 45)], now: t2)
         XCTAssertEqual(loop.events.first, L.LoopEvent(droidId: "c", poll: .go, at: now.addingTimeInterval(45)),
