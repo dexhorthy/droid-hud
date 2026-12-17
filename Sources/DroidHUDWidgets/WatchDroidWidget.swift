@@ -100,7 +100,7 @@ struct WatchDroidView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        let p = WidgetPalette(theme: entry.snapshot?.theme ?? .midnight)
+        let p = WidgetPalette(theme: entry.snapshot?.theme ?? .defaultTheme)
         Group {
             if let snapshot = entry.snapshot {
                 if let droid = entry.droid {

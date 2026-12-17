@@ -224,7 +224,7 @@ struct NeedsYouView: View {
 
     var body: some View {
         let s = entry.snapshot
-        let p = WidgetPalette(theme: s?.theme ?? .midnight)
+        let p = WidgetPalette(theme: s?.theme ?? .defaultTheme)
         Group {
             if let s { content(s, p) } else { NoDataView(p: p) }
         }
@@ -270,7 +270,7 @@ struct FleetView: View {
 
     var body: some View {
         let s = entry.snapshot
-        let p = WidgetPalette(theme: s?.theme ?? .midnight)
+        let p = WidgetPalette(theme: s?.theme ?? .defaultTheme)
         Group {
             if let s { content(s, p) } else { NoDataView(p: p) }
         }
@@ -314,7 +314,7 @@ struct DroidBoardView: View {
 
     var body: some View {
         let s = entry.snapshot
-        let p = WidgetPalette(theme: s?.theme ?? .midnight)
+        let p = WidgetPalette(theme: s?.theme ?? .defaultTheme)
         Group {
             if let s { content(s, p) } else { NoDataView(p: p) }
         }
