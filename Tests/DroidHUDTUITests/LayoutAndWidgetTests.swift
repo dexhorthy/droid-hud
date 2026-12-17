@@ -6,7 +6,7 @@ import XCTest
 enum Fixture {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func model(theme: String = "midnight", mode: ColorMode = .truecolor) async throws -> (TopModel, FactoryClient) {
+    static func model(theme: String = HUDTheme.defaultTheme.id, mode: ColorMode = .truecolor) async throws -> (TopModel, FactoryClient) {
         let world = DemoWorld(seed: 7, clock: { now })
         let client = DemoTransport.client(world: world)
         let loader = SnapshotLoader(client: client)
@@ -174,7 +174,8 @@ final class ColorAndKeyTests: XCTestCase {
 
     func testEveryThemeHasAPalette() {
         XCTAssertEqual(TUIPalette.all.map(\.id), HUDTheme.all.map(\.id))
-        XCTAssertEqual(TUIPalette.named("nope").id, "midnight")
+        XCTAssertEqual(TUIPalette.named("nope").id, HUDTheme.defaultTheme.id)
+        XCTAssertEqual(TUIPalette.named("midnight").id, "midnight")
         XCTAssertTrue(TUIPalette.named("paper").isLight)
     }
 

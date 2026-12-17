@@ -198,13 +198,15 @@ final class ModelTests: XCTestCase {
 
     func testThemePickerPreviewsLive() async throws {
         var (m, _) = try await Fixture.model()
+        let all = TUIPalette.all
+        let start = try XCTUnwrap(all.firstIndex { $0.id == m.palette.id })
         _ = m.handle(.char("t"), now: now)
         _ = m.handle(.char("j"), now: now)
-        XCTAssertEqual(m.palette.id, TUIPalette.all[1].id)
+        XCTAssertEqual(m.palette.id, all[start + 1].id)
         _ = m.handle(.enter, now: now)
         XCTAssertEqual(m.mode, .normal)
         _ = m.handle(.char("T"), now: now)
-        XCTAssertEqual(m.palette.id, TUIPalette.all[2].id)
+        XCTAssertEqual(m.palette.id, all[(start + 2) % all.count].id)
     }
 
     func testRefusedWriteExplainsAndPointsToFactory() {

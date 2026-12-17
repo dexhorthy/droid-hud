@@ -47,7 +47,7 @@ OPTIONS
   --budget N        watch: alert once today's credits reach N
   --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
   --json            status, needs, prs, repos and the commands above: print JSON
-  --theme NAME      top: midnight, phosphor, amber, synthwave, factory or paper (t switches live)
+  --theme NAME      top: a theme id such as factory, midnight, phosphor, tron or paper (t lists them all)
   --color MODE      top: truecolor, 256 or none (default: detected from the terminal)
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
@@ -64,7 +64,7 @@ struct Options {
     var budget: Double?
     var remindMinutes: Double? = 15
     var json = false
-    var theme = "midnight"
+    var theme = HUDTheme.defaultTheme.id
     var colorMode: ColorMode?
     var positional: [String] = []
 }

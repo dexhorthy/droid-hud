@@ -131,7 +131,7 @@ public struct TopModel: Sendable {
     public var inFlight: Set<String> = []
     public var stallAfter: TimeInterval = 20 * 60
 
-    public init(palette: TUIPalette = .named("midnight"), colorMode: ColorMode = .truecolor, isDemo: Bool = false) {
+    public init(palette: TUIPalette = .named(HUDTheme.defaultTheme.id), colorMode: ColorMode = .truecolor, isDemo: Bool = false) {
         self.palette = palette
         self.colorMode = colorMode
         self.isDemo = isDemo

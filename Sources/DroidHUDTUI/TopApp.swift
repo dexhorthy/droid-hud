@@ -3,7 +3,7 @@ import Foundation
 
 /// Options for `droidhud top`.
 public struct TopOptions: Sendable {
-    public var theme = "midnight"
+    public var theme = HUDTheme.defaultTheme.id
     public var colorMode: ColorMode = .ansi256
     public var interval: TimeInterval?
     public var filter = ""

@@ -89,7 +89,7 @@ public struct TUIPalette: Hashable, Sendable {
         needs = RGB(hex: theme.needsInput) ?? text
         idle = RGB(hex: theme.idle) ?? dim
         danger = RGB(hex: theme.danger) ?? text
-        border = bg.mix(dim, 0.62)
+        border = theme.border.flatMap(RGB.init(hex:)) ?? bg.mix(dim, 0.62)
         borderFocus = accent
         selection = bg.mix(accent, theme.prefersDark ? 0.28 : 0.18)
         isLight = !theme.prefersDark
@@ -98,7 +98,7 @@ public struct TUIPalette: Hashable, Sendable {
     public static let all: [TUIPalette] = HUDTheme.all.map(TUIPalette.init)
 
     public static func named(_ id: String) -> TUIPalette {
-        all.first { $0.id == id.lowercased() } ?? TUIPalette(theme: .midnight)
+        all.first { $0.id == id.lowercased() } ?? TUIPalette(theme: HUDTheme.defaultTheme)
     }
 
     public func color(for state: DroidState) -> RGB {
