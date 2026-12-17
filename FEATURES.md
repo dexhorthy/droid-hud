@@ -115,7 +115,13 @@ Status legend:
 80. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
 81. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
 
+## Mac readiness
+
+82. **done** `scripts/mac-check.sh`: toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature check in one step.
+83. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
+84. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
+
 ## Planned
 
-82. **planned** Desktop widget.
-83. **planned** Screenshots in the README.
+85. **planned** Desktop widget.
+86. **planned** Screenshots in the README.
