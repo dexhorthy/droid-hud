@@ -18,6 +18,7 @@ enum ModeRegistry {
         FishingMode.descriptor,
         FogOfWarMode.descriptor,
         FPSMode.descriptor,
+        GolfMode.descriptor,
         HeatmapMode.descriptor,
         HighScoresMode.descriptor,
         HiveMode.descriptor,
