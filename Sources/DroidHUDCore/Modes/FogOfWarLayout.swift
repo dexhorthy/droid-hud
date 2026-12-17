@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Pure maths for the Fog of War view: territory layout, unit placement and the fog field.
 ///
