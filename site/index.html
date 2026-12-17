@@ -21,6 +21,7 @@
       <a href="#features">Features</a>
       <a href="#themes">Themes</a>
       <a href="#cli">CLI</a>
+      <a href="#top-cli">Top</a>
       <a href="#install">Install</a>
       <a href="#security">Security</a>
     </nav>
@@ -192,8 +193,27 @@
       </div>
     </section>
 
-    <section id="install" class="section">
-      <p class="label mono"><span class="num">05</span>Install</p>
+    <section id="top-cli" class="section">
+      <p class="label mono"><span class="num">05</span>droidhud top</p>
+      <h2>htop, for droids.</h2>
+      <p class="section-lede">A full-screen dashboard in any terminal, on macOS or Linux. Answer, reply and interrupt from the keyboard; every write shows the endpoint and waits for <code>y</code>. A real capture on demo data, not a mockup.</p>
+      <figure class="frame tui">
+        <img class="tui-dark" src="assets/tui-top-dark.png" width="2746" height="1576" alt="droidhud top in Factory Dark: needs you, droids, workstreams, activity, credits and events" loading="lazy">
+        <img class="tui-light" src="assets/tui-top-light.png" width="2746" height="1576" alt="droidhud top in Factory Light: needs you, droids, workstreams, activity, credits and events" loading="lazy">
+      </figure>
+      <ul class="keys mono" aria-label="Keys">
+        <li><kbd>j</kbd><kbd>k</kbd>move</li>
+        <li><kbd>⏎</kbd>answer</li>
+        <li><kbd>a</kbd>allow once</li>
+        <li><kbd>r</kbd>reply</li>
+        <li><kbd>i</kbd>interrupt</li>
+        <li><kbd>n</kbd>next waiting</li>
+        <li><kbd>/</kbd>filter</li>
+        <li><kbd>t</kbd>theme</li>
+      </ul>
+    </section>
+
+    <section id="install" class="section">      <p class="label mono"><span class="num">06</span>Install</p>
       <h2>Up and running in a minute.</h2>
       <div class="install">
         <article class="card">
@@ -225,7 +245,7 @@ OPEN=1 scripts/bundle-app.sh</pre>
     </section>
 
     <section id="security" class="section">
-      <p class="label mono"><span class="num">06</span>Security</p>
+      <p class="label mono"><span class="num">07</span>Security</p>
       <h2>Your key stays yours.</h2>
       <div class="sec-grid">
         <div><p class="k mono">Storage</p><h3>Keychain, not a dotfile</h3><p>The app keeps your Factory API key in the macOS Keychain and masks it wherever it appears. It's only ever sent to the Factory API, over HTTPS.</p></div>
