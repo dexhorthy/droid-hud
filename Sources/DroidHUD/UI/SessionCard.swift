@@ -35,7 +35,7 @@ struct SessionCard: View {
         .padding(compact ? 8 : 10)
         .background(
             RoundedRectangle(cornerRadius: theme.cornerRadius)
-                .fill(colors.panel.opacity(panelOpacity))
+                .fill(colors.panel.opacity(theme.isFlat ? 1 : panelOpacity))
         )
         .overlay(
             RoundedRectangle(cornerRadius: theme.cornerRadius)
@@ -58,7 +58,8 @@ struct SessionCard: View {
     private func borderColor(_ colors: ThemeColors) -> Color {
         let stateColor = colors.state(session.state)
         if session.needsInput { return stateColor.opacity(0.8) }
-        return isSelected ? colors.accent : stateColor.opacity(0.18)
+        if isSelected { return colors.accent }
+        return theme.isFlat ? colors.border : stateColor.opacity(0.18)
     }
 
     private func headerRow(_ colors: ThemeColors) -> some View {

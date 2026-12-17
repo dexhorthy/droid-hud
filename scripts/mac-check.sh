@@ -66,6 +66,7 @@ verify_bundle() {
   local app="dist/Droid HUD.app"
   test -x "$app/Contents/MacOS/DroidHUD"
   plutil -lint "$app/Contents/Info.plist"
+  test -f "$app/Contents/Resources/Fonts/Geist-Regular.ttf"
   codesign --verify --deep --strict "$app"
   /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"
 }

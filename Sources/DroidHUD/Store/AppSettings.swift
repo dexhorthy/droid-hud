@@ -35,7 +35,7 @@ enum HUDCorner: String, Codable, CaseIterable, Identifiable {
 
 /// User preferences, persisted as one JSON blob in UserDefaults. Never holds API keys.
 struct AppSettings: Codable, Equatable {
-    var themeId = HUDTheme.midnight.id
+    var themeId = HUDTheme.defaultTheme.id
     var hudOpacity = 0.92
     var hudMode = HUDMode.expanded
     var hudVisible = true

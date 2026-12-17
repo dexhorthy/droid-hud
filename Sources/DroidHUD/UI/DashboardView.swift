@@ -187,12 +187,17 @@ struct OverviewView: View {
     @ViewBuilder private func card<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         let colors = ThemeColors(theme: theme)
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(colors.font(.headline)).foregroundStyle(colors.text)
+            if theme.usesUppercaseLabels {
+                Text(title).hudLabel(colors).foregroundStyle(colors.secondary)
+            } else {
+                Text(title).font(colors.font(.headline)).foregroundStyle(colors.text)
+            }
             content()
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: theme.isFlat ? 1 : 0))
     }
 }
 

@@ -92,12 +92,20 @@ final class QueryAndFormatTests: XCTestCase {
         XCTAssertNil(RGBA(hex: "nope"))
         XCTAssertEqual(RGBA(hex: "00000080")!.a, 128.0 / 255, accuracy: 0.0001)
         for t in HUDTheme.all {
-            for hex in [t.background, t.panel, t.text, t.accent, t.running, t.needsInput, t.idle, t.queued, t.danger, t.secondaryText] {
+            for hex in [t.background, t.panel, t.text, t.accent, t.running, t.needsInput, t.idle, t.queued, t.danger, t.secondaryText]
+                + [t.border].compactMap({ $0 }) {
                 XCTAssertNotNil(RGBA(hex: hex), "\(t.id) \(hex)")
             }
         }
         XCTAssertEqual(HUDTheme.named("phosphor").id, "phosphor")
-        XCTAssertEqual(HUDTheme.named("missing").id, "midnight")
+        XCTAssertEqual(HUDTheme.named("missing").id, "factory")
+        XCTAssertEqual(HUDTheme.all.first?.id, HUDTheme.defaultTheme.id)
+        // Filled buttons pick dark text on Factory Dark's light accent and white text on Factory Light's ink.
+        XCTAssertTrue(RGBA(hex: HUDTheme.factory.accent)!.prefersDarkText)
+        XCTAssertFalse(RGBA(hex: HUDTheme.factoryLight.accent)!.prefersDarkText)
+        XCTAssertFalse(RGBA(hex: HUDTheme.factory.danger)!.prefersDarkText)
+        XCTAssertTrue(HUDTheme.factory.isFlat && HUDTheme.factory.usesUppercaseLabels)
+        XCTAssertFalse(HUDTheme.midnight.isFlat)
     }
 }
 

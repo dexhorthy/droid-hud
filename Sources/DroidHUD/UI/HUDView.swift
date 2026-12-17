@@ -33,12 +33,13 @@ struct HUDRootView: View {
         .background {
             ZStack {
                 VisualEffectBackground(material: theme.prefersDark ? .hudWindow : .popover)
-                colors.background.opacity(theme.scanlines ? 0.92 : 0.55)
+                colors.background.opacity(theme.scanlines ? 0.92 : (theme.isFlat ? 0.96 : 0.55))
                 if theme.scanlines { ScanlineOverlay(color: colors.accent) }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4))
-        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius + 4).stroke(colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius + 4)
+            .stroke(theme.isFlat ? colors.border : colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: 1))
         .hudTheme(theme)
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
         .focusable()
@@ -93,9 +94,10 @@ struct HUDHeader: View {
         let stats = store.stats
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text(theme.monospaced ? "◢◤ DROID HUD" : "Droid HUD")
-                    .font(.system(size: 12, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
-                    .tracking(theme.monospaced ? 2 : 0.5)
+                Text(theme.monospaced ? "◢◤ DROID HUD" : (theme.usesUppercaseLabels ? "DROID HUD" : "Droid HUD"))
+                    .font(theme.usesUppercaseLabels ? colors.font(size: 11, weight: .medium, mono: true)
+                          : .system(size: 12, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .tracking(theme.monospaced ? 2 : (theme.usesUppercaseLabels ? 1.2 : 0.5))
                     .foregroundStyle(colors.accent)
                     .hudGlow(colors.accent, enabled: theme.glow)
                 Spacer()
@@ -159,11 +161,11 @@ struct HUDHeader: View {
         } label: {
             HStack(spacing: 3) {
                 Text("\(n)")
-                    .font(.system(size: 15, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+                    .font(theme.isFlat ? colors.font(size: 16, weight: .medium) : .system(size: 15, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
                     .foregroundStyle(n > 0 ? colors.state(state) : colors.secondary)
                     .hudGlow(colors.state(state), enabled: theme.glow && n > 0)
                     .contentTransition(.numericText())
-                Text(label).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                Text(label).hudLabel(colors, size: 9).foregroundStyle(colors.secondary)
             }
         }
         .buttonStyle(.plain)
@@ -219,7 +221,7 @@ struct CompactHUDList: View {
                     }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(store.selectedSessionId == s.id ? colors.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .background(store.selectedSessionId == s.id ? colors.selection : .clear, in: RoundedRectangle(cornerRadius: min(5, theme.cornerRadius)))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { store.openInFactory(s.id) }
                 .onTapGesture { store.selectedSessionId = s.id }

@@ -35,9 +35,11 @@ struct StateBadge: View {
     var body: some View {
         let c = ThemeColors(theme: theme).state(state)
         Text(state.label.uppercased())
-            .font(.system(size: 9, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+            .font(theme.usesUppercaseLabels ? ThemeColors(theme: theme).font(size: 9, weight: .medium, mono: true)
+                  : .system(size: 9, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+            .tracking(theme.usesUppercaseLabels ? 0.6 : 0)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(c.opacity(0.16), in: Capsule())
+            .background(c.opacity(0.16), in: RoundedRectangle(cornerRadius: theme.isFlat ? 2 : 8))
             .foregroundStyle(c)
     }
 }
@@ -54,9 +56,9 @@ struct Chip: View {
             if let systemImage { Image(systemName: systemImage).imageScale(.small) }
             Text(text).lineLimit(1)
         }
-        .font(.system(size: 10, weight: .medium, design: theme.monospaced ? .monospaced : .default))
+        .font(theme.isFlat ? colors.font(size: 10, mono: true) : .system(size: 10, weight: .medium, design: theme.monospaced ? .monospaced : .default))
         .padding(.horizontal, 6).padding(.vertical, 2)
-        .background((tint ?? colors.secondary).opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
+        .background((tint ?? colors.secondary).opacity(theme.isFlat ? 0.12 : 0.14), in: RoundedRectangle(cornerRadius: min(5, theme.cornerRadius)))
         .foregroundStyle(tint ?? colors.secondary)
     }
 }
@@ -85,12 +87,13 @@ struct SparklineView: View {
     var values: [Double]
     var color: Color
     var fill = true
+    @Environment(\.hudTheme) private var theme
 
     var body: some View {
         GeometryReader { geo in
             let pts = points(in: geo.size)
             ZStack {
-                if fill, pts.count > 1 {
+                if fill, !theme.isFlat, pts.count > 1 {
                     Path { p in
                         p.move(to: CGPoint(x: pts[0].x, y: geo.size.height))
                         pts.forEach { p.addLine(to: $0) }
@@ -129,10 +132,10 @@ struct MetricTile: View {
         let colors = ThemeColors(theme: theme)
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: systemImage)
-                .font(colors.font(.caption, weight: .medium))
+                .hudLabel(colors)
                 .foregroundStyle(colors.secondary)
             Text(value)
-                .font(.system(size: 26, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+                .font(theme.isFlat ? colors.font(size: 30, weight: .light) : .system(size: 26, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
                 .foregroundStyle(tint)
                 .hudGlow(tint, enabled: theme.glow)
                 .contentTransition(.numericText())
@@ -143,7 +146,7 @@ struct MetricTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(tint.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(theme.isFlat ? colors.border : tint.opacity(0.25), lineWidth: 1))
     }
 }
 

@@ -26,7 +26,7 @@ struct ElicitationView: View {
             }
         }
         .padding(8)
-        .background(colors.state(.needsInput).opacity(0.08), in: RoundedRectangle(cornerRadius: max(4, theme.cornerRadius - 4)))
+        .background(colors.state(.needsInput).opacity(theme.isFlat ? 0.06 : 0.08), in: RoundedRectangle(cornerRadius: max(2, theme.cornerRadius - 4)))
         .disabled(busy)
         .opacity(busy ? 0.6 : 1)
         .confirmationDialog("Grant broader access?", isPresented: Binding(get: { pendingBroad != nil }, set: { if !$0 { pendingBroad = nil } }),
@@ -57,9 +57,7 @@ struct ElicitationView: View {
                 Button(option.label) {
                     if option.isBroadGrant && store.settings.confirmBroadGrants { pendingBroad = option } else { send(option) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(option.isCancel ? colors.danger : (option.isBroadGrant ? colors.secondary : colors.state(.running)))
-                .controlSize(.small)
+                .buttonStyle(HUDButtonStyle(colors: colors, kind: buttonKind(option), fillHex: fillHex(option)))
                 .help(option.value)
             }
             if p.hasOptionsOnlyInFactory {
@@ -86,9 +84,7 @@ struct ElicitationView: View {
                         Button { choices[q.index] = opt; if a.questions.count == 1 { submit(a) } } label: {
                             Text(opt).lineLimit(1)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(selected ? colors.accent : colors.secondary)
-                        .controlSize(.small)
+                        .buttonStyle(HUDButtonStyle(colors: colors, kind: selected ? .primary : .secondary))
                         .help(q.optionDescriptions?[safe: i] ?? opt)
                     }
                 }
@@ -100,14 +96,26 @@ struct ElicitationView: View {
         }
         HStack {
             Button("Send answer") { submit(a) }
-                .buttonStyle(.borderedProminent).controlSize(.small).tint(colors.accent)
+                .buttonStyle(HUDButtonStyle(colors: colors))
                 .disabled(a.answers(choices: choices, freeText: freeText) == nil)
             Button("Dismiss") {
                 busy = true
                 Task { _ = await store.dismiss(session.id, request: a); busy = false }
             }
-            .controlSize(.small)
+            .buttonStyle(HUDButtonStyle(colors: colors, kind: .secondary))
         }
+    }
+
+    /// Allow is the filled button; broad grants and Deny are outlined on flat themes.
+    private func buttonKind(_ option: PermissionOption) -> HUDButtonStyle.Kind {
+        if option.isBroadGrant { return .secondary }
+        if option.isCancel { return theme.isFlat ? .secondary : .primary }
+        return .primary
+    }
+
+    private func fillHex(_ option: PermissionOption) -> String {
+        if option.isCancel { return theme.danger }
+        return theme.isFlat ? theme.accent : theme.running
     }
 
     private func submit(_ a: AskUserRequest) {

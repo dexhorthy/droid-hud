@@ -19,6 +19,18 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
     public var glow: Bool
     public var cornerRadius: Double
     public var prefersDark: Bool
+    /// Hairline color for cards and panels. Nil draws no border.
+    public var border: String? = nil
+    /// Text and monospaced font families bundled with the app (Geist). Nil uses the system fonts.
+    public var fontFamily: String? = nil
+    public var monoFontFamily: String? = nil
+    /// Section titles, buttons and badges in small uppercase monospaced type.
+    public var uppercaseLabels: Bool? = nil
+    /// Opaque surfaces, no gradients or translucency.
+    public var flat: Bool? = nil
+
+    public var isFlat: Bool { flat ?? false }
+    public var usesUppercaseLabels: Bool { uppercaseLabels ?? false }
 
     public func color(for state: DroidState) -> String {
         switch state {
@@ -49,14 +61,35 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                        text: "#1C1C1E", secondaryText: "#6E6E73", accent: "#5B4BDB", running: "#1E9E5A",
                                        queued: "#2F7FD8", needsInput: "#D97706", idle: "#A1A1A6", danger: "#D92D4B",
                                        monospaced: false, scanlines: false, glow: false, cornerRadius: 12, prefersDark: false)
-    public static let factory = HUDTheme(id: "factory", name: "Factory Orange", background: "#0E0E0E", panel: "#1A1A1A",
-                                         text: "#F5F5F5", secondaryText: "#9A9A9A", accent: "#EE6018", running: "#EE6018",
-                                         queued: "#F2A65A", needsInput: "#FFD166", idle: "#5E5E5E", danger: "#FF4D4D",
-                                         monospaced: false, scanlines: false, glow: false, cornerRadius: 10, prefersDark: true)
+    // The Factory themes follow factory.ai: Geist type, warm neutrals, hairline borders, small radii,
+    // and orange kept for the one thing that needs attention (a droid waiting on you).
+    public static let factory = HUDTheme(id: "factory", name: "Factory Dark", background: "#020202", panel: "#101010",
+                                         text: "#F4F1EF", secondaryText: "#8A8380", accent: "#F4F1EF", running: "#3FB97A",
+                                         queued: "#A49D9A", needsInput: "#EF6F2E", idle: "#5C5855", danger: "#E5484D",
+                                         monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: true,
+                                         border: "#2E2C2B", fontFamily: "Geist", monoFontFamily: "Geist Mono",
+                                         uppercaseLabels: true, flat: true)
+    public static let factoryLight = HUDTheme(id: "factory-light", name: "Factory Light", background: "#F9F9F9", panel: "#FFFFFF",
+                                              text: "#1D1A18", secondaryText: "#8A8380", accent: "#1D1A18", running: "#1F8F57",
+                                              queued: "#A49D9A", needsInput: "#EE6018", idle: "#B8B3B0", danger: "#D93036",
+                                              monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
+                                              border: "#D6D3D2", fontFamily: "Geist", monoFontFamily: "Geist Mono",
+                                              uppercaseLabels: true, flat: true)
 
-    public static let all: [HUDTheme] = [.midnight, .phosphor, .amber, .synthwave, .factory, .paper]
+    public static let all: [HUDTheme] = [.factory, .factoryLight, .midnight, .phosphor, .amber, .synthwave, .paper]
+    public static let defaultTheme = HUDTheme.factory
 
-    public static func named(_ id: String) -> HUDTheme { all.first { $0.id == id } ?? .midnight }
+    public static func named(_ id: String) -> HUDTheme { all.first { $0.id == id } ?? defaultTheme }
+}
+
+extension RGBA {
+    /// WCAG relative luminance, used to pick black or white text on a filled control.
+    public var luminance: Double {
+        func lin(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    public var prefersDarkText: Bool { luminance > 0.35 }
 }
 
 /// Parses "#RRGGBB" / "#RRGGBBAA" into 0...1 components.

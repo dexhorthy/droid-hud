@@ -32,6 +32,8 @@ if [[ -f Sources/DroidHUD/Resources/AppIcon.icns ]]; then
 else
   scripts/make-icon.sh "$APP/Contents/Resources/AppIcon.icns" || echo "  (icon generation skipped)"
 fi
+# Geist (SIL OFL 1.1), registered for the app through ATSApplicationFontsPath in Info.plist.
+cp -R Sources/DroidHUD/Resources/Fonts "$APP/Contents/Resources/Fonts"
 
 echo "▸ Signing (ad hoc)"
 codesign --force --deep --options runtime --sign - "$APP"

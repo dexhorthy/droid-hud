@@ -26,12 +26,12 @@ struct ReplyField: View {
                     .onSubmit(send)
                     .onExitCommand { onDone?() }
                     .padding(6)
-                    .background(colors.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                    .background(colors.background.opacity(0.6), in: RoundedRectangle(cornerRadius: min(6, theme.cornerRadius)))
+                    .overlay(RoundedRectangle(cornerRadius: min(6, theme.cornerRadius)).stroke(colors.border, lineWidth: theme.isFlat ? 1 : 0))
                 Button(action: send) {
                     Image(systemName: sending ? "hourglass" : "paperplane.fill")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(colors.accent)
+                .buttonStyle(HUDButtonStyle(colors: colors))
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
                 .keyboardShortcut(.return, modifiers: .command)
             }

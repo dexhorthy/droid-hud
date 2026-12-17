@@ -128,7 +128,7 @@ struct MessageBubble: View {
                     .foregroundStyle(colors.text)
                     .textSelection(.enabled)
                     .padding(10)
-                    .background(isUser ? colors.accent.opacity(0.18) : colors.panel, in: RoundedRectangle(cornerRadius: 10))
+                    .background(isUser ? colors.selection : colors.panel, in: RoundedRectangle(cornerRadius: min(10, theme.cornerRadius)))
             }
             if !isUser { Spacer(minLength: 40) }
         }

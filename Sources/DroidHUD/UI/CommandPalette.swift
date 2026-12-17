@@ -145,7 +145,7 @@ private struct PaletteRow: View {
             if isSelected { Text("↩").foregroundStyle(colors.secondary) }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(isSelected ? colors.accent.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(isSelected ? colors.selection : .clear, in: RoundedRectangle(cornerRadius: min(6, colors.theme.cornerRadius)))
         .contentShape(Rectangle())
     }
 }
