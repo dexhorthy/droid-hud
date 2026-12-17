@@ -78,8 +78,9 @@ if [[ "$WIDGETS" == "1" ]]; then
   codesign --force --options runtime ${ts[@]+"${ts[@]}"} --entitlements "$ENT_DIR/widgets.entitlements" --sign "$SIGN_IDENTITY" "$APPEX"
 fi
 app_sign=(codesign --force --options runtime ${ts[@]+"${ts[@]}"} --sign "$SIGN_IDENTITY")
-# The app isn't sandboxed and can write to the group container without the entitlement. Claim
-# it only with a real team, where macOS can verify it; an ad-hoc claim may stop the app launching.
+# Claim the App Group only with a real team, where macOS can verify it; an ad-hoc claim may stop
+# the app launching. Without the claim the app skips the group container (writing there would
+# make macOS ask for access to other apps' data), so ad-hoc builds have no widget data.
 if [[ -n "$TEAM_ID" ]]; then
   fill Sources/DroidHUDWidgets/Resources/DroidHUD-app.entitlements > "$ENT_DIR/app.entitlements"
   app_sign+=(--entitlements "$ENT_DIR/app.entitlements")
