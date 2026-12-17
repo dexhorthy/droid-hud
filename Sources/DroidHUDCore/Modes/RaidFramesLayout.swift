@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// Pure layout and game-rule maths for the Raid Frames HUD mode: MMO party frames where each

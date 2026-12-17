@@ -1,3 +1,4 @@
+import DroidHUDCore
 import SwiftUI
 
 enum RaidFramesMode {
@@ -46,12 +47,12 @@ struct RaidFramesView: View {
 
     private func strip(_ units: [RF.Unit], size: CGSize) -> some View {
         let pad = DS.space(2)
-        let summaryW: CGFloat = size.width >= 700 ? 132 : 0
+        let summaryW: CGFloat = size.width >= 700 ? 120 : 0
         let rect = CGRect(x: pad + summaryW + (summaryW > 0 ? DS.space(2) : 0), y: pad,
                           width: max(0, size.width - pad * 2 - summaryW - (summaryW > 0 ? DS.space(2) : 0)),
                           height: max(0, size.height - pad * 2))
         let plan = RF.flat(order: RF.ordered(units), in: rect, gap: DS.space(1),
-                           minCell: CGSize(width: 64, height: min(24, rect.height)),
+                           minCell: CGSize(width: 108, height: min(24, rect.height)),
                            maxCell: CGSize(width: 150, height: min(48, rect.height)))
         return ZStack(alignment: .topLeading) {
             if summaryW > 0 {
@@ -130,10 +131,10 @@ struct RaidFramesView: View {
 
     private func summaryBlock(_ s: RF.Summary, vertical: Bool) -> some View {
         let items: [(String, Int, Color)] = [
-            ("Aggro", s.aggro, s.aggro > 0 ? DS.accent : DS.textFaint),
-            ("Down", s.down, s.down > 0 ? DS.status(.error) : DS.textFaint),
-            ("Cast", s.casting, DS.textDim),
-            ("Clear", s.clear, DS.textDim),
+            ("Agr", s.aggro, s.aggro > 0 ? DS.accent : DS.textFaint),
+            ("Dn", s.down, s.down > 0 ? DS.status(.error) : DS.textFaint),
+            ("Cst", s.casting, DS.textDim),
+            ("Clr", s.clear, DS.textDim),
         ]
         let shown = ctx.sizeClass == .compact || ctx.sizeClass == .column ? Array(items.prefix(2)) : items
         return Group {
@@ -159,6 +160,7 @@ struct RaidFramesView: View {
             Text("\(item.1)").font(DS.mono(9)).monospacedDigit().foregroundStyle(item.2)
         }
         .lineLimit(1)
+        .fixedSize()
     }
 }
 
