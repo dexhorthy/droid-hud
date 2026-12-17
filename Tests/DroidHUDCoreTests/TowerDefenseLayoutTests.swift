@@ -40,11 +40,33 @@ final class TowerDefenseLayoutTests: XCTestCase {
         }
     }
 
-    func testCreepWalksTheLaneAndWraps() {
-        let lane = TowerDefenseLayout.Lane(name: "a", start: .zero, end: CGPoint(x: 100, y: 0),
-                                           band: CGRect(x: 0, y: 0, width: 100, height: 40))
-        XCTAssertEqual(TowerDefenseLayout.creep(on: lane, time: 0, phase: 0).x, 0, accuracy: 0.001)
-        XCTAssertEqual(TowerDefenseLayout.creep(on: lane, time: 12, phase: 0).x, 50, accuracy: 0.001)
-        XCTAssertEqual(TowerDefenseLayout.creep(on: lane, time: 30, phase: 0).x, 25, accuracy: 0.001)
+    func testCreepsDieAtTheirShooterAndOnlyWorkingTowersShoot() {
+        let towers: [(along: CGFloat, working: Bool)] = [(100, true), (200, false), (300, true)]
+        for t in stride(from: 0.0, through: 60, by: 0.5) {
+            let creeps = TowerDefenseLayout.creeps(length: 400, towers: towers, range: 30, time: t, lane: 0)
+            XCTAssertLessThanOrEqual(creeps.count, 7)
+            for c in creeps {
+                XCTAssertTrue((0...400).contains(c.along))
+                if let j = c.shooter {
+                    XCTAssertTrue(towers[j].working)
+                    XCTAssertLessThanOrEqual(c.along, towers[j].along)
+                    XCTAssertGreaterThanOrEqual(c.along, towers[j].along - 30)
+                }
+            }
+        }
+    }
+
+    func testWithoutWorkingTowersCreepsReachTheBase() {
+        let towers: [(along: CGFloat, working: Bool)] = [(100, false)]
+        let creeps = (0..<48).flatMap { TowerDefenseLayout.creeps(length: 400, towers: towers, range: 30, time: Double($0) * 0.5, lane: 1) }
+        XCTAssertTrue(creeps.allSatisfy { $0.shooter == nil })
+        XCTAssertTrue(creeps.contains { $0.along > 350 })
+    }
+
+    func testSomeCreepsAreShotWhenTowersWork() {
+        let towers: [(along: CGFloat, working: Bool)] = [(120, true), (260, true)]
+        let shot = (0..<96).flatMap { TowerDefenseLayout.creeps(length: 400, towers: towers, range: 40, time: Double($0) * 0.5, lane: 2) }
+            .filter { $0.shooter != nil }
+        XCTAssertFalse(shot.isEmpty)
     }
 }

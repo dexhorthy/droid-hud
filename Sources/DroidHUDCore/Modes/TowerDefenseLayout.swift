@@ -96,11 +96,43 @@ public enum TowerDefenseLayout {
         return Layout(lanes: lanes, towers: towers, towerSize: towerSize, vertical: vertical)
     }
 
-    /// Where a creep is on a lane's path at `time`: it walks start to end every `period` seconds.
-    public static func creep(on lane: Lane, time: Double, phase: Double, period: Double = 24) -> CGPoint {
-        let t = (time / period + phase).truncatingRemainder(dividingBy: 1)
-        let f = CGFloat(t < 0 ? t + 1 : t)
-        return CGPoint(x: lane.start.x + (lane.end.x - lane.start.x) * f,
-                       y: lane.start.y + (lane.end.y - lane.start.y) * f)
+    public struct Creep: Equatable, Sendable {
+        /// Distance walked along the lane's path, 0...length.
+        public let along: CGFloat
+        /// Index (into the towers passed in) of the working tower firing at it, if one is.
+        public let shooter: Int?
+    }
+
+    /// Creeps on one lane at `time`. One spawns every `spawnEvery` seconds and walks the path in
+    /// `period` seconds. Working towers pick most of them off: a creep dies when it reaches the first
+    /// working tower that targets it, and that tower fires while the creep is within `range` before it.
+    /// Pure function of time, so a static render shows a believable frame.
+    public static func creeps(length: CGFloat, towers: [(along: CGFloat, working: Bool)], range: CGFloat,
+                              time: Double, lane: Int, period: Double = 24, spawnEvery: Double = 4) -> [Creep] {
+        guard length > 0, period > 0, spawnEvery > 0 else { return [] }
+        let order = towers.indices.filter { towers[$0].working }.sorted { towers[$0].along < towers[$1].along }
+        let first = Int(((time - period) / spawnEvery).rounded(.down))
+        let last = Int((time / spawnEvery).rounded(.down))
+        var result: [Creep] = []
+        for k in first...last {
+            let age = time - Double(k) * spawnEvery
+            let along = CGFloat(age / period) * length
+            guard along >= 0, along <= length else { continue }
+            let killer = order.first { targets(creep: k, tower: $0, lane: lane) }
+            if let j = killer {
+                let t = towers[j].along
+                if along > t { continue }
+                result.append(Creep(along: along, shooter: along >= t - range ? j : nil))
+            } else {
+                result.append(Creep(along: along, shooter: nil))
+            }
+        }
+        return result
+    }
+
+    /// Two of every three creeps are targeted by a given tower; deterministic, so frames agree.
+    static func targets(creep k: Int, tower j: Int, lane: Int) -> Bool {
+        let h = (k &* 31 &+ j &* 17 &+ lane &* 7) % 3
+        return h != 0
     }
 }

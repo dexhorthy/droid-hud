@@ -187,12 +187,30 @@ struct TowerDefenseView: View {
             let base = CGRect(x: lane.end.x + ux * 6 - b / 2, y: lane.end.y + uy * 6 - b / 2, width: b, height: b)
             g.stroke(Path(base), with: .color(DS.textDim), lineWidth: 1)
             g.fill(Path(base.insetBy(dx: 2.5, dy: 2.5)), with: .color(DS.textDim))
-            // Creeps: two faint hollow squares walking slowly to the base.
-            if !droids.isEmpty {
-                for phase in [0.0, 0.5] {
-                    let p = TowerDefenseLayout.creep(on: lane, time: time, phase: phase + Double(lane.band.minY + lane.band.minX) * 0.013)
-                    g.stroke(Path(CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5)), with: .color(DS.textFaint), lineWidth: 1)
+        }
+        // Creeps: faint hollow squares walking to the base; working towers shoot them down.
+        if !droids.isEmpty {
+            for (li, lane) in layout.lanes.enumerated() {
+                let length = hypot(lane.end.x - lane.start.x, lane.end.y - lane.start.y)
+                guard length > 0 else { continue }
+                let ux = (lane.end.x - lane.start.x) / length, uy = (lane.end.y - lane.start.y) / length
+                let mine = layout.towers.filter { $0.lane == li }
+                let towers = mine.map { t -> (along: CGFloat, working: Bool) in
+                    ((t.center.x - lane.start.x) * ux + (t.center.y - lane.start.y) * uy, droids[t.index].status == .working)
                 }
+                let creeps = TowerDefenseLayout.creeps(length: length, towers: towers, range: max(s * 3, 36),
+                                                       time: time, lane: li)
+                var squares = Path(), shots = Path()
+                for c in creeps {
+                    let p = CGPoint(x: lane.start.x + ux * c.along, y: lane.start.y + uy * c.along)
+                    squares.addRect(CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5))
+                    if let j = c.shooter {
+                        shots.move(to: mine[j].center)
+                        shots.addLine(to: p)
+                    }
+                }
+                g.stroke(shots, with: .color(DS.status(.working).opacity(0.6)), lineWidth: 0.5)
+                g.stroke(squares, with: .color(DS.textDim), lineWidth: 1)
             }
         }
         // Range rings for towers that are working.
@@ -226,16 +244,31 @@ struct TowerDefenseView: View {
                        with: .color(DS.status(d.status)))
             }
         }
-        // Labels last, for droids that need you and the hovered one.
+        // Labels last: the hovered tower always, towers that need you only where the label touches
+        // no other tower or label.
         guard !isStrip else { return }
-        for t in layout.towers {
+        let boxes = layout.towers.map { CGRect(x: $0.center.x - s / 2 - 2, y: $0.center.y - s / 2 - 2, width: s + 4, height: s + 8) }
+        var taken: [CGRect] = []
+        let candidates = layout.towers.enumerated().filter { _, t in
             let d = droids[t.index]
-            guard d.id == hovered || (d.status == .waiting && ctx.sizeClass != .compact) else { continue }
+            return d.id == hovered || (d.status == .waiting && ctx.sizeClass != .compact)
+        }
+        // The hovered label claims its space first.
+        for (k, t) in candidates.sorted(by: { a, _ in droids[a.element.index].id == hovered }) {
+            let d = droids[t.index]
             let x = t.center.x + s / 2 + 4
             let fit = Int((size.width - x) / 5.5)
             guard fit >= 4 else { continue }
-            let label = Text(Self.short(d.title, max: min(ctx.sizeClass == .large ? 28 : 18, fit)))
-                .font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
+            let string = Self.short(d.title, max: min(ctx.sizeClass == .large ? 28 : 18, fit))
+            let rect = CGRect(x: x, y: t.center.y - 6, width: CGFloat(string.count) * 5.5, height: 12)
+            let isHovered = d.id == hovered
+            if !isHovered {
+                let hitsTower = boxes.enumerated().contains { i, b in i != k && b.intersects(rect) }
+                if hitsTower || taken.contains(where: { $0.intersects(rect) }) { continue }
+            }
+            taken.append(rect)
+            if isHovered { g.fill(Path(rect.insetBy(dx: -2, dy: 0)), with: .color(DS.bg)) }
+            let label = Text(string).font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
             g.draw(label, at: CGPoint(x: x, y: t.center.y), anchor: .leading)
         }
     }
