@@ -294,7 +294,7 @@ func runMain() async {
             }
             if queue.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
             for s in queue {
-                let waited = s.waited(now: Date()).map { "  waiting " + HUDFormat.shortAge($0) } ?? ""
+                let waited = s.waited(now: Date()).flatMap { $0 >= 60 ? "  waiting " + HUDFormat.shortAge($0) : nil } ?? ""
                 print(st.bold(st.yellow("◆ \(s.title)")) + st.yellow(waited) + st.dim("  \(s.id)"))
                 for e in s.elicitations {
                     switch e {
