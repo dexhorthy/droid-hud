@@ -127,6 +127,13 @@ public enum FishingLayout {
         return Point(x: amplitude * cos(a), y: amplitude * 0.6 * sin(2 * a))
     }
 
+    /// Phase (0...1) of the single ripple a bite plays when a droid starts needing you, `elapsed`
+    /// seconds after it started; nil once it's over, so the bite then holds still.
+    public static func entryRipple(elapsed: Double, duration: Double = 0.6) -> Double? {
+        guard duration > 0, elapsed >= 0, elapsed < duration else { return nil }
+        return elapsed / duration
+    }
+
     /// 0..<1 phase of a ripple ring that repeats every `period` seconds.
     public static func ripple(_ id: String, t: Double, period: Double) -> Double {
         guard period > 0 else { return 0 }

@@ -61,6 +61,13 @@ final class FishingLayoutTests: XCTestCase {
         }
     }
 
+    func testBiteRipplesOnceThenHoldsStill() {
+        XCTAssertNil(FishingLayout.entryRipple(elapsed: -0.1))
+        XCTAssertEqual(FishingLayout.entryRipple(elapsed: 0), 0)
+        XCTAssertEqual(FishingLayout.entryRipple(elapsed: 0.3)!, 0.5, accuracy: 1e-9)
+        for t in [0.6, 1.4, 2.8, 60, 3600] { XCTAssertNil(FishingLayout.entryRipple(elapsed: t)) }
+    }
+
     func testUnitSpreadsSimilarIds() {
         let a = FishingLayout.unit("demo-01", salt: 1), b = FishingLayout.unit("demo-02", salt: 1)
         XCTAssertGreaterThan(abs(a - b), 0.01)

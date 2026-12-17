@@ -12,6 +12,9 @@ enum FishingMode {
 struct FishingModeView: View {
     let ctx: ModeContext
     @State private var hovered: String?
+    /// When each droid started needing you, so its bite ripples once on entry and then holds still.
+    @State private var biteSince: [String: Date] = [:]
+    @State private var rippleTick = 0
 
     private var bites: Int { ctx.droids.filter { $0.status == .waiting }.count }
     private var caught: Int { FishingLayout.creel(ctx.droids) }
@@ -34,6 +37,25 @@ struct FishingModeView: View {
         .background(DS.bg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fishing. \(FishingLayout.tally(ctx.droids))")
+        .onAppear { syncBites(initial: true) }
+        .onChange(of: ctx.droids.filter { $0.status == .waiting }.map(\.id)) { _, _ in syncBites(initial: false) }
+    }
+
+    /// Droids already waiting when the view appears don't ripple; ones that start waiting later do, once.
+    private func syncBites(initial: Bool) {
+        let waiting = Set(ctx.droids.filter { $0.status == .waiting }.map(\.id))
+        var next = biteSince.filter { waiting.contains($0.key) }
+        let now = Date()
+        var fresh = false
+        for id in waiting where next[id] == nil {
+            next[id] = initial ? .distantPast : now
+            fresh = fresh || !initial
+        }
+        biteSince = next
+        if fresh {
+            // Re-render after the ripple so the timeline can pause again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { rippleTick += 1 }
+        }
     }
 
     // MARK: Layouts
@@ -105,7 +127,7 @@ struct FishingModeView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 PondCanvas(pond: layout, inset: inset, top: top, hovered: hovered, reduceMotion: ctx.reduceMotion,
-                           start: ctx.now, showLines: layout.droids.count <= 24 && ctx.sizeClass != .strip,
+                           start: ctx.now, biteSince: biteSince, tick: rippleTick, showLines: layout.droids.count <= 24 && ctx.sizeClass != .strip,
                            labels: labelPolicy(count: layout.droids.count))
                 if layout.hidden > 0 {
                     Text("+\(layout.hidden)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
@@ -187,17 +209,21 @@ private struct PondCanvas: View {
     let hovered: String?
     let reduceMotion: Bool
     let start: Date
+    let biteSince: [String: Date]
+    let tick: Int
     let showLines: Bool
     let labels: PondLabels
 
     var body: some View {
-        let moving = !reduceMotion && pond.droids.contains { $0.status == .working || $0.status == .waiting }
+        let now = Date()
+        let rippling = biteSince.values.contains { FishingLayout.entryRipple(elapsed: now.timeIntervalSince($0)) != nil }
+        let moving = !reduceMotion && (rippling || pond.droids.contains { $0.status == .working })
         TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !moving)) { tl in
             Canvas { gc, size in
                 let t = reduceMotion ? 0 : tl.date.timeIntervalSince(start) + 1000
                 if showLines { lines(in: &gc, size: size, t: t) }
                 for (i, d) in pond.droids.enumerated() {
-                    draw(d, at: center(i, t: t), t: t, in: &gc)
+                    draw(d, at: center(i, t: t), t: t, date: tl.date, in: &gc)
                 }
                 drawLabels(in: &gc, size: size, t: t)
             }
@@ -261,16 +287,11 @@ private struct PondCanvas: View {
         Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
     }
 
-    private func draw(_ d: ModeDroid, at c: CGPoint, t: Double, in gc: inout GraphicsContext) {
+    private func draw(_ d: ModeDroid, at c: CGPoint, t: Double, date: Date, in gc: inout GraphicsContext) {
         let p = DS.Palette.dark
         let r = pond.radius
         switch d.status {
         case .working:
-            if !reduceMotion {
-                let ph = FishingLayout.ripple(d.id, t: t, period: 3.2)
-                gc.stroke(ring(c, r * (1.2 + 1.4 * ph)), with: .color(p.text3.opacity(0.6 * (1 - ph))),
-                          lineWidth: DS.Stroke.hairline)
-            }
             gc.fill(ring(c, r), with: .color(p.surface))
             gc.stroke(ring(c, r), with: .color(p.text2), lineWidth: DS.Stroke.line)
             gc.fill(ring(c, r * 0.35), with: .color(p.text))
@@ -278,10 +299,12 @@ private struct PondCanvas: View {
             gc.stroke(ring(c, r), with: .color(p.faint), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 2]))
             gc.fill(ring(c, r * 0.25), with: .color(p.faint))
         case .waiting:
-            // A bite: the bobber is pulled under, leaving rings and an orange "!".
-            let ph = reduceMotion ? 0.5 : FishingLayout.ripple(d.id, t: t, period: 1.4)
+            // A bite: the bobber is pulled under, leaving a ring and an orange "!". One ripple on entry, then still.
             gc.stroke(ring(c, r * 0.9), with: .color(p.accent), lineWidth: DS.Stroke.line)
-            gc.stroke(ring(c, r * (1.1 + 1.2 * ph)), with: .color(p.accent.opacity(1 - ph)), lineWidth: DS.Stroke.line)
+            if !reduceMotion, let since = biteSince[d.id],
+               let ph = FishingLayout.entryRipple(elapsed: date.timeIntervalSince(since)) {
+                gc.stroke(ring(c, r * 0.9 * (1 + 0.8 * ph)), with: .color(p.accent.opacity(1 - ph)), lineWidth: DS.Stroke.line)
+            }
             gc.fill(ring(c, r * 0.3), with: .color(p.accent))
             let mark = gc.resolve(Text("!").font(DS.Typeface.mono(max(9, r * 1.3), .medium)).foregroundStyle(p.accent))
             gc.draw(mark, at: CGPoint(x: c.x, y: c.y - r * 2.1), anchor: .center)
