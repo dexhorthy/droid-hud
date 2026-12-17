@@ -123,8 +123,10 @@ struct KitchenModeView: View {
     private func ticketHeight(_ d: ModeDroid, width: CGFloat) -> CGFloat {
         guard m.style == .card else { return m.ticketHeight }
         func measure(_ s: String, _ font: NSFont) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
-        let sans = pal.sansFamily.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 6, size: 13) }
-            ?? .systemFont(ofSize: 13, weight: .medium)
+        let sans = pal.sansFamily.flatMap { family in
+            NSFont(name: family.replacingOccurrences(of: " ", with: "") + "-Medium", size: 13)
+                ?? NSFontManager.shared.font(withFamily: family, traits: [], weight: 6, size: 13)
+        } ?? .systemFont(ofSize: 13, weight: .medium)
         let mono = pal.monoFamily.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 10) }
             ?? .monospacedSystemFont(ofSize: 10, weight: .regular)
         // Card padding and spacing (24), the timer, and when stuck the "error" label (44).
