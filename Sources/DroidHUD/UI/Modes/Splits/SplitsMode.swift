@@ -42,14 +42,14 @@ struct SplitsRun {
 }
 
 enum SplitsStyle {
-    static func deltaColor(_ s: SplitsLayout.Segment) -> Color {
+    static func deltaColor(_ s: SplitsLayout.Segment, _ palette: DS.Palette) -> Color {
         switch s.phase {
-        case .paused: return DS.accent
-        case .reset: return DS.status(.error)
-        case .upcoming: return DS.textFaint
+        case .paused: return palette.accent
+        case .reset: return palette.status(.error)
+        case .upcoming: return palette.faint
         case .split, .running:
-            guard let d = s.delta else { return DS.textFaint }
-            return d < 0 ? DS.status(.working) : DS.textDim
+            guard let d = s.delta else { return palette.faint }
+            return d < 0 ? palette.status(.working) : palette.text2
         }
     }
 
@@ -62,19 +62,19 @@ enum SplitsStyle {
         }
     }
 
-    static func timeColor(_ s: SplitsLayout.Segment, current: Bool) -> Color {
+    static func timeColor(_ s: SplitsLayout.Segment, current: Bool, _ palette: DS.Palette) -> Color {
         switch s.phase {
-        case .paused: return DS.accent
-        case .upcoming: return DS.textFaint
-        case .split: return s.isGold ? DS.text : DS.textDim
-        case .running, .reset: return current ? DS.text : DS.textDim
+        case .paused: return palette.accent
+        case .upcoming: return palette.faint
+        case .split: return s.isGold ? palette.text : palette.text2
+        case .running, .reset: return current ? palette.text : palette.text2
         }
     }
 
-    static func clockColor(_ t: SplitsLayout.Timer?) -> Color {
-        guard let t else { return DS.textFaint }
-        if t.paused { return DS.accent }
-        return t.finished ? DS.textDim : DS.text
+    static func clockColor(_ t: SplitsLayout.Timer?, _ palette: DS.Palette) -> Color {
+        guard let t else { return palette.faint }
+        if t.paused { return palette.accent }
+        return t.finished ? palette.text2 : palette.text
     }
 
     static func clockCaption(_ t: SplitsLayout.Timer?, waiting: Int) -> String {
@@ -88,6 +88,7 @@ enum SplitsStyle {
 
 /// The mark before a segment: a diamond for gold, a dot for live, a ring for needs you, a cross for reset.
 struct SplitsMarker: View {
+    @Environment(\.modePalette) private var palette
     let segment: SplitsLayout.Segment
     var size: CGFloat = 7
 
@@ -100,21 +101,21 @@ struct SplitsMarker: View {
                 var p = Path()
                 p.move(to: CGPoint(x: c.x, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: c.y))
                 p.addLine(to: CGPoint(x: c.x, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: c.y)); p.closeSubpath()
-                gc.fill(p, with: .color(DS.text))
+                gc.fill(p, with: .color(palette.text))
             case .split:
-                gc.fill(Path(CGRect(x: r.minX + 1, y: c.y - 0.5, width: r.width - 2, height: 1)), with: .color(DS.textFaint))
+                gc.fill(Path(CGRect(x: r.minX + 1, y: c.y - 0.5, width: r.width - 2, height: 1)), with: .color(palette.faint))
             case .running:
-                gc.fill(Path(ellipseIn: r.insetBy(dx: 1, dy: 1)), with: .color(DS.status(.working)))
+                gc.fill(Path(ellipseIn: r.insetBy(dx: 1, dy: 1)), with: .color(palette.status(.working)))
             case .paused:
-                gc.stroke(Path(ellipseIn: r), with: .color(DS.accent), lineWidth: 1)
-                gc.fill(Path(ellipseIn: r.insetBy(dx: r.width * 0.3, dy: r.height * 0.3)), with: .color(DS.accent))
+                gc.stroke(Path(ellipseIn: r), with: .color(palette.accent), lineWidth: 1)
+                gc.fill(Path(ellipseIn: r.insetBy(dx: r.width * 0.3, dy: r.height * 0.3)), with: .color(palette.accent))
             case .reset:
                 var p = Path()
                 p.move(to: CGPoint(x: r.minX + 1, y: r.minY + 1)); p.addLine(to: CGPoint(x: r.maxX - 1, y: r.maxY - 1))
                 p.move(to: CGPoint(x: r.maxX - 1, y: r.minY + 1)); p.addLine(to: CGPoint(x: r.minX + 1, y: r.maxY - 1))
-                gc.stroke(p, with: .color(DS.status(.error)), lineWidth: 1)
+                gc.stroke(p, with: .color(palette.status(.error)), lineWidth: 1)
             case .upcoming:
-                gc.stroke(Path(ellipseIn: r.insetBy(dx: 1, dy: 1)), with: .color(DS.textFaint), lineWidth: 1)
+                gc.stroke(Path(ellipseIn: r.insetBy(dx: 1, dy: 1)), with: .color(palette.faint), lineWidth: 1)
             }
         }
         .frame(width: size, height: size)
@@ -125,6 +126,7 @@ struct SplitsMarker: View {
 // MARK: - Root view
 
 struct SplitsView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     /// Wall-clock moment `ctx.now` was last refreshed, so the clocks tick between data updates.
@@ -148,7 +150,7 @@ struct SplitsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(palette.bg)
         .onChange(of: ctx.now) { _, _ in wallAnchor = Date() }
     }
 
@@ -183,11 +185,11 @@ struct SplitsView: View {
         return VStack(spacing: 0) {
             SplitsHeader(run: run, compact: compact || column)
                 .frame(height: header)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             SplitsList(run: run, rowHeight: rowH, height: avail - DS.hairline * 2,
                        twoLine: column, showDelta: !compact, open: ctx.open)
                 .frame(maxHeight: .infinity, alignment: .top)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             SplitsFooter(run: run, clock: bigClock(run, size: clockSize), compact: compact, narrow: column)
                 .frame(height: footer)
         }
@@ -202,13 +204,13 @@ struct SplitsView: View {
         return HStack(spacing: 0) {
             VStack(spacing: 0) {
                 SplitsHeader(run: run, compact: false).frame(height: header)
-                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                Rectangle().fill(palette.line).frame(height: DS.hairline)
                 SplitsList(run: run, rowHeight: rowH, height: ctx.size.height - header - DS.hairline,
                            twoLine: false, showDelta: true, open: ctx.open)
                     .frame(maxHeight: .infinity, alignment: .top)
             }
             .frame(width: listW)
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
             SplitsSidePanel(run: run, clock: bigClock(run, size: clockSize), open: ctx.open)
         }
     }
@@ -217,6 +219,7 @@ struct SplitsView: View {
 // MARK: - Big clock
 
 struct SplitsBigClock: View {
+    @Environment(\.modePalette) private var palette
     let timer: SplitsLayout.Timer?
     let now: Date
     let wallAnchor: Date
@@ -229,9 +232,9 @@ struct SplitsBigClock: View {
             let extra = ticking ? max(0, tl.date.timeIntervalSince(wallAnchor)) : 0
             let secs = (timer?.seconds ?? 0) + extra
             Text(SL.clock(secs, tenths: true))
-                .font(DS.Typeface.mono(size, .medium))
+                .font(palette.mono(size, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(SplitsStyle.clockColor(timer))
+                .foregroundStyle(SplitsStyle.clockColor(timer, palette))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }
@@ -241,34 +244,36 @@ struct SplitsBigClock: View {
 // MARK: - Header
 
 struct SplitsHeader: View {
+    @Environment(\.modePalette) private var palette
     let run: SplitsRun
     let compact: Bool
 
     var body: some View {
         HStack(spacing: DS.space(2)) {
-            Image(systemName: "stopwatch").font(.system(size: 10)).foregroundStyle(DS.textDim)
-            Text("SPLITS").dsLabel(DS.textDim, size: 10).lineLimit(1).layoutPriority(1)
+            Image(systemName: "stopwatch").font(.system(size: 10)).foregroundStyle(palette.text2)
+            Text("SPLITS").dsLabel(palette.text2, size: 10, in: palette).lineLimit(1).layoutPriority(1)
             if run.tally.waiting > 0 {
                 Text(compact ? "\(run.tally.waiting) WAIT" : "\(run.tally.waiting) NEED YOU")
-                    .dsLabel(DS.accent, size: 9).lineLimit(1).fixedSize()
+                    .dsLabel(palette.accent, size: 9, in: palette).lineLimit(1).fixedSize()
             }
             Spacer(minLength: 4)
             if !compact {
-                Text("PB").dsLabel(DS.textFaint, size: 9)
-                Text(SL.segmentTime(run.pb)).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
+                Text("PB").dsLabel(palette.faint, size: 9, in: palette)
+                Text(SL.segmentTime(run.pb)).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text).lineLimit(1)
             }
             Text("\(run.tally.splits)/\(run.tally.total)")
-                .font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim).lineLimit(1).fixedSize()
+                .font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text2).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 }
 
 // MARK: - Segment list
 
 struct SplitsList: View {
+    @Environment(\.modePalette) private var palette
     let run: SplitsRun
     let rowHeight: CGFloat
     let height: CGFloat
@@ -289,10 +294,10 @@ struct SplitsList: View {
             if range.count < count {
                 let above = range.lowerBound, below = count - range.upperBound
                 HStack(spacing: DS.space(2)) {
-                    if above > 0 { Text("▲ \(above)").dsLabel(DS.textFaint, size: 9) }
-                    if below > 0 { Text("▼ \(below)").dsLabel(DS.textFaint, size: 9) }
+                    if above > 0 { Text("▲ \(above)").dsLabel(palette.faint, size: 9, in: palette) }
+                    if below > 0 { Text("▼ \(below)").dsLabel(palette.faint, size: 9, in: palette) }
                     Spacer(minLength: 0)
-                    Text("\(count) SEGMENTS").dsLabel(DS.textFaint, size: 9)
+                    Text("\(count) SEGMENTS").dsLabel(palette.faint, size: 9, in: palette)
                 }
                 .lineLimit(1)
                 .padding(.horizontal, DS.space(3))
@@ -303,6 +308,7 @@ struct SplitsList: View {
 }
 
 struct SplitsRow: View {
+    @Environment(\.modePalette) private var palette
     let segment: SplitsLayout.Segment
     let isCurrent: Bool
     let height: CGFloat
@@ -312,35 +318,35 @@ struct SplitsRow: View {
 
     var body: some View {
         let s = segment
-        let titleColor: Color = s.phase == .paused ? DS.accent : (s.phase == .upcoming ? DS.textFaint : (isCurrent ? DS.text : DS.textDim))
+        let titleColor: Color = s.phase == .paused ? palette.accent : (s.phase == .upcoming ? palette.faint : (isCurrent ? palette.text : palette.text2))
         Group {
             if twoLine {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: DS.space(2)) {
                         SplitsMarker(segment: s)
-                        Text(s.entry.title).font(DS.sans(11)).foregroundStyle(titleColor).lineLimit(1).truncationMode(.tail)
+                        Text(s.entry.title).font(palette.sans(11)).foregroundStyle(titleColor).lineLimit(1).truncationMode(.tail)
                     }
                     HStack(spacing: DS.space(2)) {
-                        Text(SplitsStyle.deltaText(s)).font(DS.mono(10)).monospacedDigit()
-                            .foregroundStyle(SplitsStyle.deltaColor(s)).lineLimit(1)
+                        Text(SplitsStyle.deltaText(s)).font(palette.mono(10)).monospacedDigit()
+                            .foregroundStyle(SplitsStyle.deltaColor(s, palette)).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(SL.segmentTime(s.time)).font(DS.mono(10)).monospacedDigit()
-                            .foregroundStyle(SplitsStyle.timeColor(s, current: isCurrent)).lineLimit(1)
+                        Text(SL.segmentTime(s.time)).font(palette.mono(10)).monospacedDigit()
+                            .foregroundStyle(SplitsStyle.timeColor(s, current: isCurrent, palette)).lineLimit(1)
                     }
                     .padding(.leading, 7 + DS.space(2))
                 }
             } else {
                 HStack(spacing: DS.space(2)) {
                     SplitsMarker(segment: s)
-                    Text(s.entry.title).font(DS.sans(12)).foregroundStyle(titleColor).lineLimit(1).truncationMode(.tail)
+                    Text(s.entry.title).font(palette.sans(12)).foregroundStyle(titleColor).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: DS.space(1))
                     if showDelta {
-                        Text(SplitsStyle.deltaText(s)).font(DS.mono(11)).monospacedDigit()
-                            .foregroundStyle(SplitsStyle.deltaColor(s)).lineLimit(1).fixedSize()
+                        Text(SplitsStyle.deltaText(s)).font(palette.mono(11)).monospacedDigit()
+                            .foregroundStyle(SplitsStyle.deltaColor(s, palette)).lineLimit(1).fixedSize()
                             .frame(minWidth: 56, alignment: .trailing)
                     }
-                    Text(SL.segmentTime(s.time)).font(DS.mono(11)).monospacedDigit()
-                        .foregroundStyle(SplitsStyle.timeColor(s, current: isCurrent)).lineLimit(1).fixedSize()
+                    Text(SL.segmentTime(s.time)).font(palette.mono(11)).monospacedDigit()
+                        .foregroundStyle(SplitsStyle.timeColor(s, current: isCurrent, palette)).lineLimit(1).fixedSize()
                         .frame(minWidth: 52, alignment: .trailing)
                 }
             }
@@ -348,11 +354,11 @@ struct SplitsRow: View {
         .padding(.horizontal, DS.space(3))
         .frame(height: height)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isCurrent ? DS.surface2 : Color.clear)
+        .background(isCurrent ? palette.hover : Color.clear)
         .overlay(alignment: .leading) {
-            if isCurrent { Rectangle().fill(s.phase == .paused ? DS.accent : DS.lineStrong).frame(width: 2) }
+            if isCurrent { Rectangle().fill(s.phase == .paused ? palette.accent : palette.lineStrong).frame(width: 2) }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(DS.line.opacity(0.5)).frame(height: DS.hairline) }
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.line.opacity(0.5)).frame(height: DS.hairline) }
         .contentShape(Rectangle())
         .onTapGesture { open(s.entry.id) }
         .help("\(s.entry.title) · \(ModeStatus(rawValue: s.entry.status.rawValue)?.label ?? s.entry.status.rawValue)")
@@ -362,6 +368,7 @@ struct SplitsRow: View {
 // MARK: - Footer
 
 struct SplitsFooter: View {
+    @Environment(\.modePalette) private var palette
     let run: SplitsRun
     let clock: SplitsBigClock
     let compact: Bool
@@ -371,30 +378,30 @@ struct SplitsFooter: View {
         VStack(alignment: .trailing, spacing: compact ? 0 : DS.space(1)) {
             if !compact {
                 HStack(spacing: DS.space(2)) {
-                    stat("PREV", SplitsStyle.deltaColor(run.lastSplit), run.lastSplit.map { SL.deltaText($0.delta) } ?? "—")
+                    stat("PREV", SplitsStyle.deltaColor(run.lastSplit, palette), run.lastSplit.map { SL.deltaText($0.delta) } ?? "—")
                     Spacer(minLength: 0)
-                    stat("GOLD", DS.text, "\(run.tally.golds)")
+                    stat("GOLD", palette.text, "\(run.tally.golds)")
                     if !narrow {
                         Spacer(minLength: 0)
-                        stat("SAVE", DS.textDim, SL.timeSave(run.segments) > 0 ? SL.deltaText(-SL.timeSave(run.segments)) : "—")
+                        stat("SAVE", palette.text2, SL.timeSave(run.segments) > 0 ? SL.deltaText(-SL.timeSave(run.segments)) : "—")
                     }
                 }
             }
             Spacer(minLength: 0)
             Text(SplitsStyle.clockCaption(run.timer, waiting: run.tally.waiting))
-                .dsLabel(run.timer?.paused == true ? DS.accent : DS.textFaint, size: 9).lineLimit(1)
+                .dsLabel(run.timer?.paused == true ? palette.accent : palette.faint, size: 9, in: palette).lineLimit(1)
             clock.frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, DS.space(3))
         .padding(.vertical, DS.space(2))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 
     private func stat(_ label: String, _ color: Color, _ value: String) -> some View {
         HStack(spacing: DS.space(1)) {
-            Text(label).dsLabel(DS.textFaint, size: 9)
-            Text(value).font(DS.mono(11)).monospacedDigit().foregroundStyle(color)
+            Text(label).dsLabel(palette.faint, size: 9, in: palette)
+            Text(value).font(palette.mono(11)).monospacedDigit().foregroundStyle(color)
         }
         .lineLimit(1)
         .fixedSize()
@@ -402,55 +409,56 @@ struct SplitsFooter: View {
 }
 
 private extension SplitsStyle {
-    static func deltaColor(_ s: SplitsLayout.Segment?) -> Color { s.map { deltaColor($0) } ?? DS.textFaint }
+    static func deltaColor(_ s: SplitsLayout.Segment?, _ palette: DS.Palette) -> Color { s.map { deltaColor($0, palette) } ?? palette.faint }
 }
 
 // MARK: - Large side panel
 
 struct SplitsSidePanel: View {
+    @Environment(\.modePalette) private var palette
     let run: SplitsRun
     let clock: SplitsBigClock
     let open: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.space(3)) {
-            Text("RUN GRAPH").dsLabel(DS.textFaint, size: 9)
+            Text("RUN GRAPH").dsLabel(palette.faint, size: 9, in: palette)
             SplitsGraph(segments: run.segments)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay { Rectangle().strokeBorder(DS.line, lineWidth: DS.hairline) }
+                .overlay { Rectangle().strokeBorder(palette.line, lineWidth: DS.hairline) }
                 .overlay {
                     if run.tally.splits == 0 {
-                        Text("NO SPLITS YET").dsLabel(DS.textFaint, size: 9).padding(.horizontal, DS.space(1)).background(DS.surface)
+                        Text("NO SPLITS YET").dsLabel(palette.faint, size: 9, in: palette).padding(.horizontal, DS.space(1)).background(palette.surface)
                     }
                 }
             if let i = run.current {
                 currentCard(run.segments[i])
             }
             stats
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             VStack(alignment: .trailing, spacing: DS.space(1)) {
                 Text(SplitsStyle.clockCaption(run.timer, waiting: run.tally.waiting))
-                    .dsLabel(run.timer?.paused == true ? DS.accent : DS.textFaint, size: 10).lineLimit(1)
+                    .dsLabel(run.timer?.paused == true ? palette.accent : palette.faint, size: 10, in: palette).lineLimit(1)
                 clock
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(DS.space(4))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 
     private func currentCard(_ s: SplitsLayout.Segment) -> some View {
         VStack(alignment: .leading, spacing: DS.space(1)) {
             Text(s.phase == .split ? "LAST SPLIT" : "CURRENT SEGMENT")
-                .dsLabel(s.phase == .paused ? DS.accent : DS.textFaint, size: 9)
-            Text(s.entry.title).font(DS.sans(14, weight: .medium)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                .dsLabel(s.phase == .paused ? palette.accent : palette.faint, size: 9, in: palette)
+            Text(s.entry.title).font(palette.sans(14, weight: .medium)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
             HStack(spacing: DS.space(3)) {
-                Text(SL.segmentTime(s.time)).font(DS.mono(12)).monospacedDigit().foregroundStyle(SplitsStyle.timeColor(s, current: true))
-                Text(SplitsStyle.deltaText(s)).font(DS.mono(12)).monospacedDigit().foregroundStyle(SplitsStyle.deltaColor(s))
+                Text(SL.segmentTime(s.time)).font(palette.mono(12)).monospacedDigit().foregroundStyle(SplitsStyle.timeColor(s, current: true, palette))
+                Text(SplitsStyle.deltaText(s)).font(palette.mono(12)).monospacedDigit().foregroundStyle(SplitsStyle.deltaColor(s, palette))
                 Spacer(minLength: 0)
                 if let m = run.droids[s.entry.id]?.machine {
-                    Text(m).dsLabel(DS.textFaint, size: 9).lineLimit(1)
+                    Text(m).dsLabel(palette.faint, size: 9, in: palette).lineLimit(1)
                 }
             }
             .lineLimit(1)
@@ -463,18 +471,18 @@ struct SplitsSidePanel: View {
     private var stats: some View {
         let save = SL.timeSave(run.segments)
         return HStack(spacing: DS.space(4)) {
-            kv("PB", SL.segmentTime(run.pb), DS.text)
-            kv("GOLDS", "\(run.tally.golds)", DS.text)
-            kv("SAVE", save > 0 ? SL.deltaText(-save) : "—", DS.textDim)
-            kv("LIVE", "\(run.tally.live)", DS.textDim)
-            kv("SPLITS", "\(run.tally.splits)/\(run.tally.total)", DS.textDim)
+            kv("PB", SL.segmentTime(run.pb), palette.text)
+            kv("GOLDS", "\(run.tally.golds)", palette.text)
+            kv("SAVE", save > 0 ? SL.deltaText(-save) : "—", palette.text2)
+            kv("LIVE", "\(run.tally.live)", palette.text2)
+            kv("SPLITS", "\(run.tally.splits)/\(run.tally.total)", palette.text2)
         }
     }
 
     private func kv(_ k: String, _ v: String, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(k).dsLabel(DS.textFaint, size: 9)
-            Text(v).font(DS.mono(12)).monospacedDigit().foregroundStyle(c)
+            Text(k).dsLabel(palette.faint, size: 9, in: palette)
+            Text(v).font(palette.mono(12)).monospacedDigit().foregroundStyle(c)
         }
         .lineLimit(1)
         .fixedSize()
@@ -484,13 +492,14 @@ struct SplitsSidePanel: View {
 /// Delta of every finished segment against the personal best, as bars around a zero line:
 /// below the line is ahead (green), above is behind; gold segments are outlined.
 struct SplitsGraph: View {
+    @Environment(\.modePalette) private var palette
     let segments: [SplitsLayout.Segment]
 
     var body: some View {
         Canvas { gc, size in
             let splits = segments.filter { $0.phase == .split && $0.delta != nil }
             let mid = size.height / 2
-            gc.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(DS.line))
+            gc.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(palette.line))
             guard !splits.isEmpty else { return }
             let maxAbs = max(splits.map { abs($0.delta!) }.max() ?? 1, 1)
             let pad: CGFloat = 8
@@ -503,10 +512,10 @@ struct SplitsGraph: View {
                 let r = ahead ? CGRect(x: x, y: mid, width: barW, height: max(1, h))
                               : CGRect(x: x, y: mid - max(1, h), width: barW, height: max(1, h))
                 if s.isGold {
-                    gc.fill(Path(r), with: .color(DS.status(.working)))
-                    gc.stroke(Path(r.insetBy(dx: -1.5, dy: -1.5)), with: .color(DS.text), lineWidth: 1)
+                    gc.fill(Path(r), with: .color(palette.status(.working)))
+                    gc.stroke(Path(r.insetBy(dx: -1.5, dy: -1.5)), with: .color(palette.text), lineWidth: 1)
                 } else {
-                    gc.fill(Path(r), with: .color(ahead ? DS.status(.working).opacity(0.6) : DS.textFaint))
+                    gc.fill(Path(r), with: .color(ahead ? palette.status(.working).opacity(0.6) : palette.faint))
                 }
             }
         }
@@ -517,6 +526,7 @@ struct SplitsGraph: View {
 // MARK: - Strip
 
 struct SplitsStrip: View {
+    @Environment(\.modePalette) private var palette
     let run: SplitsRun
     let ctx: ModeContext
     let clock: SplitsBigClock
@@ -535,12 +545,12 @@ struct SplitsStrip: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: DS.space(1)) {
-                    Image(systemName: "stopwatch").font(.system(size: 9)).foregroundStyle(DS.textDim)
-                    Text("SPLITS").dsLabel(DS.textDim, size: 9)
+                    Image(systemName: "stopwatch").font(.system(size: 9)).foregroundStyle(palette.text2)
+                    Text("SPLITS").dsLabel(palette.text2, size: 9, in: palette)
                 }
                 HStack(spacing: DS.space(2)) {
-                    Text("\(run.tally.splits)/\(run.tally.total)").font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
-                    Text("PB \(SL.segmentTime(run.pb))").dsLabel(DS.textFaint, size: 9)
+                    Text("\(run.tally.splits)/\(run.tally.total)").font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text)
+                    Text("PB \(SL.segmentTime(run.pb))").dsLabel(palette.faint, size: 9, in: palette)
                 }
                 .lineLimit(1)
                 .fixedSize()
@@ -548,28 +558,28 @@ struct SplitsStrip: View {
             .padding(.horizontal, DS.space(3))
             .frame(width: leadW, alignment: .leading)
             .frame(maxHeight: .infinity)
-            .background(DS.surface)
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            .background(palette.surface)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
             HStack(spacing: 0) {
                 ForEach(Array(range), id: \.self) { i in
                     slot(run.segments[i], current: i == run.current).frame(width: slotW)
-                    Rectangle().fill(DS.line.opacity(0.5)).frame(width: DS.hairline)
+                    Rectangle().fill(palette.line.opacity(0.5)).frame(width: DS.hairline)
                 }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
             VStack(alignment: .trailing, spacing: 0) {
                 if h >= 60 {
                     Text(SplitsStyle.clockCaption(run.timer, waiting: run.tally.waiting))
-                        .dsLabel(run.timer?.paused == true ? DS.accent : DS.textFaint, size: 8).lineLimit(1)
+                        .dsLabel(run.timer?.paused == true ? palette.accent : palette.faint, size: 8, in: palette).lineLimit(1)
                 }
                 clock
             }
             .padding(.horizontal, DS.space(3))
             .frame(width: clockW, alignment: .trailing)
             .frame(maxHeight: .infinity)
-            .background(DS.surface)
+            .background(palette.surface)
         }
     }
 
@@ -577,23 +587,23 @@ struct SplitsStrip: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: DS.space(1)) {
                 SplitsMarker(segment: s, size: 6)
-                Text(s.entry.title).font(DS.sans(11))
-                    .foregroundStyle(s.phase == .paused ? DS.accent : (current ? DS.text : DS.textDim))
+                Text(s.entry.title).font(palette.sans(11))
+                    .foregroundStyle(s.phase == .paused ? palette.accent : (current ? palette.text : palette.text2))
                     .lineLimit(1).truncationMode(.tail)
             }
             HStack(spacing: DS.space(2)) {
-                Text(SplitsStyle.deltaText(s)).font(DS.mono(10)).monospacedDigit().foregroundStyle(SplitsStyle.deltaColor(s))
+                Text(SplitsStyle.deltaText(s)).font(palette.mono(10)).monospacedDigit().foregroundStyle(SplitsStyle.deltaColor(s, palette))
                 Spacer(minLength: 0)
-                Text(SL.segmentTime(s.time)).font(DS.mono(10)).monospacedDigit()
-                    .foregroundStyle(SplitsStyle.timeColor(s, current: current))
+                Text(SL.segmentTime(s.time)).font(palette.mono(10)).monospacedDigit()
+                    .foregroundStyle(SplitsStyle.timeColor(s, current: current, palette))
             }
             .lineLimit(1)
         }
         .padding(.horizontal, DS.space(2))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(current ? DS.surface2 : Color.clear)
+        .background(current ? palette.hover : Color.clear)
         .overlay(alignment: .top) {
-            if current { Rectangle().fill(s.phase == .paused ? DS.accent : DS.lineStrong).frame(height: 2) }
+            if current { Rectangle().fill(s.phase == .paused ? palette.accent : palette.lineStrong).frame(height: 2) }
         }
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(s.entry.id) }
@@ -604,12 +614,13 @@ struct SplitsStrip: View {
 // MARK: - Empty
 
 struct SplitsEmpty: View {
+    @Environment(\.modePalette) private var palette
     let sizeClass: HUDSizeClass
     var loading = false
 
     var body: some View {
         if loading {
-            Text("LOADING…").dsLabel(DS.textFaint, size: 10).lineLimit(1)
+            Text("LOADING…").dsLabel(palette.faint, size: 10, in: palette).lineLimit(1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             idle
@@ -620,8 +631,8 @@ struct SplitsEmpty: View {
         let strip = sizeClass == .strip
         let layout = strip ? AnyLayout(HStackLayout(spacing: DS.space(4))) : AnyLayout(VStackLayout(spacing: DS.space(2)))
         return layout {
-            Text(SL.clock(0)).font(DS.Typeface.mono(strip ? 24 : 40, .medium)).monospacedDigit().foregroundStyle(DS.textFaint)
-            Text("NO RUN IN PROGRESS").dsLabel(DS.textFaint, size: 10).lineLimit(1)
+            Text(SL.clock(0)).font(palette.mono(strip ? 24 : 40, weight: .medium)).monospacedDigit().foregroundStyle(palette.faint)
+            Text("NO RUN IN PROGRESS").dsLabel(palette.faint, size: 10, in: palette).lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -640,4 +651,4 @@ private func splitsPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
 #Preview("Regular") { splitsPreview(.regular) }
 #Preview("Large") { splitsPreview(.large, count: 60) }
 #Preview("Empty") { splitsPreview(.regular, count: 0) }
-#Preview("Loading") { SplitsEmpty(sizeClass: .regular, loading: true).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Loading") { SplitsEmpty(sizeClass: .regular, loading: true).frame(width: 420, height: 520).background(DS.Palette.dark.bg) }
