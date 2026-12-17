@@ -91,11 +91,16 @@ struct RadarView: View {
     var body: some View {
         let target = targetScale
         let animating = pass != nil || !pings.isEmpty || shift != nil
-        // Paused unless a sweep, a ping or a range change is in flight, so a still fleet costs no frames.
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) { tl in
-            let date = animating ? tl.date : Date.distantPast
-            let pic = RadarLayout.picture(contacts, now: ctx.now, scale: shift?.scale(at: tl.date) ?? target)
-            layout(pic, date: date)
+        Group {
+            // A frame clock runs only while a sweep, a ping or a range change is in flight, so a still
+            // fleet costs no frames.
+            if animating {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+                    layout(RadarLayout.picture(contacts, now: ctx.now, scale: shift?.scale(at: tl.date) ?? target), date: tl.date)
+                }
+            } else {
+                layout(RadarLayout.picture(contacts, now: ctx.now, scale: target), date: .distantPast)
+            }
         }
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .top)
         .background(pal.bg)
@@ -328,15 +333,18 @@ struct RadarScope: View {
                          with: .color(pal.status(d.status).opacity(0.5 * (1 - ping))), lineWidth: DS.Stroke.line)
             }
             let size = Self.blipSize(radius, dense: dense)
+            var pinging = false
             if let start = pings[plot.id] {
                 let t = date.timeIntervalSince(start) / RadarMode.activityPing
                 if (0..<1).contains(t) {
-                    let rr = size + 12 * CGFloat(t)
+                    pinging = true
+                    let rr = size + 1 + 12 * CGFloat(t)
                     g.stroke(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)),
-                             with: .color(pal.status(d.status).opacity(0.6 * (1 - t))), lineWidth: DS.Stroke.line)
+                             with: .color(pal.status(d.status).opacity(0.9 * (1 - t))), lineWidth: DS.Stroke.emphasis)
                 }
             }
-            let ink = d.status == .waiting || plot.id == hovered ? 1 : RadarScale.ink(range: plot.range)
+            // A pinging blip shows at full ink, so fresh work lights up even out on the dim outer rings.
+            let ink = d.status == .waiting || plot.id == hovered || pinging ? 1 : RadarScale.ink(range: plot.range)
             RadarGlyph.draw(d.status, at: p, size: size, opacity: ink, in: g, palette: pal)
             if plot.id == hovered {
                 g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)),
@@ -463,6 +471,8 @@ struct RadarScope: View {
         let plots = Dictionary(picture.plots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let maxW = min(140 * Self.typeScale(radius), radius * 0.8)
         var texts: [String: GraphicsContext.ResolvedText] = [:]
+        // On small scopes the hub is crowded; urgent titles may reach further, with a leader, instead of dropping.
+        let urgentReach = [.compact, .column].contains(ctx.sizeClass)
         var requests: [RadarLabelRequest] = []
         var anchors: [String: CGPoint] = [:]
         for id in ids {
@@ -478,7 +488,8 @@ struct RadarScope: View {
             texts[id] = t
             anchors[id] = p
             requests.append(RadarLabelRequest(id: id, anchor: p, size: CGSize(width: sz.width + 4, height: sz.height + 2),
-                                              outwardRight: p.x >= center.x, forced: id == hovered))
+                                              outwardRight: p.x >= center.x, forced: id == hovered,
+                                              reach: urgentReach && (d.status == .waiting || d.status == .error) ? 40 : nil))
         }
         let obstacles = picture.plots.map { RadarLayout.point(bearing: $0.bearing, range: $0.range, center: center, radius: radius) }
         for placed in RadarLayout.placeLabels(requests, reserved: taken, obstacles: obstacles, bounds: bounds, center: center,

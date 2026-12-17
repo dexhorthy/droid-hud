@@ -27,9 +27,9 @@ public struct RadarContact: Equatable {
 public struct RadarScale: Equatable {
     /// Ages under this share the hub edge; a just-active droid is never further in than 5s.
     public static let floor: TimeInterval = 5
-    /// Round values the hub edge snaps down to.
-    static let lowSteps: [TimeInterval] = [5, 10, 15, 30, 60, 2 * 60, 5 * 60, 10 * 60, 15 * 60, 30 * 60, 3600,
-                                           2 * 3600, 6 * 3600, 86_400]
+    /// Round values the hub edge snaps down to. Coarse on purpose: a busy fleet's freshest droid is
+    /// always seconds old, and finer steps would re-range the scope every few seconds as it ages.
+    static let lowSteps: [TimeInterval] = [5, 60, 15 * 60, 3600, 6 * 3600, 86_400]
     /// Round values the rim snaps up to.
     static let highSteps: [TimeInterval] = [60, 5 * 60, 15 * 60, 30 * 60, 3600, 3 * 3600, 6 * 3600, 12 * 3600,
                                             86_400, 3 * 86_400, 7 * 86_400, 14 * 86_400, 30 * 86_400]
@@ -152,9 +152,13 @@ public struct RadarLabelRequest: Equatable {
     /// True when outward (away from the scope's centre) is to the right of the blip.
     public let outwardRight: Bool
     public let forced: Bool
+    /// How far this label may sit from its blip, overriding `placeLabels`'s `maxDistance`; lets a
+    /// needs-you or error title reach past a crowded hub with a leader rather than be dropped.
+    public let reach: CGFloat?
 
-    public init(id: String, anchor: CGPoint, size: CGSize, outwardRight: Bool, forced: Bool = false) {
+    public init(id: String, anchor: CGPoint, size: CGSize, outwardRight: Bool, forced: Bool = false, reach: CGFloat? = nil) {
         self.id = id; self.anchor = anchor; self.size = size; self.outwardRight = outwardRight; self.forced = forced
+        self.reach = reach
     }
 }
 
@@ -278,8 +282,10 @@ public enum RadarLayout {
             let dx = r.anchor.x - center.x, dy = r.anchor.y - center.y
             let len = max(hypot(dx, dy), 0.001)
             let dir = len > 0.5 ? CGPoint(x: dx / len, y: dy / len) : CGPoint(x: r.outwardRight ? 1 : -1, y: 0)
+            let limit = r.reach ?? maxDistance
+            let steps = r.reach.map { max(radialSteps, Int(($0 / radialStep).rounded(.up))) } ?? radialSteps
             var candidates: [CGRect] = []
-            for k in 0...max(0, radialSteps) {
+            for k in 0...max(0, steps) {
                 let q = CGPoint(x: r.anchor.x + dir.x * CGFloat(k) * radialStep, y: r.anchor.y + dir.y * CGFloat(k) * radialStep)
                 for row in [0, -step / 2, step / 2, -step, step] {
                     let x = r.outwardRight ? q.x + gap : q.x - gap - w
@@ -289,7 +295,7 @@ public enum RadarLayout {
             let outward: (CGRect) -> Bool = { rect in
                 let near = nearestPoint(on: rect, to: r.anchor)
                 return (r.outwardRight ? rect.minX >= center.x : rect.maxX <= center.x) && !rect.intersects(hub)
-                    && hypot(near.x - r.anchor.x, near.y - r.anchor.y) <= maxDistance
+                    && hypot(near.x - r.anchor.x, near.y - r.anchor.y) <= limit
             }
             let fits: (CGRect) -> Bool = { rect in
                 bounds.contains(rect) && outward(rect)

@@ -19,10 +19,12 @@ final class RadarLayoutTests: XCTestCase {
         // Hub edge snaps down from the freshest age (never under 5s); rim snaps up to the stalest.
         XCTAssertEqual(RadarScale(fitting: [2, 400]).minAge, 5)
         XCTAssertEqual(RadarScale(fitting: [2, 400]).maxAge, 15 * 60)
-        XCTAssertEqual(RadarScale(fitting: [40, 18_000]).minAge, 30)
+        XCTAssertEqual(RadarScale(fitting: [40, 18_000]).minAge, 5)
+        // A fleet whose freshest droid ages from 4s to 50s keeps the same range.
+        XCTAssertEqual(RadarScale(fitting: [4, 3_000]), RadarScale(fitting: [50, 3_000]))
         XCTAssertEqual(RadarScale(fitting: [40, 18_000]).maxAge, 6 * 3600)
-        XCTAssertEqual(RadarScale(fitting: [7_200, 9_000]).minAge, 2 * 3600)
-        XCTAssertGreaterThanOrEqual(RadarScale(fitting: [7_200, 9_000]).maxAge, 4 * 2 * 3600)
+        XCTAssertEqual(RadarScale(fitting: [7_200, 9_000]).minAge, 3600)
+        XCTAssertGreaterThanOrEqual(RadarScale(fitting: [7_200, 9_000]).maxAge, 4 * 3600)
         XCTAssertEqual(RadarScale(fitting: [2_592_000.0]).maxAge, 30 * 86_400)
         XCTAssertEqual(RadarScale(fitting: []).minAge, 5)
 
@@ -276,6 +278,44 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], errors: ["a", "e"], nearest: 1), ["e", "a", "b"])
     }
 
+    func testNeedsYouInADenseHubClusterKeepsItsLabelOnTheSmallCard() {
+        // 296x445 card: scope about 128pt in radius, a dozen working droids packed near the hub.
+        let bounds = CGRect(x: 0, y: 0, width: 296, height: 330)
+        let c = CGPoint(x: 148, y: 165)
+        let hubR: CGFloat = 128 * 0.12
+        var blips: [CGPoint] = []
+        for i in 0..<14 {
+            blips.append(RadarLayout.point(bearing: 0.3 + Double(i) * 0.12, range: 0.16 + Double(i % 4) * 0.05, center: c, radius: 128))
+        }
+        let urgent = blips[6]
+        let reqs = blips.indices.map { i in
+            RadarLabelRequest(id: i == 6 ? "needs-you" : "w\(i)", anchor: blips[i], size: CGSize(width: 110, height: 15),
+                              outwardRight: blips[i].x >= c.x, reach: i == 6 ? 40 : nil)
+        }
+        // Needs-you first, then working droids; every label must keep within reach.
+        let ordered = [reqs[6]] + reqs.enumerated().filter { $0.offset != 6 }.map(\.element)
+        let placed = RadarLayout.placeLabels(ordered, reserved: [], obstacles: blips, bounds: bounds, center: c,
+                                             hubRadius: hubR, radialSteps: 1, maxDistance: 24)
+        let mine = placed.first { $0.id == "needs-you" }
+        XCTAssertNotNil(mine)
+        if let mine {
+            let near = RadarLayout.nearestPoint(on: mine.rect, to: urgent)
+            XCTAssertLessThanOrEqual(hypot(near.x - urgent.x, near.y - urgent.y), 40)
+        }
+        for p in placed where p.id != "needs-you" {
+            let a = reqs.first { $0.id == p.id }!.anchor
+            let near = RadarLayout.nearestPoint(on: p.rect, to: a)
+            XCTAssertLessThanOrEqual(hypot(near.x - a.x, near.y - a.y), 24)
+        }
+        // With every close spot blocked, a needs-you label still lands by using its longer reach.
+        let blocker = CGRect(x: urgent.x - 30, y: urgent.y - 24, width: 60, height: 48)
+        let narrow = RadarLabelRequest(id: "needs-you", anchor: urgent, size: CGSize(width: 70, height: 15),
+                                       outwardRight: true, reach: 40)
+        let far = RadarLayout.placeLabels([narrow], reserved: [blocker], obstacles: [urgent], bounds: bounds, center: c,
+                                          hubRadius: hubR, radialSteps: 1, maxDistance: 24)
+        XCTAssertEqual(far.map(\.id), ["needs-you"])
+        XCTAssertTrue(far.first?.leader ?? false)
+    }
     func testCalloutPrefersLongestWaitThenLatestFinishThenLatest() {
         func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
             ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })
