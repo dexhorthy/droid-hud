@@ -32,6 +32,7 @@ enum ModeRegistry {
         SequencerMode.descriptor,
         SkylineMode.descriptor,
         SonarMode.descriptor,
+        SplitsMode.descriptor,
         StackMode.descriptor,
         StarMapMode.descriptor,
         StripMode.descriptor,
