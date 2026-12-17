@@ -34,8 +34,7 @@ struct WorkspaceView: View {
                         WorkspaceLoadView(load: overview.environments, resource: "environments") { EnvironmentsSection(envs: $0) }
                     }
                 } else if notConnected {
-                    Text("Not connected. Add an API key in Settings to see usage, readiness, wikis and environments.")
-                        .font(colors.font(.callout)).foregroundStyle(colors.secondary).padding()
+                    SurfaceEmptyState(surface: .workspace, hasContent: false)
                 } else {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(40)
                 }

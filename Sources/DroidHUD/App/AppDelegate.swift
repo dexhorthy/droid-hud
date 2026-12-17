@@ -6,7 +6,7 @@ import DroidHUDCore
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
     static private(set) weak var shared: AppDelegate?
 
     let store: HUDStore
@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var notifier: Notifier?
     private var dashboardWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    private var onboardingWindow: NSWindow?
     private var paletteWindow: NSPanel?
     private(set) var integrations: SystemIntegrations?
     private var linkThrottle = DeepLinkThrottle()
@@ -50,13 +51,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         if store.settings.hudVisible { hud.show() }
 
         registerHotKeys()
-        store.$settings.map(\.hotkeyEnabled).removeDuplicates().dropFirst()
+        store.$settings.map { HotkeyChoice(enabled: $0.hotkeyEnabled, toggle: $0.hudHotkey) }.removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.registerHotKeys() }
             .store(in: &cancellables)
+        store.$settings.map(\.hudCorner).removeDuplicates().dropFirst()
+            .sink { [weak hud] corner in hud?.snap(to: corner) }
+            .store(in: &cancellables)
 
-        if case .noKey = store.connection, !store.settings.demoMode {
-            showSettings()
+        if let step = Self.requestedOnboardingStep() {
+            showOnboarding(at: step)
+        } else if OnboardingPolicy.shouldShow(completed: store.settings.onboardingCompleted, isFirstLaunch: store.isFirstLaunch,
+                                              hasKey: store.hasAnyKey, demoMode: store.settings.demoMode) {
+            showOnboarding()
         }
+    }
+
+    private struct HotkeyChoice: Equatable {
+        var enabled: Bool
+        var toggle: HUDHotkey
+    }
+
+    /// `--onboarding` opens the first-run window at the start; `--onboarding-step=<name>` at a step.
+    private static func requestedOnboardingStep() -> OnboardingStep? {
+        let args = ProcessInfo.processInfo.arguments
+        if let arg = args.first(where: { $0.hasPrefix("--onboarding-step=") }) {
+            return OnboardingStep(name: String(arg.dropFirst("--onboarding-step=".count))) ?? .welcome
+        }
+        return args.contains("--onboarding") ? .welcome : nil
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -70,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         HotKeyCenter.shared.unregisterAll()
         guard store.settings.hotkeyEnabled else { return }
         let mods = cmdKey | optionKey
-        HotKeyCenter.shared.register(key: kVK_ANSI_D, modifiers: mods) { [weak self] in self?.toggleHUD() }
+        let toggle = store.settings.hudHotkey
+        HotKeyCenter.shared.register(key: toggle.carbonKeyCode, modifiers: toggle.carbonModifiers) { [weak self] in self?.toggleHUD() }
         HotKeyCenter.shared.register(key: kVK_ANSI_K, modifiers: mods) { [weak self] in self?.showPalette() }
         HotKeyCenter.shared.register(key: kVK_ANSI_J, modifiers: mods) { [weak self] in self?.jumpToNextNeedingSession() }
         HotKeyCenter.shared.register(key: kVK_ANSI_B, modifiers: mods) { [weak self] in self?.statusItem?.showPopover() }
@@ -115,6 +137,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// The first-run window. While it's open the app shows in the Dock, so it's easy to get back to.
+    func showOnboarding(at step: OnboardingStep = .welcome) {
+        if let window = onboardingWindow {
+            NotificationCenter.default.post(name: .onboardingGoTo, object: step)
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 540),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = "Welcome to Droid HUD"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        let view = OnboardingView(start: step, finish: { [weak window] in window?.performClose(nil) })
+            .environmentObject(store)
+        window.contentView = NSHostingView(rootView: view)
+        window.center()
+        onboardingWindow = window
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === onboardingWindow else { return }
+        // Closing counts as done: the window doesn't come back on its own, only from Settings.
+        if !store.settings.onboardingCompleted { store.settings.onboardingCompleted = true }
+        onboardingWindow = nil
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    func snapHUD(to corner: HUDCorner) {
+        hud?.snap(to: corner)
     }
 
     func showPalette() {
@@ -225,5 +286,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 extension Notification.Name {
     static let paletteOpened = Notification.Name("DroidHUD.paletteOpened")
     static let dashboardSearch = Notification.Name("DroidHUD.dashboardSearch")
+    static let onboardingGoTo = Notification.Name("DroidHUD.onboardingGoTo")
 }
 #endif

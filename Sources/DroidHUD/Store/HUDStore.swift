@@ -15,6 +15,8 @@ final class HUDStore: ObservableObject {
     @Published private(set) var credentialSource: CredentialSource?
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var isRefreshing = false
+    /// The error behind the last failed refresh, so empty states can tell a rate limit from an outage.
+    @Published private(set) var lastError: APIError?
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
     @Published var filterText = ""
     @Published var selectedSessionId: String?
@@ -39,7 +41,11 @@ final class HUDStore: ObservableObject {
         var isError: Bool
     }
 
+    /// Nothing was saved before this launch.
+    let isFirstLaunch: Bool
+
     init() {
+        isFirstLaunch = AppSettings.isFirstLaunch
         settings = AppSettings.load()
         if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
         HUDTextScale.current = settings.visuals.textSize.scale
@@ -88,6 +94,7 @@ final class HUDStore: ObservableObject {
         client = nil
         snapshot = .empty
         history = ActivityHistory()
+        lastError = nil
 
         let newClient: FactoryClient
         if settings.demoMode {
@@ -134,6 +141,7 @@ final class HUDStore: ObservableObject {
         let wasBusy = snapshot.sessions.contains { $0.isActive }
         snapshot = update.snapshot
         connection = update.connection
+        lastError = update.lastError
         history = update.history
         isRefreshing = false
         if update.lastError == nil { lastUpdated = Date() }
@@ -208,6 +216,56 @@ final class HUDStore: ObservableObject {
         }
         do { return .success(try await FactoryClient(credentials: resolved.credentials).whoami()) }
         catch { return .failure((error as? APIError) ?? .transport(error.localizedDescription)) }
+    }
+
+    /// A key resolves for the active profile from the Keychain, the environment or the config file.
+    var hasAnyKey: Bool {
+        let profile = activeProfile
+        return CredentialResolver.resolve(keychainKey: Keychain.read(account: profile.keychainAccount),
+                                          baseURLOverride: profile.baseURL, orgId: profile.orgId) != nil
+    }
+
+    /// Runs the doctor checks against a pasted key without saving it or touching the running engine.
+    func diagnose(draftKey: String) async -> [DiagnosticCheck] {
+        let profile = activeProfile
+        // A non-empty draft always wins over the environment and config file, which still supply the base URL.
+        guard !draftKey.isEmpty,
+              let resolved = CredentialResolver.resolve(keychainKey: draftKey, baseURLOverride: profile.baseURL,
+                                                        orgId: profile.orgId) else { return [] }
+        return await Diagnostics.run(client: FactoryClient(credentials: resolved.credentials), source: .keychain)
+    }
+
+    /// Tests a pasted key, then saves it to the Keychain unless Factory rejected it.
+    func testAndSaveKey(_ draft: String) async -> (checks: [DiagnosticCheck], saved: Bool) {
+        let key = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let checks = await diagnose(draftKey: key)
+        guard OnboardingPolicy.shouldSave(after: ConnectionVerdict.from(checks)) else { return (checks, false) }
+        let saved = saveAPIKey(key, for: activeProfile)
+        if saved && settings.demoMode { settings.demoMode = false }
+        return (checks, saved)
+    }
+
+    /// The key the active profile resolves today, masked, with where it came from.
+    var currentKeyDescription: String? {
+        let profile = activeProfile
+        guard let resolved = CredentialResolver.resolve(keychainKey: Keychain.read(account: profile.keychainAccount),
+                                                        baseURLOverride: profile.baseURL, orgId: profile.orgId) else { return nil }
+        return "\(CredentialResolver.mask(resolved.credentials.apiKey)) from \(resolved.source.label)"
+    }
+
+    /// Runs the doctor checks for whatever key the active profile already resolves.
+    func diagnoseCurrentKey() async -> [DiagnosticCheck] {
+        let profile = activeProfile
+        guard let resolved = CredentialResolver.resolve(keychainKey: Keychain.read(account: profile.keychainAccount),
+                                                        baseURLOverride: profile.baseURL, orgId: profile.orgId) else { return [] }
+        return await Diagnostics.run(client: FactoryClient(credentials: resolved.credentials), source: resolved.source)
+    }
+
+    /// Doubles the polling intervals after a rate limit, and says so.
+    func pollLessOften() {
+        let before = settings.scheduler.activeInterval
+        settings.scheduler = settings.scheduler.slowedDown()
+        showToast("Polling every \(HUDFormat.duration(settings.scheduler.activeInterval)) while droids run (was \(HUDFormat.duration(before)))")
     }
 
     func copyDigest(since: Date? = nil) {

@@ -64,6 +64,13 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            Section("Setup") {
+                LabeledContent("Welcome and setup") {
+                    Button("Show Welcome Again…") { AppDelegate.shared?.showOnboarding() }
+                }
+                Text("Walks through the API key, a connection test, theme, HUD position and hotkey.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Startup") {
                 Toggle("Launch Droid HUD at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
@@ -80,7 +87,10 @@ private struct GeneralSettings: View {
             }
             Section("Keyboard") {
                 Toggle("Enable global hotkeys", isOn: $store.settings.hotkeyEnabled)
-                LabeledContent("Toggle HUD", value: "⌥⌘D")
+                Picker("Show or hide the HUD", selection: $store.settings.hudHotkey) {
+                    ForEach(HUDHotkey.presets) { Text($0.display).tag($0) }
+                }
+                .disabled(!store.settings.hotkeyEnabled)
                 LabeledContent("Command palette", value: "⌥⌘K")
                 LabeledContent("Jump to next droid that needs you", value: "⌥⌘J")
                 LabeledContent("Open menu bar popover", value: "⌥⌘B")

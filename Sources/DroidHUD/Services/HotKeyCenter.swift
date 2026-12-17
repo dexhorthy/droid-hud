@@ -1,6 +1,27 @@
 #if os(macOS)
 import AppKit
 import Carbon.HIToolbox
+import DroidHUDCore
+
+extension HUDHotkey {
+    var carbonKeyCode: Int {
+        switch key {
+        case .d: return kVK_ANSI_D
+        case .h: return kVK_ANSI_H
+        case .period: return kVK_ANSI_Period
+        case .space: return kVK_Space
+        }
+    }
+
+    var carbonModifiers: Int {
+        var m = 0
+        if modifiers.contains(.command) { m |= cmdKey }
+        if modifiers.contains(.option) { m |= optionKey }
+        if modifiers.contains(.control) { m |= controlKey }
+        if modifiers.contains(.shift) { m |= shiftKey }
+        return m
+    }
+}
 
 /// System-wide keyboard shortcuts via Carbon's RegisterEventHotKey (no accessibility
 /// permission required).

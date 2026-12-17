@@ -81,6 +81,7 @@ final class HUDPanelController {
     }
 
     func snap(to corner: HUDCorner) {
+        if panel == nil { panel = makePanel() }
         guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
         let vf = screen.visibleFrame.insetBy(dx: 16, dy: 16)
         let size = panel.frame.size

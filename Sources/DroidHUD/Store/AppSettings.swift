@@ -63,18 +63,32 @@ struct AppSettings: Codable, Equatable {
     var compactRowsShowRepo = true
     var watch = WatchThresholds()
     var visuals = VisualSettings()
+    var hudHotkey = HUDHotkey.default
+    /// The first-run window was finished or closed; it doesn't open on its own again.
+    var onboardingCompleted = false
 
     var activeProfile: APIProfile { profiles.first { $0.id == activeProfileId } ?? profiles.first ?? .default }
 
     static let defaultsKey = "DroidHUD.settings.v1"
 
-    static func load(from defaults: UserDefaults = .standard) -> AppSettings {
+    /// Where settings live. `DROIDHUD_DEFAULTS_SUITE` points a test run at its own suite, so a
+    /// trial launch (onboarding, error states) leaves the everyday settings untouched.
+    static let defaults: UserDefaults = {
+        if let suite = ProcessInfo.processInfo.environment["DROIDHUD_DEFAULTS_SUITE"], !suite.isEmpty,
+           let d = UserDefaults(suiteName: suite) { return d }
+        return .standard
+    }()
+
+    /// No settings have been saved yet: this is the app's first launch.
+    static var isFirstLaunch: Bool { defaults.data(forKey: defaultsKey) == nil }
+
+    static func load(from defaults: UserDefaults = AppSettings.defaults) -> AppSettings {
         guard let data = defaults.data(forKey: defaultsKey),
               let s = try? JSONDecoder().decode(AppSettings.self, from: data) else { return AppSettings() }
         return s
     }
 
-    func save(to defaults: UserDefaults = .standard) {
+    func save(to defaults: UserDefaults = AppSettings.defaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 
@@ -99,7 +113,8 @@ struct AppSettings: Codable, Equatable {
         profiles = v(.profiles, d.profiles); pinned = v(.pinned, d.pinned); muted = v(.muted, d.muted)
         savedFilters = v(.savedFilters, d.savedFilters); hotkeyEnabled = v(.hotkeyEnabled, d.hotkeyEnabled)
         compactRowsShowRepo = v(.compactRowsShowRepo, d.compactRowsShowRepo); watch = v(.watch, d.watch)
-        visuals = v(.visuals, d.visuals)
+        visuals = v(.visuals, d.visuals); hudHotkey = v(.hudHotkey, d.hudHotkey)
+        onboardingCompleted = v(.onboardingCompleted, d.onboardingCompleted)
         if profiles.isEmpty { profiles = [.default] }
     }
 }
