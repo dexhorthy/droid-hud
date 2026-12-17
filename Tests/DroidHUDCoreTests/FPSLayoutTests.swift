@@ -96,4 +96,18 @@ final class FPSLayoutTests: XCTestCase {
         XCTAssertEqual(feed[1].mark, "✕"); XCTAssertEqual(feed[1].text, "Tb went down")
         XCTAssertEqual(feed[2].minutesAgo, 10)
     }
+
+    func testKillFeedFillsWithIdleHoweverOld() {
+        let feed = L.killFeed([d("i1", .idle, last: -86_400 * 3), d("a", .done, last: -600), d("i2", .idle, last: -7200), d("w", .working)], now: now, limit: 3)
+        XCTAssertEqual(feed.map(\.id), ["a", "i2", "i1"], "done and error first, then idle newest first")
+        XCTAssertEqual(feed[1].text, "Ti2 finished"); XCTAssertEqual(feed[1].status, .done)
+        XCTAssertEqual(feed[1].age, "2h"); XCTAssertEqual(feed[2].age, "3d")
+        XCTAssertEqual(L.killFeed([d("i1", .idle), d("a", .done)], now: now, limit: 1).map(\.id), ["a"])
+        XCTAssertEqual(L.age(minutes: 18), "18m"); XCTAssertEqual(L.age(minutes: 47 * 60), "47h"); XCTAssertEqual(L.age(minutes: 48 * 60), "2d")
+    }
+
+    func testTrackingIsLongestRunningWorker() {
+        XCTAssertEqual(L.tracking([d("a", .working, last: -60), d("b", .working, last: -4000), d("c", .idle, last: -9000)])?.id, "b")
+        XCTAssertNil(L.tracking([d("c", .idle), d("e", .done)]))
+    }
 }

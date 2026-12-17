@@ -22,17 +22,26 @@ struct FPSView: View {
             case .compact:
                 GeometryReader { geo in
                     let w = geo.size.width, h = geo.size.height
+                    let trackerR = min(34, h * (h >= 260 ? 0.15 : 0.13))
                     ZStack {
                         FPSVisor(inset: 6).allowsHitTesting(false)
                         VStack(spacing: 4) {
                             FPSShield(health: FPSLayout.shield(ctx.droids), width: min(150, w - 60), showLabel: false)
-                            FPSObjective(droids: ctx.droids, size: 9)
+                            FPSObjective(droids: ctx.droids, size: 9).frame(maxWidth: w - 36)
                         }
                         .position(x: w / 2, y: 30)
-                        FPSReticle(ctx: ctx, target: target, radius: 16, labelWidth: w - 40)
-                            .position(x: w / 2, y: h * 0.46)
-                        FPSTracker(ctx: ctx, hovered: $hovered, radius: min(34, h * 0.15), showLabel: false)
-                            .position(x: 14 + min(34, h * 0.15), y: h - 14 - min(34, h * 0.15))
+                        // Short windows drop the target's title (it stays in the tooltip) so the label clears the tracker.
+                        FPSReticle(ctx: ctx, target: target, radius: 16, labelWidth: w - 40, showTitle: h >= 260)
+                            .position(x: w / 2, y: h * (h >= 360 ? 0.36 : 0.46))
+                        if h >= 360 {
+                            // Tall compact windows have room between the reticle and the tracker.
+                            let top = h * 0.36 + 60, bottom = h - 28 - 2 * trackerR
+                            FPSFeed(ctx: ctx, limit: max(1, min(4, Int((bottom - top) / 18))), alignment: .leading)
+                                .frame(width: w - 40, alignment: .leading)
+                                .position(x: w / 2, y: (top + bottom) / 2)
+                        }
+                        FPSTracker(ctx: ctx, hovered: $hovered, radius: trackerR, showLabel: false)
+                            .position(x: 14 + trackerR, y: h - 14 - trackerR)
                     }
                 }
             case .column:
@@ -185,6 +194,7 @@ struct FPSReticle: View {
     let target: ModeDroid?
     let radius: CGFloat
     let labelWidth: CGFloat
+    var showTitle = true
 
     var body: some View {
         let colour = target.map { fpsColour($0.status) } ?? DS.textDim
@@ -225,7 +235,9 @@ struct FPSReticle: View {
             if let t = target {
                 Button { ctx.open(t.id) } label: {
                     VStack(spacing: 2) {
-                        Text(t.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                        if showTitle {
+                            Text(t.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                        }
                         Text(t.status == .waiting ? "Needs you · \(FPSLayout.minutes(t, now: ctx.now))m" : "Down · \(FPSLayout.minutes(t, now: ctx.now))m")
                             .dsLabel(colour, size: 9)
                     }
@@ -234,6 +246,15 @@ struct FPSReticle: View {
                 }
                 .buttonStyle(.plain)
                 .help("\(t.title) · \(t.status.label)")
+            } else if let t = FPSLayout.tracking(ctx.droids) {
+                Button { ctx.open(t.id) } label: {
+                    Text("Tracking · \(t.title)").dsLabel(DS.textDim, size: 9)
+                        .lineLimit(1).truncationMode(.tail)
+                        .frame(maxWidth: labelWidth)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("\(t.title) · running longest")
             } else {
                 Text("No target").dsLabel(DS.textFaint, size: 9)
             }
@@ -393,7 +414,7 @@ struct FPSFeed: View {
                     HStack(spacing: DS.space(1)) {
                         Text(f.mark).font(DS.Typeface.micro).foregroundStyle(DS.status(f.status))
                         Text(f.text).font(DS.Typeface.caption).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
-                        Text("\(f.minutesAgo)m").font(DS.Typeface.micro).foregroundStyle(DS.textFaint).fixedSize()
+                        Text(f.age).font(DS.Typeface.micro).foregroundStyle(DS.textFaint).fixedSize()
                     }
                     .contentShape(Rectangle())
                 }

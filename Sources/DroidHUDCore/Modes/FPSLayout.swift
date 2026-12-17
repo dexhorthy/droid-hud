@@ -26,6 +26,14 @@ public enum FPSLayout {
         return oldest(.waiting) ?? oldest(.error)
     }
 
+    /// With no target, the reticle tracks the longest-running working droid so a calm fleet still has a focus.
+    public static func tracking(_ droids: [ModeDroid]) -> ModeDroid? {
+        droids.filter { $0.status == .working }.min {
+            let a = $0.startedAt ?? $0.lastActivity ?? .distantFuture, b = $1.startedAt ?? $1.lastActivity ?? .distantFuture
+            return a == b ? $0.id < $1.id : a < b
+        }
+    }
+
     public static func objective(_ droids: [ModeDroid]) -> String {
         let waiting = droids.filter { $0.status == .waiting }.count
         let errors = droids.filter { $0.status == .error }.count
@@ -207,21 +215,35 @@ public enum FPSLayout {
         public let text: String
         public let status: ModeStatus
         public let minutesAgo: Int
+        public var age: String { FPSLayout.age(minutes: minutesAgo) }
     }
 
-    /// Finished and failed droids, newest first.
+    /// "18m", "5h", "3d".
+    public static func age(minutes m: Int) -> String {
+        if m < 60 { return "\(max(0, m))m" }
+        if m < 48 * 60 { return "\(m / 60)h" }
+        return "\(m / 1440)d"
+    }
+
+    /// Finished and failed droids, newest first. Idle droids (a finished turn with no completion
+    /// time, which is most real sessions) fill any rows left, however old, so the feed is rarely empty.
     public static func killFeed(_ droids: [ModeDroid], now: Date, limit: Int = 6) -> [FeedItem] {
-        droids.filter { $0.status == .done || $0.status == .error }
-            .sorted {
-                let a = $0.lastActivity ?? $0.startedAt ?? .distantPast, b = $1.lastActivity ?? $1.startedAt ?? .distantPast
-                return a == b ? $0.id < $1.id : a > b
-            }
+        let primary = newestFirst(droids.filter { $0.status == .done || $0.status == .error })
+        let fill = newestFirst(droids.filter { $0.status == .idle })
+        return (primary + fill)
             .prefix(max(0, limit))
             .map { d in
-                FeedItem(id: d.id, mark: d.status == .done ? "✓" : "✕",
-                         text: d.status == .done ? "\(d.title) finished" : "\(d.title) went down",
-                         status: d.status, minutesAgo: minutes(d, now: now))
+                FeedItem(id: d.id, mark: d.status == .error ? "✕" : "✓",
+                         text: d.status == .error ? "\(d.title) went down" : "\(d.title) finished",
+                         status: d.status == .error ? .error : .done, minutesAgo: minutes(d, now: now))
             }
+    }
+
+    static func newestFirst(_ droids: [ModeDroid]) -> [ModeDroid] {
+        droids.sorted {
+            let a = $0.lastActivity ?? $0.startedAt ?? .distantPast, b = $1.lastActivity ?? $1.startedAt ?? .distantPast
+            return a == b ? $0.id < $1.id : a > b
+        }
     }
 
     /// Nearest point within `radius`.
