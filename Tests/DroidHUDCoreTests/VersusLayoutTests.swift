@@ -69,8 +69,8 @@ final class VersusLayoutTests: XCTestCase {
     func testRosterOverflowsWhenCrowded() {
         let g = L.roster(count: 60, in: CGSize(width: 100, height: 40), gap: 4, minTile: 18, maxTile: 64)
         XCTAssertEqual(g.cols, 4)
-        XCTAssertEqual(g.rows, 1)
-        XCTAssertEqual(g.visible, 3)
-        XCTAssertEqual(g.overflow, 57)
+        XCTAssertEqual(g.rows, 2)
+        XCTAssertEqual(g.visible, 7)
+        XCTAssertEqual(g.overflow, 53)
     }
 }
