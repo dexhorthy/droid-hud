@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 /// Renders every registered mode with the demo context at each size it supports, for CI screenshots.
-/// Run as `DroidHUD --render-modes <dir> [--only <slug>]`.
+/// Run as `DroidHUD --render-modes <dir> [--only <slug>] [--count <n>]`; `--count` renders n demo droids
+/// and names files `<slug>-<size>-n<n>.png`.
 @MainActor
 enum ModeRenderer {
     /// Writes `<dir>/<slug>-<size>.png` files and returns how many renders failed. Failures are logged, never thrown.
-    static func renderAll(to dir: URL, only slug: String? = nil) -> Int {
+    static func renderAll(to dir: URL, only slug: String? = nil, count: Int? = nil) -> Int {
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         } catch {
@@ -16,8 +17,8 @@ enum ModeRenderer {
         var failures = 0
         for mode in ModeRegistry.modes where slug == nil || mode.id == slug {
             for size in HUDSizeClass.allCases where mode.sizes.contains(size) {
-                let name = "\(mode.id)-\(size.rawValue).png"
-                if let png = render(mode, size) {
+                let name = "\(mode.id)-\(size.rawValue)" + (count.map { "-n\($0)" } ?? "") + ".png"
+                if let png = render(mode, size, count: count) {
                     do {
                         try png.write(to: dir.appendingPathComponent(name))
                         print("render: wrote \(name)")
@@ -34,8 +35,8 @@ enum ModeRenderer {
         return failures
     }
 
-    static func render(_ mode: ModeDescriptor, _ size: HUDSizeClass) -> Data? {
-        let ctx = ModeContext.demo(size)
+    static func render(_ mode: ModeDescriptor, _ size: HUDSizeClass, count: Int? = nil) -> Data? {
+        let ctx = count.map { ModeContext.demo(size, droids: ModeDroid.demo(count: $0)) } ?? ModeContext.demo(size)
         let view = mode.make(ctx)
             .frame(width: ctx.size.width, height: ctx.size.height)
             .background(DS.bg)
