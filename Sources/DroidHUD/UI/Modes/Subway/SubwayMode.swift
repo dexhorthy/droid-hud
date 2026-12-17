@@ -37,6 +37,7 @@ enum SubwayMode {
 }
 
 struct SubwayView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     @State private var hoverID: String?
 
@@ -50,7 +51,7 @@ struct SubwayView: View {
             if isStrip { strip } else { board }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     // MARK: Strip: one line carrying every train, with a counts panel
@@ -62,7 +63,7 @@ struct SubwayView: View {
             if showPanel {
                 SubwayStripPanel(droids: ctx.droids, hovered: hoverID.flatMap { droidsByID[$0] })
                     .frame(width: panelWidth)
-                Rectangle().fill(DS.line).frame(width: DS.hairline)
+                Rectangle().fill(palette.line).frame(width: DS.hairline)
             }
             GeometryReader { geo in
                 let h = geo.size.height
@@ -87,7 +88,7 @@ struct SubwayView: View {
             let map = SubwayLayout.map(trains: SubwayMode.trains(ctx.droids, now: ctx.now), size: geo.size,
                                        metrics: style.metrics)
             ZStack(alignment: .bottom) {
-                DSDotGrid(color: DS.textFaint, pitch: 16)
+                DSDotGrid(color: palette.faint, pitch: 16)
                 canvas(map, style: style)
                 VStack(spacing: 0) {
                     if boardRows > 0 {
@@ -108,12 +109,12 @@ struct SubwayView: View {
     private func canvas(_ map: SubwayMap, style: SubwayStyle) -> some View {
         let byID = droidsByID
         return Canvas { gc, size in
-            SubwayDrawing(map: map, style: style, droids: byID, hoverID: hoverID, now: ctx.now).draw(in: &gc)
+            SubwayDrawing(map: map, style: style, droids: byID, hoverID: hoverID, now: ctx.now, palette: palette).draw(in: &gc)
         }
         .overlay {
             if ctx.droids.isEmpty {
-                Text("NO SERVICE · NO DROIDS").dsLabel(DS.textFaint, size: 9)
-                    .padding(.horizontal, DS.space(2)).background(DS.bg)
+                Text("NO SERVICE · NO DROIDS").dsLabel(palette.faint, size: 9, in: palette)
+                    .padding(.horizontal, DS.space(2)).background(palette.bg)
             }
         }
         .contentShape(Rectangle())
@@ -209,6 +210,7 @@ struct SubwayDrawing {
     let droids: [String: ModeDroid]
     let hoverID: String?
     let now: Date
+    let palette: DS.Palette
 
     private var horizontal: Bool { map.axis == .horizontal }
     private let thickness: CGFloat = 5
@@ -226,13 +228,13 @@ struct SubwayDrawing {
             var p = Path()
             p.move(to: line.start)
             p.addLine(to: line.end)
-            gc.stroke(p, with: .color(DS.textFaint), style: StrokeStyle(lineWidth: DS.Stroke.emphasis, lineCap: .butt))
+            gc.stroke(p, with: .color(palette.faint), style: StrokeStyle(lineWidth: DS.Stroke.emphasis, lineCap: .butt))
             // Terminus ticks.
             for end in [line.start, line.end] {
                 let tick = horizontal
                     ? CGRect(x: end.x - 0.5, y: end.y - 4, width: 1, height: 8)
                     : CGRect(x: end.x - 4, y: end.y - 0.5, width: 8, height: 1)
-                gc.fill(Path(tick), with: .color(DS.textFaint))
+                gc.fill(Path(tick), with: .color(palette.faint))
             }
         }
     }
@@ -247,15 +249,15 @@ struct SubwayDrawing {
             let rect = CGRect(x: min(a.x, b.x) - r, y: min(a.y, b.y) - r,
                               width: abs(b.x - a.x) + 2 * r, height: abs(b.y - a.y) + 2 * r)
             let shape = Path(roundedRect: rect, cornerRadius: DS.Radius.md)
-            gc.fill(shape, with: .color(DS.bg))
-            gc.stroke(shape, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+            gc.fill(shape, with: .color(palette.bg))
+            gc.stroke(shape, with: .color(palette.text2), lineWidth: DS.Stroke.line)
             drawStationLabel(&gc, st, rect: rect)
         }
     }
 
     private func drawStationLabel(_ gc: inout GraphicsContext, _ st: SubwayStation, rect: CGRect) {
         let size = style.labelSize
-        let text = Text(st.stage.label).font(DS.mono(size)).tracking(size * 0.1).foregroundColor(DS.textFaint)
+        let text = Text(st.stage.label).font(palette.mono(size)).tracking(size * 0.1).foregroundColor(palette.faint)
         switch style.kind {
         case .strip:
             gc.draw(text, at: CGPoint(x: rect.midX, y: rect.minY - 5), anchor: .bottom)
@@ -278,14 +280,14 @@ struct SubwayDrawing {
             }
             let rect = CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box)
             let shape = Path(roundedRect: rect, cornerRadius: DS.Radius.sm)
-            gc.fill(shape, with: .color(DS.surface))
-            gc.stroke(shape, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
-            gc.draw(Text(line.bullet).font(DS.mono(9)).foregroundColor(DS.text), at: center, anchor: .center)
+            gc.fill(shape, with: .color(palette.surface))
+            gc.stroke(shape, with: .color(palette.text2), lineWidth: DS.Stroke.line)
+            gc.draw(Text(line.bullet).font(palette.mono(9)).foregroundColor(palette.text), at: center, anchor: .center)
             if style.nameWidth > 0 {
                 let size: CGFloat = style.labelSize
                 let cols = Int(style.nameWidth / (size * 0.64))
                 let name = SubwayView.truncate(line.name.uppercased(), maxChars: cols)
-                gc.draw(Text(name).font(DS.mono(size)).foregroundColor(DS.textDim),
+                gc.draw(Text(name).font(palette.mono(size)).foregroundColor(palette.text2),
                         at: CGPoint(x: rect.maxX + 6, y: center.y), anchor: .leading)
             }
         }
@@ -295,7 +297,7 @@ struct SubwayDrawing {
         for t in map.trains {
             guard let d = droids[t.id] else { continue }
             let opacity = SubwayLayout.freshness(lastActivity: d.lastActivity, now: now)
-            let color = d.status == .waiting ? DS.accent : DS.status(d.status)
+            let color = d.status == .waiting ? palette.accent : palette.status(d.status)
             let car = (t.length - CGFloat(t.cars - 1) * 1.5) / CGFloat(max(t.cars, 1))
             var body = CGRect.zero
             for k in 0..<t.cars {
@@ -311,26 +313,26 @@ struct SubwayDrawing {
                 let s: CGFloat = 5
                 let at = horizontal ? CGPoint(x: body.midX, y: body.minY - 5) : CGPoint(x: body.maxX + 5, y: body.midY)
                 gc.stroke(Path(CGRect(x: at.x - s / 2, y: at.y - s / 2, width: s, height: s)),
-                          with: .color(DS.status(.error)), lineWidth: DS.Stroke.line)
+                          with: .color(palette.status(.error)), lineWidth: DS.Stroke.line)
             }
             if d.status == .waiting {
                 gc.stroke(Path(roundedRect: body.insetBy(dx: -2.5, dy: -2.5), cornerRadius: DS.Radius.xs),
-                          with: .color(DS.accent), lineWidth: DS.Stroke.line)
+                          with: .color(palette.accent), lineWidth: DS.Stroke.line)
             }
             if t.id == hoverID {
                 gc.stroke(Path(roundedRect: body.insetBy(dx: -4, dy: -4), cornerRadius: DS.Radius.sm),
-                          with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                          with: .color(palette.text), lineWidth: DS.Stroke.emphasis)
             }
         }
     }
 
     private func drawOverflow(_ gc: inout GraphicsContext) {
         for o in map.overflow {
-            let text = gc.resolve(Text("+\(o.count)").font(DS.mono(9)).monospacedDigit().foregroundColor(DS.textDim))
+            let text = gc.resolve(Text("+\(o.count)").font(palette.mono(9)).monospacedDigit().foregroundColor(palette.text2))
             let sz = text.measure(in: CGSize(width: 60, height: 20))
             let box = CGRect(x: o.center.x - sz.width / 2 - 2, y: o.center.y - sz.height / 2,
                              width: sz.width + 4, height: sz.height)
-            gc.fill(Path(roundedRect: box, cornerRadius: DS.Radius.xs), with: .color(DS.bg))
+            gc.fill(Path(roundedRect: box, cornerRadius: DS.Radius.xs), with: .color(palette.bg))
             gc.draw(text, at: o.center, anchor: .center)
         }
     }
@@ -340,31 +342,33 @@ struct SubwayDrawing {
 
 /// The strip's left panel: line count and status counts, or the hovered train.
 struct SubwayStripPanel: View {
+    @Environment(\.modePalette) private var palette
     let droids: [ModeDroid]
     let hovered: ModeDroid?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let d = hovered {
-                Text(d.workstream?.uppercased() ?? SubwayLayout.unassignedName).dsLabel(DS.textDim, size: 9)
+                Text(d.workstream?.uppercased() ?? SubwayLayout.unassignedName).dsLabel(palette.text2, size: 9, in: palette)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(palette.sans(12, weight: .medium)).foregroundStyle(palette.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textFaint, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? palette.accent : palette.faint, size: 9, in: palette).lineLimit(1)
             } else {
-                Text("METRO · \(lineCount) LINES").dsLabel(DS.textDim, size: 9).lineLimit(1)
+                Text("METRO · \(lineCount) LINES").dsLabel(palette.text2, size: 9, in: palette).lineLimit(1)
                 SubwayCounts(droids: droids)
             }
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 
     private var lineCount: Int { Set(droids.map { $0.workstream ?? "" }).count }
 }
 
 struct SubwayCounts: View {
+    @Environment(\.modePalette) private var palette
     let droids: [ModeDroid]
 
     var body: some View {
@@ -372,10 +376,10 @@ struct SubwayCounts: View {
             ForEach([ModeStatus.waiting, .working, .error, .done], id: \.self) { s in
                 let n = droids.filter { $0.status == s }.count
                 HStack(spacing: 3) {
-                    RoundedRectangle(cornerRadius: 1).fill(s == .waiting ? DS.accent : DS.status(s))
+                    RoundedRectangle(cornerRadius: 1).fill(s == .waiting ? palette.accent : palette.status(s))
                         .frame(width: 8, height: 4)
-                    Text("\(n)").font(DS.mono(10)).monospacedDigit()
-                        .foregroundStyle(n == 0 ? DS.textFaint : (s == .waiting ? DS.accent : DS.text))
+                    Text("\(n)").font(palette.mono(10)).monospacedDigit()
+                        .foregroundStyle(n == 0 ? palette.faint : (s == .waiting ? palette.accent : palette.text))
                 }
                 .help("\(n) \(s.label.lowercased())")
             }
@@ -386,6 +390,7 @@ struct SubwayCounts: View {
 
 /// A station's service-alerts board: droids holding at REVIEW (need you) and signal faults (errors).
 struct SubwayAlerts: View {
+    @Environment(\.modePalette) private var palette
     let alerts: [ModeDroid]
     let total: Int
     let lines: [SubwayLine]
@@ -401,15 +406,15 @@ struct SubwayAlerts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             HStack {
-                Text("SERVICE ALERTS").dsLabel(DS.textDim, size: 9)
+                Text("SERVICE ALERTS").dsLabel(palette.text2, size: 9, in: palette)
                 Spacer(minLength: 0)
-                if total > alerts.count { Text("+\(total - alerts.count) MORE").dsLabel(DS.textFaint, size: 8) }
+                if total > alerts.count { Text("+\(total - alerts.count) MORE").dsLabel(palette.faint, size: 8, in: palette) }
             }
             .frame(height: 26)
             if alerts.isEmpty {
-                Text("GOOD SERVICE ON ALL LINES").dsLabel(DS.textFaint, size: 9)
+                Text("GOOD SERVICE ON ALL LINES").dsLabel(palette.faint, size: 9, in: palette)
                     .frame(height: Self.rowHeight)
             }
             ForEach(alerts) { d in
@@ -420,19 +425,19 @@ struct SubwayAlerts: View {
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     private func row(_ d: ModeDroid) -> some View {
         let waiting = d.status == .waiting
         return HStack(spacing: DS.space(2)) {
-            Text(bullet(d)).font(DS.mono(9)).foregroundStyle(DS.text)
+            Text(bullet(d)).font(palette.mono(9)).foregroundStyle(palette.text)
                 .frame(width: 14, height: 14)
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.textDim, lineWidth: DS.Stroke.line))
-            Text(d.title).font(DS.sans(12)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(palette.text2, lineWidth: DS.Stroke.line))
+            Text(d.title).font(palette.sans(12)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: DS.space(1))
             Text(waiting ? "HOLDING · NEEDS YOU" : "SIGNAL FAULT")
-                .dsLabel(waiting ? DS.accent : DS.status(.error), size: 8).lineLimit(1)
+                .dsLabel(waiting ? palette.accent : palette.status(.error), size: 8, in: palette).lineLimit(1)
         }
         .frame(height: Self.rowHeight)
         .contentShape(Rectangle())
@@ -446,22 +451,23 @@ struct SubwayAlerts: View {
 
 /// Under the map: the hovered train's ticket, or a legend.
 struct SubwayFooter: View {
+    @Environment(\.modePalette) private var palette
     let hovered: ModeDroid?
     let map: SubwayMap
     let compact: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             Group {
                 if let d = hovered {
                     HStack(spacing: DS.space(2)) {
-                        RoundedRectangle(cornerRadius: 1).fill(d.status == .waiting ? DS.accent : DS.status(d.status))
+                        RoundedRectangle(cornerRadius: 1).fill(d.status == .waiting ? palette.accent : palette.status(d.status))
                             .frame(width: 10, height: 5)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(d.title).font(DS.sans(compact ? 11 : 12, weight: .medium)).foregroundStyle(DS.text)
+                            Text(d.title).font(palette.sans(compact ? 11 : 12, weight: .medium)).foregroundStyle(palette.text)
                                 .lineLimit(1).truncationMode(.tail)
-                            Text(ticket(d)).dsLabel(d.status == .waiting ? DS.accent : DS.textFaint, size: 8)
+                            Text(ticket(d)).dsLabel(d.status == .waiting ? palette.accent : palette.faint, size: 8, in: palette)
                                 .lineLimit(1).truncationMode(.tail)
                         }
                         Spacer(minLength: 0)
@@ -476,7 +482,7 @@ struct SubwayFooter: View {
             .padding(.horizontal, DS.space(3))
             .frame(maxHeight: .infinity)
         }
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     private func ticket(_ d: ModeDroid) -> String {
@@ -487,8 +493,8 @@ struct SubwayFooter: View {
     }
 
     private var legendItems: [(String, Color)] {
-        [("RUNNING", DS.status(.working)), ("NEEDS YOU", DS.accent), ("FAULT", DS.status(.error)),
-         ("ARRIVED", DS.status(.done))]
+        [("RUNNING", palette.status(.working)), ("NEEDS YOU", palette.accent), ("FAULT", palette.status(.error)),
+         ("ARRIVED", palette.status(.done))]
     }
 
     private var legend: some View {
@@ -496,11 +502,11 @@ struct SubwayFooter: View {
             ForEach(legendItems, id: \.0) { item in
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 1).fill(item.1).frame(width: 10, height: 5)
-                    Text(item.0).dsLabel(DS.textFaint, size: 8).lineLimit(1)
+                    Text(item.0).dsLabel(palette.faint, size: 8, in: palette).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            Text("\(map.lines.count) LINES").dsLabel(DS.textFaint, size: 8).lineLimit(1)
+            Text("\(map.lines.count) LINES").dsLabel(palette.faint, size: 8, in: palette).lineLimit(1)
         }
     }
 
@@ -509,7 +515,7 @@ struct SubwayFooter: View {
             ForEach(legendItems.prefix(2), id: \.0) { item in
                 HStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 1).fill(item.1).frame(width: 8, height: 4)
-                    Text(item.0).dsLabel(DS.textFaint, size: 8).lineLimit(1)
+                    Text(item.0).dsLabel(palette.faint, size: 8, in: palette).lineLimit(1)
                 }
             }
         }

@@ -14,7 +14,7 @@ enum ScoreboardMode {
 
 extension ScoreboardStatus {
     var mode: ModeStatus { ModeStatus(rawValue: rawValue) ?? .idle }
-    var color: Color { DS.status(mode) }
+    func color(_ palette: DS.Palette) -> Color { palette.status(mode) }
 }
 
 extension ScoreboardLine {
@@ -30,6 +30,7 @@ extension ScoreboardTeam {
 // MARK: - Root
 
 struct ScoreboardView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     private var board: ScoreboardBoard {
@@ -54,7 +55,7 @@ struct ScoreboardView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     // MARK: Column, regular, large
@@ -78,7 +79,7 @@ struct ScoreboardView: View {
             hairline
             ScoreboardPlayLine(plays: b.plays, ctx: ctx, fontSize: 11, showTeam: !stacked, showLabel: !stacked)
                 .frame(height: 30)
-                .background(DS.surface)
+                .background(palette.surface)
         }
     }
 
@@ -110,7 +111,7 @@ struct ScoreboardView: View {
         }
     }
 
-    private var hairline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hairline: some View { Rectangle().fill(palette.line).frame(height: DS.hairline) }
 }
 
 // MARK: - Clock
@@ -128,6 +129,7 @@ enum ScoreboardClockMath {
 
 /// Period and game clock on the dot-matrix face, ticking once a second.
 struct ScoreboardClockFace: View {
+    @Environment(\.modePalette) private var palette
     let base: ScoreboardClock?
     let ctx: ModeContext
     let pitch: CGFloat
@@ -136,10 +138,10 @@ struct ScoreboardClockFace: View {
         TimelineView(.animation(minimumInterval: 1, paused: ctx.reduceMotion)) { tl in
             let c = ScoreboardClockMath.clock(base, anchor: ctx.now, at: ctx.reduceMotion ? ctx.now : tl.date)
             VStack(spacing: DS.space(1) + 2) {
-                Text(c.map { "PERIOD \($0.periodLabel)" } ?? "PREGAME").dsLabel(DS.textDim, size: 9)
+                Text(c.map { "PERIOD \($0.periodLabel)" } ?? "PREGAME").dsLabel(palette.text2, size: 9, in: palette)
                     .lineLimit(1)
                 ScoreboardMatrixView(text: c?.text ?? "--:--", pitch: pitch,
-                                     lit: c == nil ? DS.textFaint : DS.text)
+                                     lit: c == nil ? palette.faint : palette.text)
             }
             .help(c.map { "Game clock: \(Int($0.elapsed / 60)) min since kickoff" } ?? "No game on")
         }
@@ -148,6 +150,7 @@ struct ScoreboardClockFace: View {
 
 /// The clock as plain mono digits, for small boards.
 struct ScoreboardClockText: View {
+    @Environment(\.modePalette) private var palette
     let base: ScoreboardClock?
     let ctx: ModeContext
     let size: CGFloat
@@ -156,9 +159,9 @@ struct ScoreboardClockText: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1, paused: ctx.reduceMotion)) { tl in
             let c = ScoreboardClockMath.clock(base, anchor: ctx.now, at: ctx.reduceMotion ? ctx.now : tl.date)
-            let period = Text(c?.periodLabel ?? "PRE").dsLabel(DS.textDim, size: 9)
-            let digits = Text(c?.text ?? "--:--").font(DS.mono(size)).monospacedDigit()
-                .foregroundStyle(c == nil ? DS.textFaint : DS.text)
+            let period = Text(c?.periodLabel ?? "PRE").dsLabel(palette.text2, size: 9, in: palette)
+            let digits = Text(c?.text ?? "--:--").font(palette.mono(size)).monospacedDigit()
+                .foregroundStyle(c == nil ? palette.faint : palette.text)
             Group {
                 if vertical {
                     VStack(alignment: .leading, spacing: 2) { period; digits }
@@ -175,9 +178,10 @@ struct ScoreboardClockText: View {
 
 /// Text on the board's 7-row lamp grid. Unlit lamps stay faintly visible, like a real board.
 struct ScoreboardMatrixView: View {
+    @Environment(\.modePalette) private var palette
     let text: String
     let pitch: CGFloat
-    var lit: Color = DS.text
+    var lit: Color? = nil
 
     var body: some View {
         let m = ScoreboardLayout.matrix(text)
@@ -190,8 +194,8 @@ struct ScoreboardMatrixView: View {
                     if m.isLit(column: c, row: r) { on.addRect(rect) } else { off.addRect(rect) }
                 }
             }
-            gc.fill(off, with: .color(DS.line.opacity(0.4)))
-            gc.fill(on, with: .color(lit))
+            gc.fill(off, with: .color(palette.text.opacity(0.07)))
+            gc.fill(on, with: .color(lit ?? palette.text))
         }
         .frame(width: CGFloat(m.columns) * pitch, height: CGFloat(m.rows) * pitch)
         .accessibilityLabel(text)
@@ -201,6 +205,7 @@ struct ScoreboardMatrixView: View {
 // MARK: - Header
 
 struct ScoreboardHeader: View {
+    @Environment(\.modePalette) private var palette
     let board: ScoreboardBoard
     let ctx: ModeContext
     let pitch: CGFloat
@@ -212,8 +217,8 @@ struct ScoreboardHeader: View {
             VStack(spacing: DS.space(2)) {
                 ScoreboardClockFace(base: board.clock, ctx: ctx, pitch: pitch)
                 HStack(spacing: DS.space(3)) {
-                    ScoreboardStat(label: "PTS", value: board.totalScore, color: DS.text)
-                    ScoreboardStat(label: "ON", value: board.onField, color: DS.text)
+                    ScoreboardStat(label: "PTS", value: board.totalScore, color: palette.text)
+                    ScoreboardStat(label: "ON", value: board.onField, color: palette.text)
                     ScoreboardNeedsYou(count: board.timeouts, size: 9, short: true)
                 }
             }
@@ -221,16 +226,16 @@ struct ScoreboardHeader: View {
         } else {
             HStack(spacing: DS.space(3)) {
                 VStack(alignment: .leading, spacing: DS.space(1) + 2) {
-                    Text("SCOREBOARD").dsLabel(DS.textDim, size: 10).lineLimit(1)
-                    Text("\(board.teams.count) TEAMS · \(board.players) PLAYERS").dsLabel(DS.textFaint, size: 9)
+                    Text("SCOREBOARD").dsLabel(palette.text2, size: 10, in: palette).lineLimit(1)
+                    Text("\(board.teams.count) TEAMS · \(board.players) PLAYERS").dsLabel(palette.faint, size: 9, in: palette)
                         .monospacedDigit().lineLimit(1).truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ScoreboardClockFace(base: board.clock, ctx: ctx, pitch: pitch)
                     .fixedSize()
                 VStack(alignment: .trailing, spacing: DS.space(1)) {
-                    ScoreboardStat(label: "POINTS", value: board.totalScore, color: DS.text)
-                    ScoreboardStat(label: "ON FIELD", value: board.onField, color: DS.text)
+                    ScoreboardStat(label: "POINTS", value: board.totalScore, color: palette.text)
+                    ScoreboardStat(label: "ON FIELD", value: board.onField, color: palette.text)
                     ScoreboardNeedsYou(count: board.timeouts, size: 9)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -241,14 +246,15 @@ struct ScoreboardHeader: View {
 }
 
 struct ScoreboardStat: View {
+    @Environment(\.modePalette) private var palette
     let label: String
     let value: Int
     let color: Color
 
     var body: some View {
         HStack(spacing: DS.space(1) + 2) {
-            Text(label).dsLabel(DS.textFaint, size: 9)
-            Text("\(value)").font(DS.mono(11)).monospacedDigit().foregroundStyle(value > 0 ? color : DS.textFaint)
+            Text(label).dsLabel(palette.faint, size: 9, in: palette)
+            Text("\(value)").font(palette.mono(11)).monospacedDigit().foregroundStyle(value > 0 ? color : palette.faint)
         }
         .lineLimit(1)
     }
@@ -256,16 +262,17 @@ struct ScoreboardStat: View {
 
 /// The only orange on the board: how many droids are waiting on you.
 struct ScoreboardNeedsYou: View {
+    @Environment(\.modePalette) private var palette
     let count: Int
     let size: CGFloat
     var short = false
 
     var body: some View {
         HStack(spacing: DS.space(1) + 2) {
-            Circle().fill(count > 0 ? DS.accent : DS.textFaint).frame(width: 6, height: 6)
-            Text(short ? "YOU" : "NEEDS YOU").dsLabel(count > 0 ? DS.accent : DS.textFaint, size: size)
-            Text("\(count)").font(DS.mono(size + 2)).monospacedDigit()
-                .foregroundStyle(count > 0 ? DS.accent : DS.textFaint)
+            Circle().fill(count > 0 ? palette.accent : palette.faint).frame(width: 6, height: 6)
+            Text(short ? "YOU" : "NEEDS YOU").dsLabel(count > 0 ? palette.accent : palette.faint, size: size, in: palette)
+            Text("\(count)").font(palette.mono(size + 2)).monospacedDigit()
+                .foregroundStyle(count > 0 ? palette.accent : palette.faint)
         }
         .lineLimit(1)
         .help(count == 1 ? "1 droid needs you" : "\(count) droids need you")
@@ -293,6 +300,7 @@ struct ScoreboardTeamGrid: View {
 }
 
 struct ScoreboardTeamPanel: View {
+    @Environment(\.modePalette) private var palette
     let team: ScoreboardTeam
     let ctx: ModeContext
     let leader: Bool
@@ -302,24 +310,24 @@ struct ScoreboardTeamPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             ForEach(team.players) { line in
                 ScoreboardPlayerRow(line: line, ctx: ctx, showBar: showBars)
             }
         }
         .padding(.bottom, DS.space(1))
-        .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(DS.line, lineWidth: DS.hairline))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(palette.line, lineWidth: DS.hairline))
     }
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: DS.space(2)) {
-                    Text(team.abbr).font(DS.mono(13)).tracking(1.3).foregroundStyle(DS.text)
-                    if leader { Text("LEADS").dsLabel(DS.textFaint, size: 8) }
+                    Text(team.abbr).font(palette.mono(13)).tracking(1.3).foregroundStyle(palette.text)
+                    if leader { Text("LEADS").dsLabel(palette.faint, size: 8, in: palette) }
                 }
-                Text(team.name).font(DS.sans(11)).foregroundStyle(DS.textDim)
+                Text(team.name).font(palette.sans(11)).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: DS.space(1))
@@ -333,6 +341,7 @@ struct ScoreboardTeamPanel: View {
 }
 
 struct ScoreboardPlayerRow: View {
+    @Environment(\.modePalette) private var palette
     let line: ScoreboardLine
     let ctx: ModeContext
     let showBar: Bool
@@ -340,20 +349,20 @@ struct ScoreboardPlayerRow: View {
 
     var body: some View {
         HStack(spacing: DS.space(2)) {
-            Text(line.jerseyText).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
+            Text(line.jerseyText).font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.faint)
                 .frame(width: 15, alignment: .leading)
-            Circle().fill(line.status.color).frame(width: 6, height: 6)
-            Text(line.title).font(DS.sans(12)).foregroundStyle(line.status == .done ? DS.textDim : DS.text)
+            Circle().fill(line.status.color(palette)).frame(width: 6, height: 6)
+            Text(line.title).font(palette.sans(12)).foregroundStyle(line.status == .done ? palette.text2 : palette.text)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: DS.space(1))
-            Text(line.statText).font(DS.mono(10)).monospacedDigit()
-                .foregroundStyle(line.status == .waiting ? DS.accent : DS.textDim)
+            Text(line.statText).font(palette.mono(10)).monospacedDigit()
+                .foregroundStyle(line.status == .waiting ? palette.accent : palette.text2)
                 .lineLimit(1)
                 .fixedSize()
         }
         .padding(.horizontal, DS.space(3) - 2)
         .frame(height: 24)
-        .background(hovered ? DS.surface2 : Color.clear)
+        .background(hovered ? palette.hover : Color.clear)
         .overlay(alignment: .bottomLeading) { bar }
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
@@ -367,7 +376,7 @@ struct ScoreboardPlayerRow: View {
         if showBar, line.status == .working, let p = line.progress, p > 0 {
             GeometryReader { g in
                 let inset: CGFloat = 10 + 15 + 8
-                Rectangle().fill(line.status.color)
+                Rectangle().fill(line.status.color(palette))
                     .frame(width: max(0, (g.size.width - inset - 10) * CGFloat(p)), height: 2)
                     .offset(x: inset, y: g.size.height - 2)
             }
@@ -378,6 +387,7 @@ struct ScoreboardPlayerRow: View {
 
 /// Compact standings: code, players as lamps, score.
 struct ScoreboardStandingRow: View {
+    @Environment(\.modePalette) private var palette
     let team: ScoreboardTeam
     let ctx: ModeContext
     let leader: Bool
@@ -389,31 +399,31 @@ struct ScoreboardStandingRow: View {
         let shown = Array(team.players.prefix(team.players.count > capacity ? capacity - 1 : capacity))
         let hidden = team.players.count - shown.count
         HStack(spacing: DS.space(2)) {
-            Text(team.abbr).font(DS.mono(12)).tracking(1.2).foregroundStyle(DS.text)
+            Text(team.abbr).font(palette.mono(12)).tracking(1.2).foregroundStyle(palette.text)
                 .frame(width: 44, alignment: .leading)
                 .help(team.help)
             HStack(spacing: 0) {
                 ForEach(shown) { l in
-                    Circle().fill(l.status.color).frame(width: 7, height: 7)
+                    Circle().fill(l.status.color(palette)).frame(width: 7, height: 7)
                         .frame(width: 12, height: 22)
                         .contentShape(Rectangle())
                         .onTapGesture { ctx.open(l.id) }
                         .help(l.help)
                 }
                 if hidden > 0 {
-                    Text("+\(hidden)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                    Text("+\(hidden)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                         .lineLimit(1).fixedSize().padding(.leading, 2)
                 }
             }
             Spacer(minLength: 0)
-            Text("\(team.score)").font(DS.mono(16)).monospacedDigit()
-                .foregroundStyle(team.score > 0 ? DS.text : DS.textFaint)
+            Text("\(team.score)").font(palette.mono(16)).monospacedDigit()
+                .foregroundStyle(team.score > 0 ? palette.text : palette.faint)
                 .frame(width: 40, alignment: .trailing)
                 .help(team.help)
         }
         .padding(.horizontal, DS.space(3))
         .frame(height: 34)
-        .background(leader ? DS.surface : Color.clear)
+        .background(leader ? palette.surface : Color.clear)
     }
 }
 
@@ -421,6 +431,7 @@ struct ScoreboardStandingRow: View {
 
 /// The newest plays, one at a time, changing every few seconds. Holds the newest under Reduce Motion.
 struct ScoreboardPlayLine: View {
+    @Environment(\.modePalette) private var palette
     let plays: [ScoreboardPlay]
     let ctx: ModeContext
     let fontSize: CGFloat
@@ -438,19 +449,19 @@ struct ScoreboardPlayLine: View {
 
     @ViewBuilder private func content(_ play: ScoreboardPlay?) -> some View {
         HStack(spacing: DS.space(2)) {
-            if showLabel { Text("PLAY").dsLabel(DS.textFaint, size: fontSize - 2).fixedSize() }
+            if showLabel { Text("PLAY").dsLabel(palette.faint, size: fontSize - 2, in: palette).fixedSize() }
             if let play {
                 Text("#\(ScoreboardLayout.jerseyText(play.jersey))" + (showTeam ? " \(play.teamAbbr)" : ""))
-                    .font(DS.mono(fontSize - 1)).monospacedDigit().foregroundStyle(DS.textDim).fixedSize()
-                Circle().fill(play.status.color).frame(width: 6, height: 6)
-                Text(play.call).dsLabel(play.status == .waiting ? DS.accent : DS.text, size: fontSize - 1)
+                    .font(palette.mono(fontSize - 1)).monospacedDigit().foregroundStyle(palette.text2).fixedSize()
+                Circle().fill(play.status.color(palette)).frame(width: 6, height: 6)
+                Text(play.call).dsLabel(play.status == .waiting ? palette.accent : palette.text, size: fontSize - 1, in: palette)
                     .lineLimit(1).fixedSize()
-                Text(play.title).font(DS.sans(fontSize + 1)).foregroundStyle(DS.textDim)
+                Text(play.title).font(palette.sans(fontSize + 1)).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
-                    .underline(hovered, color: DS.textFaint)
+                    .underline(hovered, color: palette.faint)
                 Spacer(minLength: 0)
             } else {
-                Text("NO PLAYS YET").dsLabel(DS.textFaint, size: fontSize - 2).lineLimit(1)
+                Text("NO PLAYS YET").dsLabel(palette.faint, size: fontSize - 2, in: palette).lineLimit(1)
                 Spacer(minLength: 0)
             }
         }
@@ -466,6 +477,7 @@ struct ScoreboardPlayLine: View {
 // MARK: - Strip: broadcast score bug
 
 struct ScoreboardStrip: View {
+    @Environment(\.modePalette) private var palette
     let board: ScoreboardBoard
     let ctx: ModeContext
 
@@ -483,7 +495,7 @@ struct ScoreboardStrip: View {
                 vline
             }
             if plan.hiddenTeams > 0 {
-                Text("+\(plan.hiddenTeams)").font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
+                Text("+\(plan.hiddenTeams)").font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text2)
                     .lineLimit(1)
                     .frame(width: CGFloat(ScoreboardLayout.stripMoreWidth))
                     .help(board.teams.dropFirst(plan.teamCells).map { "\($0.abbr) \($0.score)" }
@@ -491,7 +503,7 @@ struct ScoreboardStrip: View {
                 vline
             }
             if board.isEmpty {
-                Text("PREGAME · NO PLAYERS").dsLabel(DS.textFaint, size: 10).lineLimit(1)
+                Text("PREGAME · NO PLAYERS").dsLabel(palette.faint, size: 10, in: palette).lineLimit(1)
                     .padding(.horizontal, DS.space(3))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if plan.showTicker {
@@ -505,15 +517,16 @@ struct ScoreboardStrip: View {
             ScoreboardNeedsYou(count: board.timeouts, size: tall ? 10 : 9)
                 .frame(width: CGFloat(ScoreboardLayout.stripTallyWidth))
         }
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     private var vline: some View {
-        Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+        Rectangle().fill(palette.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
     }
 }
 
 struct ScoreboardBugCell: View {
+    @Environment(\.modePalette) private var palette
     let team: ScoreboardTeam
     let leader: Bool
     let tall: Bool
@@ -522,24 +535,24 @@ struct ScoreboardBugCell: View {
         HStack(spacing: DS.space(2)) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text(team.abbr).font(DS.mono(tall ? 13 : 11)).tracking(1.1).foregroundStyle(DS.text)
+                    Text(team.abbr).font(palette.mono(tall ? 13 : 11)).tracking(1.1).foregroundStyle(palette.text)
                         .lineLimit(1).fixedSize()
                     if team.timeouts > 0 {
-                        Circle().fill(DS.accent).frame(width: 5, height: 5)
+                        Circle().fill(palette.accent).frame(width: 5, height: 5)
                     }
                 }
                 Text(team.onField > 0 ? "\(team.onField) ON" : "\(team.players.count) PL")
-                    .dsLabel(DS.textFaint, size: 8).monospacedDigit().lineLimit(1)
+                    .dsLabel(palette.faint, size: 8, in: palette).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 0)
-            Text("\(team.score)").font(DS.mono(tall ? 28 : 22)).monospacedDigit()
-                .foregroundStyle(team.score > 0 ? DS.text : DS.textFaint)
+            Text("\(team.score)").font(palette.mono(tall ? 28 : 22)).monospacedDigit()
+                .foregroundStyle(team.score > 0 ? palette.text : palette.faint)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, DS.space(2) + 2)
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) {
-            if leader { Rectangle().fill(DS.text).frame(height: 2).padding(.horizontal, DS.space(2) + 2) }
+            if leader { Rectangle().fill(palette.text).frame(height: 2).padding(.horizontal, DS.space(2) + 2) }
         }
         .contentShape(Rectangle())
         .help(team.help)
@@ -547,10 +560,11 @@ struct ScoreboardBugCell: View {
 }
 
 struct ScoreboardEmpty: View {
+    @Environment(\.modePalette) private var palette
     var body: some View {
         VStack(spacing: DS.space(2)) {
-            ScoreboardMatrixView(text: " 0-- 0", pitch: 3, lit: DS.textFaint)
-            Text("PREGAME · NO PLAYERS").dsLabel(DS.textFaint, size: 10)
+            ScoreboardMatrixView(text: " 0-- 0", pitch: 3, lit: palette.faint)
+            Text("PREGAME · NO PLAYERS").dsLabel(palette.faint, size: 10, in: palette)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

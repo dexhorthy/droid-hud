@@ -18,7 +18,7 @@ enum TimingTowerMode {
 enum TimingTowerStyle {
     static func status(_ s: TimingTowerStatus) -> ModeStatus { ModeStatus(rawValue: s.rawValue) ?? .idle }
 
-    static func color(_ row: TimingTowerRow) -> Color { DS.status(status(row.status)) }
+    static func color(_ row: TimingTowerRow, _ palette: DS.Palette) -> Color { palette.status(status(row.status)) }
 
     /// The interval column: a time behind the car ahead while racing, otherwise where the car is.
     static func intervalText(_ row: TimingTowerRow, short: Bool = false) -> String {
@@ -33,12 +33,12 @@ enum TimingTowerStyle {
         }
     }
 
-    static func intervalColor(_ row: TimingTowerRow) -> Color {
+    static func intervalColor(_ row: TimingTowerRow, _ palette: DS.Palette) -> Color {
         switch row.flag {
-        case .pit: return DS.accent
-        case .running: return row.position == 1 ? DS.textDim : DS.text
-        case .out: return DS.text
-        case .garage, .finished: return DS.textFaint
+        case .pit: return palette.accent
+        case .running: return row.position == 1 ? palette.text2 : palette.text
+        case .out: return palette.text
+        case .garage, .finished: return palette.faint
         }
     }
 
@@ -55,6 +55,7 @@ enum TimingTowerStyle {
 // MARK: - Root view
 
 struct TimingTowerView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     @State private var hoverID: String?
 
@@ -77,7 +78,7 @@ struct TimingTowerView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     private func tower(_ rows: [TimingTowerRow], style: TowerStyle) -> some View {
@@ -90,11 +91,11 @@ struct TimingTowerView: View {
         return HStack(spacing: 0) {
             TimingTowerBoard(rows: rows, style: .large, ctx: ctx, hoverID: $hoverID)
                 .frame(width: towerW)
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
             VStack(spacing: 0) {
                 TimingTowerTrack(rows: rows, hoverID: $hoverID, open: ctx.open)
                     .frame(maxHeight: .infinity)
-                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                Rectangle().fill(palette.line).frame(height: DS.hairline)
                 TimingTowerDetail(row: focus, now: ctx.now)
                     .frame(height: 150)
             }
@@ -135,6 +136,7 @@ struct TowerStyle {
 }
 
 struct TimingTowerBoard: View {
+    @Environment(\.modePalette) private var palette
     let rows: [TimingTowerRow]
     let style: TowerStyle
     let ctx: ModeContext
@@ -143,11 +145,11 @@ struct TimingTowerBoard: View {
     var body: some View {
         VStack(spacing: 0) {
             TimingTowerHeader(rows: rows, compact: ctx.size.width < 280)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             TimingTowerColumnsHeader(style: style)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             if rows.isEmpty {
-                Text("NO CARS ON TRACK").dsLabel(DS.textFaint)
+                Text("NO CARS ON TRACK").dsLabel(palette.faint, in: palette)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if style.fits {
                 fitted
@@ -168,7 +170,7 @@ struct TimingTowerBoard: View {
             VStack(spacing: 0) {
                 ForEach(rows.prefix(f.shown)) { row($0) }
                 if f.overflow > 0 {
-                    Text("+\(f.overflow) MORE").dsLabel(DS.textFaint, size: 9)
+                    Text("+\(f.overflow) MORE").dsLabel(palette.faint, size: 9, in: palette)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 8)
                         .frame(height: style.rowH)
@@ -190,6 +192,7 @@ struct TimingTowerBoard: View {
 }
 
 struct TimingTowerHeader: View {
+    @Environment(\.modePalette) private var palette
     let rows: [TimingTowerRow]
     let compact: Bool
 
@@ -197,14 +200,14 @@ struct TimingTowerHeader: View {
         let lap = TimingTowerLayout.lap(rows)
         let pit = rows.filter { $0.flag == .pit }.count
         HStack(spacing: 8) {
-            Image(systemName: "flag.checkered").font(.system(size: 10)).foregroundStyle(DS.textDim)
-            Text(compact ? "GP" : "DROID GP").dsLabel(DS.textDim).lineLimit(1)
+            Image(systemName: "flag.checkered").font(.system(size: 10)).foregroundStyle(palette.text2)
+            Text(compact ? "GP" : "DROID GP").dsLabel(palette.text2, in: palette).lineLimit(1)
             if pit > 0 {
-                Text("\(pit) IN PIT").dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1)
+                Text("\(pit) IN PIT").dsLabel(palette.accent, size: 9, in: palette).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 4)
-            Text("LAP").dsLabel(DS.textFaint, size: 9)
-            Text("\(lap.current)/\(lap.total)").font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text)
+            Text("LAP").dsLabel(palette.faint, size: 9, in: palette)
+            Text("\(lap.current)/\(lap.total)").font(palette.mono(12)).monospacedDigit().foregroundStyle(palette.text)
                 .lineLimit(1)
         }
         .padding(.horizontal, 8)
@@ -213,6 +216,7 @@ struct TimingTowerHeader: View {
 }
 
 struct TimingTowerColumnsHeader: View {
+    @Environment(\.modePalette) private var palette
     let style: TowerStyle
 
     var body: some View {
@@ -226,7 +230,7 @@ struct TimingTowerColumnsHeader: View {
             Text("INT").frame(width: 56, alignment: .trailing)
             if style.showGap { Text("GAP").frame(width: 56, alignment: .trailing) }
         }
-        .dsLabel(DS.textFaint, size: 9)
+        .dsLabel(palette.faint, size: 9, in: palette)
         .lineLimit(1)
         .padding(.horizontal, 8)
         .frame(height: 20)
@@ -234,39 +238,40 @@ struct TimingTowerColumnsHeader: View {
 }
 
 struct TimingTowerRowView: View {
+    @Environment(\.modePalette) private var palette
     let row: TimingTowerRow
     let style: TowerStyle
     let hovered: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("\(row.position)").font(DS.mono(11)).monospacedDigit()
-                .foregroundStyle(row.position <= 3 ? DS.text : DS.textDim)
+            Text("\(row.position)").font(palette.mono(11)).monospacedDigit()
+                .foregroundStyle(row.position <= 3 ? palette.text : palette.text2)
                 .frame(width: 22, alignment: .trailing)
-            Rectangle().fill(TimingTowerStyle.color(row)).frame(width: 2, height: style.rowH - 10)
-            Text(row.code).font(DS.mono(style.codeSize)).foregroundStyle(dim ? DS.textDim : DS.text)
+            Rectangle().fill(TimingTowerStyle.color(row, palette)).frame(width: 2, height: style.rowH - 10)
+            Text(row.code).font(palette.mono(style.codeSize)).foregroundStyle(dim ? palette.text2 : palette.text)
                 .frame(width: 30, alignment: .leading).lineLimit(1)
             if style.showTitle {
-                Text(row.title).font(DS.sans(12)).foregroundStyle(DS.textDim)
+                Text(row.title).font(palette.sans(12)).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Spacer(minLength: 0)
             }
             if style.showSectors {
-                TimingTowerSectors(sectors: row.sectors, color: TimingTowerStyle.color(row))
+                TimingTowerSectors(sectors: row.sectors, color: TimingTowerStyle.color(row, palette))
                     .frame(width: 38, alignment: .leading)
             }
             if style.showTyre {
                 TimingTowerTyreView(tyre: row.tyre).frame(width: 22)
             }
-            Text(TimingTowerStyle.intervalText(row)).font(DS.mono(11)).monospacedDigit()
-                .foregroundStyle(TimingTowerStyle.intervalColor(row))
+            Text(TimingTowerStyle.intervalText(row)).font(palette.mono(11)).monospacedDigit()
+                .foregroundStyle(TimingTowerStyle.intervalColor(row, palette))
                 .lineLimit(1).truncationMode(.tail)
                 .frame(width: 56, alignment: .trailing)
             if style.showGap {
-                Text(TimingTowerStyle.gapText(row)).font(DS.mono(11)).monospacedDigit()
-                    .foregroundStyle(DS.textFaint)
+                Text(TimingTowerStyle.gapText(row)).font(palette.mono(11)).monospacedDigit()
+                    .foregroundStyle(palette.faint)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(width: 56, alignment: .trailing)
             }
@@ -274,9 +279,9 @@ struct TimingTowerRowView: View {
         .padding(.horizontal, 8)
         .frame(height: style.rowH)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hovered ? DS.surface2 : (row.position % 2 == 0 ? DS.sunken : Color.clear))
+        .background(hovered ? palette.hover : (row.position % 2 == 0 ? palette.sunken : Color.clear))
         .overlay(alignment: .leading) {
-            if hovered { Rectangle().fill(DS.text).frame(width: 1) }
+            if hovered { Rectangle().fill(palette.text).frame(width: 1) }
         }
     }
 
@@ -285,6 +290,7 @@ struct TimingTowerRowView: View {
 
 /// Three mini-sector bars: done sectors solid, the current one in the car's status colour.
 struct TimingTowerSectors: View {
+    @Environment(\.modePalette) private var palette
     let sectors: [TimingTowerSector]
     let color: Color
 
@@ -298,22 +304,23 @@ struct TimingTowerSectors: View {
 
     private func fill(_ s: TimingTowerSector) -> Color {
         switch s {
-        case .empty: return DS.line
+        case .empty: return palette.line
         case .current: return color
-        case .complete: return DS.textDim
+        case .complete: return palette.text2
         }
     }
 }
 
 /// Tyre compound as a letter in a 1pt ring (stint length: soft, medium, hard).
 struct TimingTowerTyreView: View {
+    @Environment(\.modePalette) private var palette
     let tyre: TimingTowerTyre?
 
     var body: some View {
         if let tyre {
-            Text(tyre.rawValue).font(DS.mono(8)).foregroundStyle(DS.textDim)
+            Text(tyre.rawValue).font(palette.mono(8)).foregroundStyle(palette.text2)
                 .frame(width: 14, height: 14)
-                .overlay(Circle().strokeBorder(DS.lineStrong, lineWidth: 1))
+                .overlay(Circle().strokeBorder(palette.lineStrong, lineWidth: 1))
         } else {
             Color.clear.frame(width: 14, height: 14)
         }
@@ -324,6 +331,7 @@ struct TimingTowerTyreView: View {
 
 /// The circuit: running and garaged cars sit at their lap position; pit cars wait in the pit lane.
 struct TimingTowerTrack: View {
+    @Environment(\.modePalette) private var palette
     let rows: [TimingTowerRow]
     @Binding var hoverID: String?
     let open: (String) -> Void
@@ -335,9 +343,9 @@ struct TimingTowerTrack: View {
             ZStack(alignment: .topLeading) {
                 Canvas { gc, _ in
                     let r = min(rect.height, rect.width) * 0.28
-                    gc.stroke(Path(roundedRect: rect, cornerRadius: r), with: .color(DS.lineStrong), lineWidth: 1)
+                    gc.stroke(Path(roundedRect: rect, cornerRadius: r), with: .color(palette.lineStrong), lineWidth: 1)
                     let start = CGPoint(x: rect.midX, y: rect.maxY)
-                    gc.fill(Path(CGRect(x: start.x - 0.5, y: start.y - 6, width: 1, height: 12)), with: .color(DS.textDim))
+                    gc.fill(Path(CGRect(x: start.x - 0.5, y: start.y - 6, width: 1, height: 12)), with: .color(palette.text2))
                 }
                 ForEach(onTrack(rect)) { car in
                     TimingTowerCarDot(row: car.row, hovered: hoverID == car.row.id,
@@ -349,7 +357,7 @@ struct TimingTowerTrack: View {
                         .onTapGesture { open(car.row.id) }
                         .help(TimingTowerStyle.help(car.row))
                 }
-                Text("CIRCUIT").dsLabel(DS.textFaint, size: 9).padding(10)
+                Text("CIRCUIT").dsLabel(palette.faint, size: 9, in: palette).padding(10)
                 if !pit.isEmpty {
                     pitLane(pit).frame(width: geo.size.width - 20, alignment: .leading)
                         .position(x: geo.size.width / 2, y: geo.size.height - 16)
@@ -389,11 +397,11 @@ struct TimingTowerTrack: View {
 
     private func pitLane(_ pit: [TimingTowerRow]) -> some View {
         HStack(spacing: 8) {
-            Text("PIT LANE").dsLabel(DS.accent, size: 9)
+            Text("PIT LANE").dsLabel(palette.accent, size: 9, in: palette)
             ForEach(pit.prefix(8)) { r in
-                Text(r.code).font(DS.mono(10)).foregroundStyle(DS.text)
+                Text(r.code).font(palette.mono(10)).foregroundStyle(palette.text)
                     .padding(.horizontal, 4).frame(height: 16)
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(hoverID == r.id ? DS.text : DS.accent, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(hoverID == r.id ? palette.text : palette.accent, lineWidth: 1))
                     .contentShape(Rectangle())
                     .onHover { inside in
                         if inside { hoverID = r.id } else if hoverID == r.id { hoverID = nil }
@@ -401,13 +409,14 @@ struct TimingTowerTrack: View {
                     .onTapGesture { open(r.id) }
                     .help(TimingTowerStyle.help(r))
             }
-            if pit.count > 8 { Text("+\(pit.count - 8)").font(DS.mono(10)).foregroundStyle(DS.textFaint) }
+            if pit.count > 8 { Text("+\(pit.count - 8)").font(palette.mono(10)).foregroundStyle(palette.faint) }
         }
         .lineLimit(1)
     }
 }
 
 struct TimingTowerCarDot: View {
+    @Environment(\.modePalette) private var palette
     let row: TimingTowerRow
     let hovered: Bool
     let showCode: Bool
@@ -415,11 +424,11 @@ struct TimingTowerCarDot: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack {
-                Circle().fill(TimingTowerStyle.color(row)).frame(width: 8, height: 8)
-                if hovered { Circle().strokeBorder(DS.text, lineWidth: 1).frame(width: 14, height: 14) }
+                Circle().fill(TimingTowerStyle.color(row, palette)).frame(width: 8, height: 8)
+                if hovered { Circle().strokeBorder(palette.text, lineWidth: 1).frame(width: 14, height: 14) }
             }
             .frame(width: 14, height: 14)
-            Text(row.code).font(DS.mono(9)).foregroundStyle(hovered ? DS.text : DS.textDim).fixedSize()
+            Text(row.code).font(palette.mono(9)).foregroundStyle(hovered ? palette.text : palette.text2).fixedSize()
                 .opacity(showCode ? 1 : 0)
         }
         .frame(width: 36, height: 30)
@@ -429,6 +438,7 @@ struct TimingTowerCarDot: View {
 
 /// The selected car (hovered, else the leader): code, title and timing.
 struct TimingTowerDetail: View {
+    @Environment(\.modePalette) private var palette
     let row: TimingTowerRow?
     let now: Date
 
@@ -436,14 +446,14 @@ struct TimingTowerDetail: View {
         if let row {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text("P\(row.position)").font(DS.mono(18)).monospacedDigit().foregroundStyle(DS.text)
-                    Rectangle().fill(TimingTowerStyle.color(row)).frame(width: 2, height: 18)
-                    Text(row.code).font(DS.mono(18)).foregroundStyle(DS.text)
+                    Text("P\(row.position)").font(palette.mono(18)).monospacedDigit().foregroundStyle(palette.text)
+                    Rectangle().fill(TimingTowerStyle.color(row, palette)).frame(width: 2, height: 18)
+                    Text(row.code).font(palette.mono(18)).foregroundStyle(palette.text)
                     Spacer(minLength: 4)
-                    Text(TimingTowerStyle.intervalText(row)).font(DS.mono(12)).monospacedDigit()
-                        .foregroundStyle(TimingTowerStyle.intervalColor(row)).lineLimit(1)
+                    Text(TimingTowerStyle.intervalText(row)).font(palette.mono(12)).monospacedDigit()
+                        .foregroundStyle(TimingTowerStyle.intervalColor(row, palette)).lineLimit(1)
                 }
-                Text(row.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(row.title).font(palette.sans(13, weight: .medium)).foregroundStyle(palette.text)
                     .lineLimit(1).truncationMode(.tail)
                 HStack(spacing: 18) {
                     stat("STINT", TimingTowerLayout.formatClock(row.stint))
@@ -451,22 +461,22 @@ struct TimingTowerDetail: View {
                     stat("GAP", TimingTowerStyle.gapText(row))
                     if let t = row.tokens { stat("FUEL", TimingTowerLayout.formatTokens(t)) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("SECTORS").dsLabel(DS.textFaint, size: 9)
-                        TimingTowerSectors(sectors: row.sectors, color: TimingTowerStyle.color(row)).frame(height: 13)
+                        Text("SECTORS").dsLabel(palette.faint, size: 9, in: palette)
+                        TimingTowerSectors(sectors: row.sectors, color: TimingTowerStyle.color(row, palette)).frame(height: 13)
                     }
                 }
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            Text("NO CARS ON TRACK").dsLabel(DS.textFaint).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("NO CARS ON TRACK").dsLabel(palette.faint, in: palette).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).dsLabel(DS.textFaint, size: 9)
-            Text(value).font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
+            Text(label).dsLabel(palette.faint, size: 9, in: palette)
+            Text(value).font(palette.mono(12)).monospacedDigit().foregroundStyle(palette.text).lineLimit(1)
         }
     }
 }
@@ -475,6 +485,7 @@ struct TimingTowerDetail: View {
 
 /// A horizontal running order: a lap counter, then cars in position order, paging along the field.
 struct TimingTowerStrip: View {
+    @Environment(\.modePalette) private var palette
     let rows: [TimingTowerRow]
     let ctx: ModeContext
     @Binding var hoverID: String?
@@ -490,24 +501,24 @@ struct TimingTowerStrip: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Image(systemName: "flag.checkered").font(.system(size: 9)).foregroundStyle(DS.textDim)
-                    Text("LAP").dsLabel(DS.textFaint, size: 9)
-                    Text("\(lap.current)/\(lap.total)").font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text)
+                    Image(systemName: "flag.checkered").font(.system(size: 9)).foregroundStyle(palette.text2)
+                    Text("LAP").dsLabel(palette.faint, size: 9, in: palette)
+                    Text("\(lap.current)/\(lap.total)").font(palette.mono(12)).monospacedDigit().foregroundStyle(palette.text)
                 }
                 if pit > 0 {
-                    Text("\(pit) IN PIT").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text("\(pit) IN PIT").dsLabel(palette.accent, size: 9, in: palette).monospacedDigit()
                 } else {
-                    Text("DROID GP").dsLabel(DS.textFaint, size: 9)
+                    Text("DROID GP").dsLabel(palette.faint, size: 9, in: palette)
                 }
             }
             .lineLimit(1)
             .padding(.horizontal, 10)
             .frame(width: lapW, alignment: .leading)
             .frame(maxHeight: .infinity)
-            .background(DS.surface)
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            .background(palette.surface)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
             if rows.isEmpty {
-                Text("NO CARS ON TRACK").dsLabel(DS.textFaint).frame(maxWidth: .infinity)
+                Text("NO CARS ON TRACK").dsLabel(palette.faint, in: palette).frame(maxWidth: .infinity)
             } else {
                 running(visible: visible)
             }
@@ -522,11 +533,11 @@ struct TimingTowerStrip: View {
             HStack(spacing: 0) {
                 ForEach(window, id: \.self) { i in
                     cell(rows[i])
-                    Rectangle().fill(DS.line).frame(width: DS.hairline, height: 22)
+                    Rectangle().fill(palette.line).frame(width: DS.hairline, height: 22)
                 }
                 Spacer(minLength: 0)
                 if rows.count > visible && !paging {
-                    Text("+\(rows.count - visible)").font(DS.mono(10)).foregroundStyle(DS.textFaint)
+                    Text("+\(rows.count - visible)").font(palette.mono(10)).foregroundStyle(palette.faint)
                         .padding(.trailing, 8)
                 }
             }
@@ -540,18 +551,18 @@ struct TimingTowerStrip: View {
 
     private func cell(_ r: TimingTowerRow) -> some View {
         HStack(spacing: 6) {
-            Text("\(r.position)").font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
+            Text("\(r.position)").font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text2)
                 .frame(width: 20, alignment: .trailing)
-            Rectangle().fill(TimingTowerStyle.color(r)).frame(width: 2, height: 16)
-            Text(r.code).font(DS.mono(12)).foregroundStyle(DS.text).fixedSize()
+            Rectangle().fill(TimingTowerStyle.color(r, palette)).frame(width: 2, height: 16)
+            Text(r.code).font(palette.mono(12)).foregroundStyle(palette.text).fixedSize()
             Spacer(minLength: 2)
-            Text(TimingTowerStyle.intervalText(r, short: true)).font(DS.mono(10)).monospacedDigit()
-                .foregroundStyle(TimingTowerStyle.intervalColor(r)).lineLimit(1).truncationMode(.tail)
+            Text(TimingTowerStyle.intervalText(r, short: true)).font(palette.mono(10)).monospacedDigit()
+                .foregroundStyle(TimingTowerStyle.intervalColor(r, palette)).lineLimit(1).truncationMode(.tail)
         }
         .padding(.horizontal, 6)
         .frame(width: Self.cellW - DS.hairline)
         .frame(maxHeight: .infinity)
-        .background(hoverID == r.id ? DS.surface2 : Color.clear)
+        .background(hoverID == r.id ? palette.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hoverID = r.id } else if hoverID == r.id { hoverID = nil }
