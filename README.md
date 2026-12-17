@@ -46,6 +46,12 @@ scripts/install-hooks.sh          # pre-commit secret scan
 OPEN=1 scripts/bundle-app.sh      # builds dist/Droid HUD.app and launches it
 ```
 
+To check everything in one go (toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature), run:
+
+```sh
+scripts/mac-check.sh --open       # --clean for a fresh .build; full log in dist/mac-check.log
+```
+
 `UNIVERSAL=1 scripts/bundle-app.sh` builds an arm64 + x86_64 app. The app is ad-hoc signed, so the first launch may need right-click → Open. Notifications need the bundled app (not `swift run`).
 
 For quick iteration you can also run `swift run DroidHUD`, or open `Package.swift` in Xcode.
