@@ -54,7 +54,9 @@ final class BracketLayoutTests: XCTestCase {
                 let b = BracketLayout.layout(fleet(n), size: size, arrangement: arrangement, now: now)
                 let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5)
                 for m in b.matches {
-                    XCTAssertTrue(bounds.contains(m.frame), "\(arrangement) \(n) \(m.id) \(m.frame)")
+                    let inside = m.frame.minX >= bounds.minX && m.frame.maxX <= bounds.maxX
+                        && m.frame.minY >= bounds.minY && m.frame.maxY <= bounds.maxY
+                    XCTAssertTrue(inside, "\(arrangement) \(n) \(m.id) \(m.frame)")
                     XCTAssertTrue((1...2).contains(m.members.count))
                 }
                 for (a, c) in zip(b.matches, b.matches.dropFirst()) where a.round == c.round {
