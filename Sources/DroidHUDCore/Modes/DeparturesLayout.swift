@@ -1,22 +1,23 @@
 import Foundation
 
-// Pure maths for the Departures view: a split-flap board where every droid is a
-// flight. Nothing here knows about SwiftUI, so it builds and tests on Linux.
+// Pure maths for the Departures view: a split-flap board where every droid is a flight.
+// Nothing here knows about SwiftUI, so it builds and tests on Linux.
+//
+// What the board encodes (and nothing else):
+// - A row is one droid on one line. Its destination is the droid's title in capitals (the board's
+//   genre), cut at the tail when too long. The caller passes the shared short title, so a prefix the
+//   fleet shares ("Mac views: ") is already gone.
+// - The section a row sits in is its state, most urgent first: GATE CALL (it needs you), CANCELLED
+//   (errored), DELAYED (working, but quiet for 30 minutes: stalled), IN FLIGHT (working). An empty
+//   section is not drawn. Only IN FLIGHT ever pages, and only when the rows don't fit.
+// - Parked (idle) and landed (done) droids are not rows: they are counted on one quiet line,
+//   and a zero count is left out.
+// - The right-hand time is real: how long the droid has been in its current state.
+// - The gate column, when there is room for it, is the droid's workstream.
 
 /// Mirrors the HUD's `ModeStatus` raw values (that type lives in the app target).
 public enum DepartureStatus: String, CaseIterable, Sendable {
     case working, waiting, idle, error, done
-
-    /// Board order: gate calls first, departed flights last.
-    var rank: Int {
-        switch self {
-        case .waiting: return 0
-        case .working: return 1
-        case .idle: return 2
-        case .error: return 3
-        case .done: return 4
-        }
-    }
 }
 
 /// One droid, as the board needs it.
@@ -24,98 +25,146 @@ public struct DepartureInput: Hashable, Sendable {
     public var id: String
     public var title: String
     public var status: DepartureStatus
-    public var machine: String?
+    public var workstream: String?
     public var startedAt: Date?
     public var lastActivity: Date?
-    public var progress: Double?
 
-    public init(id: String, title: String, status: DepartureStatus, machine: String? = nil,
-                startedAt: Date? = nil, lastActivity: Date? = nil, progress: Double? = nil) {
-        self.id = id; self.title = title; self.status = status; self.machine = machine
-        self.startedAt = startedAt; self.lastActivity = lastActivity; self.progress = progress
+    public init(id: String, title: String, status: DepartureStatus, workstream: String? = nil,
+                startedAt: Date? = nil, lastActivity: Date? = nil) {
+        self.id = id; self.title = title; self.status = status; self.workstream = workstream
+        self.startedAt = startedAt; self.lastActivity = lastActivity
     }
 }
 
-/// One line of the board. Every text field is already uppercase and limited to
-/// characters the flaps can show.
-public struct DepartureRow: Hashable, Sendable, Identifiable {
-    public var id: String
-    public var status: DepartureStatus
-    /// Working, but nothing has happened for `DeparturesBoard.delayAfter`.
-    public var delayed: Bool
-    public var time: String
-    public var flight: String
-    public var destination: String
-    public var gate: String
-    public var remark: String
-    public var progress: Double?
-    /// The status wording alternates between two phrases on gate calls, flapping every page.
-    public var statusPhrases: [String]
-    public var shortPhrases: [String]
+/// The board section a flight is listed under.
+public enum DepartureSection: Int, CaseIterable, Hashable, Sendable {
+    case gateCall, cancelled, delayed, inFlight
 
-    public func statusText(width: Int, phase: Int) -> String {
-        let list = width >= DeparturesBoard.statusLongWidth ? statusPhrases : shortPhrases
-        return list[((phase % list.count) + list.count) % list.count]
-    }
-}
-
-public enum DepartureColumn: String, CaseIterable, Sendable {
-    case time, flight, destination, gate, status, remark
-
-    public var heading: String {
+    public var title: String {
         switch self {
-        case .time: return "TIME"
-        case .flight: return "FLIGHT"
-        case .destination: return "DESTINATION"
-        case .gate: return "GATE"
-        case .status: return "STATUS"
-        case .remark: return "REMARK"
+        case .gateCall: return "GATE CALL"
+        case .inFlight: return "IN FLIGHT"
+        case .delayed: return "DELAYED"
+        case .cancelled: return "CANCELLED"
         }
     }
 }
 
-/// A column placed on the character grid.
-public struct DepartureColumnSpec: Hashable, Sendable {
-    public var column: DepartureColumn
-    /// First character cell.
-    public var start: Int
-    public var width: Int
+/// One flight on the board.
+public struct DepartureRow: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var section: DepartureSection
+    /// Capitals, limited to characters the flaps can show.
+    public var destination: String
+    /// The workstream, or "" when the droid has none.
+    public var gate: String
+    /// Time in the current state: "now", "12m", "3h05", "2d".
+    public var age: String
+}
+
+/// One section of the board and its flights, in board order.
+public struct DepartureBlock: Hashable, Sendable {
+    public var section: DepartureSection
+    public var rows: [DepartureRow]
+}
+
+/// Everything the board shows, before it is cut into pages.
+public struct DepartureBoardModel: Hashable, Sendable {
+    public var sections: [DepartureBlock]
+    public var parked: Int
+    public var landed: Int
+
+    public var gateCalls: Int { sections.first { $0.section == .gateCall }?.rows.count ?? 0 }
+    public var rowCount: Int { sections.reduce(0) { $0 + $1.rows.count } }
+    public var allRows: [DepartureRow] { sections.flatMap(\.rows) }
+
+    /// "14 parked · 2 landed", leaving out zeros; nil when there is nothing to say.
+    public var restLine: String? {
+        var parts: [String] = []
+        if parked > 0 { parts.append("\(parked) parked") }
+        if landed > 0 { parts.append("\(landed) landed") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// One line of a page: a section heading, a flight, or the parked/landed line.
+public enum DepartureLine: Hashable, Sendable {
+    /// `continued` marks a section carried over from the previous page.
+    case heading(DepartureSection, count: Int, continued: Bool)
+    case flight(DepartureRow)
+    case rest(String)
+    /// In-flight droids left off a board too full to page them usefully.
+    case more(Int)
+
+    public var rowID: String? {
+        if case let .flight(r) = self { return r.id }
+        return nil
+    }
 }
 
 /// How a strip lays out its single row of flights.
 public struct DepartureStripLayout: Hashable, Sendable {
     public var perPage: Int
-    public var showTime: Bool
     public var destinationWidth: Int
     public var statusWidth: Int
     /// Blank cells between two flights.
     public var gap: Int
 
-    public var segmentWidth: Int { (showTime ? 6 : 0) + destinationWidth + 1 + statusWidth }
-    /// Where each part starts inside a segment.
-    public var destinationStart: Int { showTime ? 6 : 0 }
-    public var statusStart: Int { destinationStart + destinationWidth + 1 }
+    public var segmentWidth: Int { statusWidth + 1 + destinationWidth + 1 + DeparturesBoard.ageWidth }
+    public var destinationStart: Int { statusWidth + 1 }
+    public var ageStart: Int { destinationStart + destinationWidth + 1 }
     public func segmentStart(_ i: Int) -> Int { i * (segmentWidth + gap) }
 }
 
 public enum DeparturesBoard {
-    public static let statusLongWidth = 9
-    public static let statusShortWidth = 4
-    /// A working droid with no activity for this long shows as DELAYED.
-    public static let delayAfter: TimeInterval = 10 * 60
-    /// The board changes page (and refreshes times) on multiples of this. It divides 60, so
-    /// the clock's minute flip lands on a page boundary too.
+    public static let statusWidth = 9
+    public static let ageWidth = 4
+    /// A working droid with no activity for this long is DELAYED. Builds and long thinks routinely run
+    /// ten minutes or more, so a shorter threshold would flag healthy droids.
+    public static let delayAfter: TimeInterval = 30 * 60
+    /// The board changes page (and refreshes times) on multiples of this, and only when the
+    /// flights don't fit on one page. It divides 60, so the clock's minute flip lands on a boundary too.
     public static let pagePeriod: TimeInterval = 10
+    static let minPagedRows = 4
 
-    // MARK: Rows
+    // MARK: Model
 
-    public static func rows(_ inputs: [DepartureInput], now: Date, timeZone: TimeZone = .current) -> [DepartureRow] {
-        inputs.sorted(by: boardOrder).map { row($0, now: now, timeZone: timeZone) }
+    public static func model(_ inputs: [DepartureInput], now: Date) -> DepartureBoardModel {
+        let titles = destinations(inputs.map(\.title))
+        var buckets: [DepartureSection: [(DepartureInput, DepartureRow)]] = [:]
+        var parked = 0, landed = 0
+        for (d, title) in zip(inputs, titles) {
+            let section: DepartureSection
+            let since: Date?
+            switch d.status {
+            case .idle: parked += 1; continue
+            case .done: landed += 1; continue
+            case .waiting: section = .gateCall; since = d.lastActivity ?? d.startedAt
+            case .error: section = .cancelled; since = d.lastActivity ?? d.startedAt
+            case .working:
+                if let last = d.lastActivity, now.timeIntervalSince(last) >= delayAfter {
+                    section = .delayed; since = last
+                } else {
+                    section = .inFlight; since = d.startedAt ?? d.lastActivity
+                }
+            }
+            let row = DepartureRow(id: d.id, section: section, destination: title,
+                                   gate: d.workstream.map(sanitize) ?? "",
+                                   age: since.map { age(now.timeIntervalSince($0)) } ?? "")
+            buckets[section, default: []].append((d, row))
+        }
+        let sections = DepartureSection.allCases.compactMap { s -> DepartureBlock? in
+            guard let list = buckets[s], !list.isEmpty else { return nil }
+            return DepartureBlock(section: s, rows: list.sorted { order($0.0, $1.0, section: s) }.map(\.1))
+        }
+        return DepartureBoardModel(sections: sections, parked: parked, landed: landed)
     }
 
-    static func boardOrder(_ a: DepartureInput, _ b: DepartureInput) -> Bool {
-        if a.status.rank != b.status.rank { return a.status.rank < b.status.rank }
-        switch (a.startedAt, b.startedAt) {
+    /// Gate calls longest-waiting first; everything else oldest flight first, then by id.
+    static func order(_ a: DepartureInput, _ b: DepartureInput, section: DepartureSection) -> Bool {
+        let ka = section == .inFlight ? a.startedAt : (a.lastActivity ?? a.startedAt)
+        let kb = section == .inFlight ? b.startedAt : (b.lastActivity ?? b.startedAt)
+        switch (ka, kb) {
         case let (x?, y?) where x != y: return x < y
         case (_?, nil): return true
         case (nil, _?): return false
@@ -123,50 +172,24 @@ public enum DeparturesBoard {
         }
     }
 
-    public static func row(_ d: DepartureInput, now: Date, timeZone: TimeZone = .current) -> DepartureRow {
-        let delayed = d.status == .working && d.lastActivity.map { now.timeIntervalSince($0) >= delayAfter } == true
-        let long: [String]
-        let short: [String]
-        switch d.status {
-        case .waiting: long = ["GATE CALL", "NEEDS YOU"]; short = ["CALL", "YOU"]
-        case .working where delayed: long = ["DELAYED"]; short = ["DLYD"]
-        case .working: long = ["BOARDING"]; short = ["BRDG"]
-        case .idle: long = ["HOLDING"]; short = ["HOLD"]
-        case .error: long = ["CANCELLED"]; short = ["CNCL"]
-        case .done: long = ["DEPARTED"]; short = ["GONE"]
+    /// Titles as destinations: limited to characters the flaps can show, in capitals. Callers pass titles
+    /// already shortened by the shared title rules, so a fleet prefix is gone before it gets here.
+    public static func destinations(_ titles: [String]) -> [String] {
+        titles.map { t in
+            let clean = sanitize(t)
+            return clean.isEmpty ? "UNTITLED" : clean.uppercased()
         }
-        let machine = d.machine.map(sanitize).flatMap { $0.isEmpty ? nil : $0 }
-        let title = sanitize(d.title)
-        return DepartureRow(
-            id: d.id, status: d.status, delayed: delayed,
-            time: d.startedAt.map { clock($0, timeZone: timeZone) } ?? "--:--",
-            flight: flightCode(d.id),
-            destination: title.isEmpty ? "UNTITLED" : title,
-            gate: machine ?? "CLOUD",
-            remark: remark(d, now: now),
-            progress: d.progress.map { min(max($0, 0), 1) },
-            statusPhrases: long, shortPhrases: short)
     }
 
-    static func remark(_ d: DepartureInput, now: Date) -> String {
-        if d.status == .working, let p = d.progress {
-            let pct = p >= 1 ? 100 : min(99, max(0, Int((p * 100).rounded(.down))))
-            return "\(pct)%"
-        }
-        let since = d.status == .working ? (d.startedAt ?? d.lastActivity) : (d.lastActivity ?? d.startedAt)
-        guard let since else { return "" }
-        return age(now.timeIntervalSince(since))
-    }
-
-    /// Fits in four cells: NOW, 12M, 3H05, 2D.
+    /// Fits in four cells: now, 12m, 3h05, 2d.
     public static func age(_ seconds: TimeInterval) -> String {
         let m = Int(max(0, seconds) / 60)
-        if m < 1 { return "NOW" }
-        if m < 60 { return "\(m)M" }
+        if m < 1 { return "now" }
+        if m < 60 { return "\(m)m" }
         let h = m / 60
-        if h < 10 { return "\(h)H" + String(format: "%02d", m % 60) }
-        if h < 48 { return "\(h)H" }
-        return "\(h / 24)D"
+        if h < 10 { return "\(h)h" + String(format: "%02d", m % 60) }
+        if h < 48 { return "\(h)h" }
+        return "\(h / 24)d"
     }
 
     public static func clock(_ date: Date, timeZone: TimeZone = .current) -> String {
@@ -176,16 +199,9 @@ public enum DeparturesBoard {
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
-    /// A stable, flight-like code from the droid id: "DR" plus four digits.
-    public static func flightCode(_ id: String) -> String {
-        var h: UInt64 = 0xcbf29ce484222325
-        for b in id.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
-        return "DR" + String(format: "%04d", Int(h % 10_000))
-    }
-
-    /// Uppercase, accents folded, and anything the flaps can't show turned into a space.
+    /// Accents folded, case kept, and anything the flaps can't show turned into a space.
     public static func sanitize(_ s: String) -> String {
-        let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX")).uppercased()
+        let folded = s.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         var out = ""
         var lastSpace = true
         for ch in folded {
@@ -206,67 +222,72 @@ public enum DeparturesBoard {
         return fit(head + "…", width)
     }
 
-    /// Right-aligns inside `width` cells (times and remarks read better flush right).
+    /// Right-aligns inside `width` cells.
     public static func fitRight(_ s: String, _ width: Int) -> String {
         s.count >= width ? fit(s, width) : String(repeating: " ", count: width - s.count) + s
     }
 
-    // MARK: Board geometry
+    // MARK: Pages
 
-    /// Columns for a board `totalChars` cells wide, dropping the least useful ones first.
-    public static func columns(totalChars: Int) -> [DepartureColumnSpec] {
-        let L = statusLongWidth, S = statusShortWidth
-        let options: [[(DepartureColumn, Int)]] = [
-            [(.time, 5), (.flight, 6), (.destination, 0), (.gate, 8), (.status, L), (.remark, 4)],
-            [(.time, 5), (.flight, 6), (.destination, 0), (.gate, 6), (.status, L), (.remark, 4)],
-            [(.time, 5), (.destination, 0), (.gate, 6), (.status, L), (.remark, 4)],
-            [(.time, 5), (.destination, 0), (.status, L), (.remark, 4)],
-            [(.time, 5), (.destination, 0), (.status, L)],
-            [(.time, 5), (.destination, 0), (.status, S)],
-            [(.destination, 0), (.status, S)],
-        ]
-        let minDest = 10
-        for (i, cols) in options.enumerated() {
-            let fixed = cols.reduce(0) { $0 + $1.1 } + (cols.count - 1)
-            // A narrow board would rather lose the time than squeeze titles below 14 cells.
-            let need = fixed + (i < 2 ? 16 : (i == 5 ? 14 : minDest))
-            if totalChars >= need || i == options.count - 1 {
-                let dest = max(1, totalChars - fixed)
-                var x = 0
-                return cols.map { col, w in
-                    let width = col == .destination ? dest : w
-                    defer { x += width + 1 }
-                    return DepartureColumnSpec(column: col, start: x, width: width)
+    /// Cuts the board into pages of `capacity` one-line rows. Everything that may need you (GATE CALL,
+    /// CANCELLED, DELAYED) is on every page and only IN FLIGHT pages, so a calm fleet that fits is still.
+    /// The parked/landed line closes every page. When the urgent sections leave room for fewer than
+    /// `minPagedRows` in-flight rows, the overflow folds into one "+N more in flight" line instead of
+    /// cycling a long run of near-empty pages. If the urgent sections alone overflow, every section pages,
+    /// with a split section repeating its heading.
+    public static func pages(_ m: DepartureBoardModel, capacity: Int) -> [[DepartureLine]] {
+        let rest = m.restLine.map { DepartureLine.rest($0) }
+        let cap = max(2, capacity - (rest == nil ? 0 : 1))
+        let close: ([[DepartureLine]]) -> [[DepartureLine]] = { pages in rest.map { r in pages.map { $0 + [r] } } ?? pages }
+        let urgent = m.sections.filter { $0.section != .inFlight }
+        let inFlight = m.sections.first { $0.section == .inFlight }?.rows ?? []
+        let pinned = urgent.flatMap { [DepartureLine.heading($0.section, count: $0.rows.count, continued: false)] + $0.rows.map(DepartureLine.flight) }
+        let room = cap - pinned.count - 1
+        if inFlight.isEmpty && pinned.count <= cap { return close([pinned]) }
+        if !inFlight.isEmpty && room >= 1 && room < minPagedRows {
+            let shown = room - 1
+            return close([pinned + [.heading(.inFlight, count: inFlight.count, continued: false)]
+                          + inFlight.prefix(shown).map(DepartureLine.flight) + (shown > 0 ? [.more(inFlight.count - shown)] : [])])
+        }
+        if !inFlight.isEmpty && room >= 1 {
+            let chunks = stride(from: 0, to: inFlight.count, by: room).map { Array(inFlight[$0..<min($0 + room, inFlight.count)]) }
+            return close(chunks.enumerated().map { i, chunk in
+                pinned + [.heading(.inFlight, count: inFlight.count, continued: i > 0)] + chunk.map(DepartureLine.flight)
+            })
+        }
+        var pages: [[DepartureLine]] = []
+        var page: [DepartureLine] = []
+        for b in m.sections {
+            var headed = false, started = false
+            for r in b.rows {
+                if page.count + (headed ? 1 : 2) > cap && !page.isEmpty { pages.append(page); page = []; headed = false }
+                if !headed {
+                    page.append(.heading(b.section, count: b.rows.count, continued: started))
+                    headed = true; started = true
                 }
+                page.append(.flight(r))
             }
         }
-        return []
+        if !page.isEmpty || pages.isEmpty { pages.append(page) }
+        return close(pages)
     }
-
     public static func strip(totalChars: Int) -> DepartureStripLayout {
         let gap = 3
-        if totalChars < 6 + 10 + 1 + statusLongWidth {
-            let dest = max(1, totalChars - 1 - statusShortWidth)
-            return DepartureStripLayout(perPage: 1, showTime: false, destinationWidth: dest, statusWidth: statusShortWidth, gap: gap)
+        let minDest = 14
+        let minSeg = statusWidth + 1 + minDest + 1 + ageWidth
+        if totalChars < minSeg {
+            return DepartureStripLayout(perPage: 1, destinationWidth: max(1, totalChars - statusWidth - ageWidth - 2),
+                                        statusWidth: statusWidth, gap: gap)
         }
-        let minSeg = 6 + 10 + 1 + statusLongWidth
-        let perPage = max(1, (totalChars + gap) / (minSeg + gap))
+        let perPage = max(1, (totalChars + gap) / (minSeg + 12 + gap))
         let room = (totalChars + gap) / perPage - gap
-        let dest = min(26, room - 6 - 1 - statusLongWidth)
-        return DepartureStripLayout(perPage: perPage, showTime: true, destinationWidth: dest, statusWidth: statusLongWidth, gap: gap)
+        let dest = min(40, room - statusWidth - ageWidth - 2)
+        return DepartureStripLayout(perPage: perPage, destinationWidth: dest, statusWidth: statusWidth, gap: gap)
     }
 
     public static func pageCount(items: Int, perPage: Int) -> Int {
         guard perPage > 0, items > 0 else { return 1 }
         return (items + perPage - 1) / perPage
-    }
-
-    /// Rows to put on each page so pages share the rows evenly (24 rows in 19 slots: 12 and 12, not 19 and 5).
-    /// The page count stays `pageCount(items:perPage: capacity)`.
-    public static func balancedPerPage(items: Int, capacity: Int) -> Int {
-        guard capacity > 0, items > 0 else { return max(0, capacity) }
-        let pages = pageCount(items: items, perPage: capacity)
-        return (items + pages - 1) / pages
     }
 
     /// Which page shows at `now`. Every board on screen flips together.
@@ -278,13 +299,6 @@ public enum DeparturesBoard {
     /// Times only advance on page boundaries, so every change lands while the board is flipping.
     public static func tick(_ now: Date) -> Date {
         Date(timeIntervalSince1970: (now.timeIntervalSince1970 / pagePeriod).rounded(.down) * pagePeriod)
-    }
-
-    /// The row under `y`, given where rows start and how tall each one is.
-    public static func rowIndex(atY y: CGFloat, top: CGFloat, rowHeight: CGFloat, count: Int) -> Int? {
-        guard rowHeight > 0, y >= top else { return nil }
-        let i = Int((y - top) / rowHeight)
-        return i < count ? i : nil
     }
 
     /// The strip segment under `x`, or nil over a gap.
@@ -308,7 +322,6 @@ public enum DeparturesBoard {
         return Date(timeIntervalSince1970: (k + 1) * pagePeriod)
     }
 }
-
 // MARK: Split flaps
 
 /// One character cell mid-flip. `phase` runs 0→1 while the flap falls from `current` to `next`.
@@ -321,7 +334,7 @@ public struct FlapGlyph: Hashable, Sendable {
 
 public enum SplitFlap {
     /// The drum order on each flap unit.
-    public static let alphabet: [Character] = Array(" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.-+%/#&'")
+    public static let alphabet: [Character] = Array(" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:.,-+%/#&'()!?_…")
     static let index: [Character: Int] = Dictionary(uniqueKeysWithValues: alphabet.enumerated().map { ($1, $0) })
     /// One flap.
     public static let step: TimeInterval = 0.05
