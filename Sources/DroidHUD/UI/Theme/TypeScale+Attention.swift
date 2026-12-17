@@ -1,3 +1,4 @@
+#if os(macOS)
 import DroidHUDCore
 import SwiftUI
 
@@ -100,3 +101,4 @@ struct AttentionSlot: View {
     }
     .padding().frame(width: 296).background(DS.bg)
 }
+#endif
