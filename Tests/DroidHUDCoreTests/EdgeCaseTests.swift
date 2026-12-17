@@ -100,6 +100,20 @@ final class PaginationEdgeTests: XCTestCase {
         XCTAssertEqual(server.calls(to: "listSessions").map { $0.query["limit"] }, ["50", "50", "20"])
     }
 
+    func testWorkstreamPagerStopsOnARepeatedCursor() async throws {
+        let server = MockFactoryServer()
+        let counter = Counter()
+        server.on("listHomeWorkstreams") { _, _ in
+            let n = counter.next()
+            return .json(["workstreams": [["sessionId": "ws-\(n)", "title": "W\(n)", "status": "running",
+                                           "needsActionCount": 0, "createdAt": 1, "updatedAt": 2]],
+                          "pagination": ["hasMore": true, "nextCursor": "same"]])
+        }
+        let all = try await server.client().homeWorkstreams(maxPages: 10)
+        XCTAssertEqual(all.map(\.sessionId), ["ws-1", "ws-2"])
+        XCTAssertEqual(server.calls(to: "listHomeWorkstreams").map { $0.query["cursor"] }, [nil, "same"])
+    }
+
     func testEmptyPagesThatClaimMoreDoNotLoopForever() async throws {
         let server = MockFactoryServer()
         let counter = Counter()

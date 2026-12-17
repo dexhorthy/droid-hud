@@ -321,12 +321,15 @@ public final class FactoryClient: @unchecked Sendable {
     public func homeWorkstreams(limit: Int = 50, maxPages: Int = 4) async throws -> [WorkstreamSummary] {
         var out: [WorkstreamSummary] = []
         var cursor: String?
+        var seenCursors = Set<String>()
         var pages = 0
         repeat {
             let page: WorkstreamHomeList = try await get("api/v0/sessions/workstreams/home",
                                                          query: ["limit": String(limit), "cursor": cursor])
             out.append(contentsOf: page.workstreams)
             cursor = (page.pagination?.hasMore ?? false) ? page.pagination?.nextCursor : nil
+            if let c = cursor, !seenCursors.insert(c).inserted { break }
+            if page.workstreams.isEmpty { break }
             pages += 1
         } while cursor != nil && pages < maxPages
         return out
