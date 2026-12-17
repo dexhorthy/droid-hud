@@ -136,15 +136,42 @@ final class RTSLayoutTests: XCTestCase {
         XCTAssertEqual(RTSLayout.territory(m, at: CGPoint(x: 150, y: 150)), 1)
     }
 
-    func testActiveDroidsWeighThreeTimesIdleOnes() {
+    func testActiveDroidsWeighSixTimesIdleOnes() {
         let m = RTSLayout.map(calmFleet, size: CGSize(width: 760, height: 480), now: now)
         let areas = m.territories.map { Double($0.rect.width * $0.rect.height) }
         let total = areas.reduce(0, +)
-        // droid-hud: 12 working → 36 + 2 = 38 of 38 + 9 + 4 + 3 + 3 + 5 = 62.
-        XCTAssertEqual(areas[0] / total, 38.0 / 62.0, accuracy: 0.01)
+        // droid-hud: 12 working → 36 + 2 = 38 of 38 + 5.5 + 3 + 2.5 + 2.5 + 3.5 = 55.
+        XCTAssertEqual(areas[0] / total, 38.0 / 55.0, accuracy: 0.01)
         // Idle-only workstreams shrink to compact tiles.
-        XCTAssertEqual(areas[1] / total, 9.0 / 62.0, accuracy: 0.01)
-        XCTAssertEqual(RTSLayout.weight([unit("a", "x", .waiting), unit("b", "x", .idle)]), 2 + 3 + 1)
+        XCTAssertEqual(areas[1] / total, 5.5 / 55.0, accuracy: 0.01)
+        XCTAssertEqual(RTSLayout.weight([unit("a", "x", .waiting), unit("b", "x", .idle)]), 2 + 3 + 0.5)
+    }
+
+    func testFanSpacesUnitsEvenlyDownTheMap() {
+        let a = RTSLayout.fanAngles(radii: Array(repeating: 300, count: 12))
+        XCTAssertEqual(a.count, 12)
+        XCTAssertEqual(a.first!, 0.08, accuracy: 1e-9)
+        XCTAssertEqual(a.last!, .pi / 2 - 0.08, accuracy: 1e-9)
+        let gaps = zip(a, a.dropFirst()).map { sin($1) - sin($0) }
+        for g in gaps { XCTAssertEqual(g, gaps[0], accuracy: 1e-9) }
+        XCTAssertEqual(RTSLayout.fanAngles(radii: [100]), [.pi / 4])
+        XCTAssertEqual(RTSLayout.fanAngles(radii: []), [])
+    }
+
+    func testCalmFleetUnitsAreFarEnoughApartVerticallyForTitles() {
+        let m = RTSLayout.map(calmFleet, size: CGSize(width: 900, height: 530), now: now, header: 50, garrison: true)
+        let ys = m.units.filter { $0.number == 1 && $0.status == .working }.map(\.point.y).sorted()
+        XCTAssertEqual(ys.count, 12)
+        for (a, b) in zip(ys, ys.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 18) }
+    }
+
+    func testPulseOnlyWhenActivityMoves() {
+        let t0 = now, t1 = now.addingTimeInterval(5)
+        XCTAssertEqual(RTSLayout.pulsed(previous: ["a": t0, "b": t0], current: ["a": t1, "b": t0, "c": t1]), ["a"])
+        XCTAssertEqual(RTSLayout.pulsed(previous: ["a": 3], current: ["a": 4]), ["a"])
+        XCTAssertEqual(RTSLayout.pulsePhase(elapsed: 0.3)!, 0.5, accuracy: 1e-9)
+        XCTAssertNil(RTSLayout.pulsePhase(elapsed: 0.6))
+        XCTAssertNil(RTSLayout.pulsePhase(elapsed: -1))
     }
 
     func testGroupsOrderByWeightNotHeadcount() {

@@ -87,12 +87,12 @@ public enum RTSLayout {
         }
     }
 
-    /// What one droid adds to its territory's weight. Working, waiting and failed droids are drawn out in the field,
-    /// so they count three times; idle and done ones only sit in the base.
+    /// What one droid adds to its territory's weight. Working, waiting and failed droids are drawn out in the field
+    /// with their titles, so they count six times as much as idle and done ones, which only sit in the base.
     public static func weight(_ status: ModeStatus) -> Double {
         switch status {
         case .working, .waiting, .error: return 3
-        case .idle, .done: return 1
+        case .idle, .done: return 0.5
         }
     }
 
@@ -194,14 +194,17 @@ public enum RTSLayout {
                                  working: n(.working), waiting: n(.waiting), idle: n(.idle), error: n(.error), done: n(.done))
             territories.append(t)
 
-            // Field units: sorted by start time (oldest first) so the fan reads as a sweep and slots stay put.
+            // Field units: newest first, so the fan runs from the freshest droid at the east end to the longest-working
+            // one at the south, and slots stay put between refreshes.
             let field = group.filter { $0.status == .working || $0.status == .error }.sorted { a, b in
                 let ta = a.startedAt ?? now, tb = b.startedAt ?? now
-                return ta != tb ? ta < tb : a.id < b.id
+                return ta != tb ? ta > tb : a.id < b.id
             }
+            let reaches = field.map { reach(now.timeIntervalSince($0.startedAt ?? now)) }
+            let angles = fanAngles(radii: reaches.map { Double(fieldPoint(territory: t, reach: $0, angle: .pi / 2).y - base.midY) })
             for (k, u) in field.enumerated() {
-                let f = reach(now.timeIntervalSince(u.startedAt ?? now))
-                let theta = fanAngle(k, of: field.count)
+                let f = reaches[k]
+                let theta = angles[k]
                 placed.append(RTSPlacedUnit(id: u.id, status: u.status, number: i + 1,
                                             point: fieldPoint(territory: t, reach: f, angle: theta), heading: theta, reach: f))
             }
@@ -234,12 +237,35 @@ public enum RTSLayout {
         }
     }
 
-    /// Angle of field slot `k` of `n`: spread evenly from east (0) to south (π/2), one unit straight down the diagonal.
-    public static func fanAngle(_ k: Int, of n: Int) -> Double {
-        guard n > 1 else { return .pi / 4 }
-        let lo = 0.08, hi = Double.pi / 2 - 0.08
-        return lo + (hi - lo) * Double(k) / Double(n - 1)
+    /// Angles for field units walking quarter-ellipses whose south radii are `radii` (sorted ascending), so each unit
+    /// sits an equal step further down the map than the one before. Unit titles run horizontally, so it is the
+    /// vertical gap between units that keeps titles from colliding; equal angles bunch units into one row at the
+    /// fan's south end. Units closest to the base take the top rows, since they can't reach far down. A lone unit
+    /// goes down the diagonal.
+    public static func fanAngles(radii: [Double]) -> [Double] {
+        let n = radii.count
+        guard n > 1 else { return n == 1 ? [.pi / 4] : [] }
+        let lo = sin(0.08), hi = sin(Double.pi / 2 - 0.08)
+        let top = radii[0] * lo, bottom = radii[n - 1] * hi
+        return radii.enumerated().map { k, r in
+            let depth = top + (bottom - top) * Double(k) / Double(n - 1)
+            return asin(min(max(r > 0 ? depth / r : lo, lo), hi))
+        }
     }
+
+    /// Ids whose activity stamp moved since the last refresh. A droid seen for the first time doesn't count, so
+    /// opening the HUD doesn't pulse every unit at once.
+    public static func pulsed<Stamp: Equatable>(previous: [String: Stamp], current: [String: Stamp]) -> Set<String> {
+        Set(current.compactMap { id, s in previous[id].map { $0 != s ? id : nil } ?? nil })
+    }
+
+    /// Progress `0...1` of a unit's activity pulse started `elapsed` seconds ago, or nil once it has faded.
+    public static func pulsePhase(elapsed: TimeInterval, duration: TimeInterval = pulseDuration) -> Double? {
+        guard duration > 0, elapsed >= 0, elapsed < duration else { return nil }
+        return elapsed / duration
+    }
+
+    public static let pulseDuration: TimeInterval = 0.6
 
     /// A point in a territory's field: on the quarter-ellipse from just outside the base (reach 0) to the
     /// territory's far edges (reach 1), at `angle`.
