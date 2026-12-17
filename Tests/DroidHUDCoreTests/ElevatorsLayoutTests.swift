@@ -53,7 +53,10 @@ final class ElevatorsLayoutTests: XCTestCase {
                 XCTAssertFalse(bank.shafts.isEmpty)
                 for car in bank.cars where car.lane != nil {
                     let well = bank.shafts[car.shaft].well
-                    XCTAssertTrue(well.insetBy(dx: -0.5, dy: -0.5).contains(car.frame), "\(size) \(n) \(car.id)")
+                    // Edge comparisons rather than CGRect.contains, whose rect overload differs on Linux Foundation.
+                    let inside = car.frame.minX >= well.minX - 0.5 && car.frame.maxX <= well.maxX + 0.5
+                        && car.frame.minY >= well.minY - 0.5 && car.frame.maxY <= well.maxY + 0.5
+                    XCTAssertTrue(inside, "\(size) \(n) \(car.id) \(car.frame) \(well)")
                     XCTAssertGreaterThan(car.frame.width, 0)
                 }
                 for s in bank.shafts {
