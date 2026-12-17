@@ -72,7 +72,8 @@ struct MissionControlView: View {
                                  header: Double(Self.stationHeader), row: Double(Self.row), gap: Double(Self.stationGap))
         let used = CGFloat(MCLayout.stationsHeight(active, rows: rows, columns: cols, header: Double(Self.stationHeader),
                                                    row: Double(Self.row), gap: Double(Self.stationGap))) + idleHeight
-        let stationsHeight = max(0, min(used, inner - reserved))
+        // Listed NO-GO droids may eat into the loop's reserve rather than be cut off.
+        let stationsHeight = max(0, min(used, inner))
         return VStack(alignment: .leading, spacing: 0) {
             if !shownHolds.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -122,12 +123,12 @@ struct MissionControlView: View {
                 }
             }
             .frame(height: stationsHeight, alignment: .top)
-            // The loop is pinned to the bottom and takes every line that fits in the height left over.
+            // The loop takes every line that fits in the height left over.
             GeometryReader { geo in
                 let fit = max(0, Int((geo.size.height - MCLoopView.headerHeight) / Self.loopRow))
                 if !events.isEmpty && fit > 0 {
                     MCLoopView(events: Array(events.prefix(fit)), droids: ctx.droids, titles: titles, ctx: ctx)
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                 }
             }
         }
@@ -225,7 +226,7 @@ struct MCStation: View {
             Text(st.name).font(pal.sans(13, weight: .medium)).foregroundStyle(st.workstream == nil ? pal.text2 : pal.text)
                 .lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
-            HStack(spacing: DS.space(1)) {
+            HStack(spacing: DS.space(2)) {
                 ForEach(st.tally, id: \.poll) { t in
                     Text("\(t.count) \(t.poll.word)").font(pal.mono(10)).foregroundStyle(callColour(t.poll, pal))
                 }
