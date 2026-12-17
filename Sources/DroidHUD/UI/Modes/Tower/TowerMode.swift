@@ -217,7 +217,9 @@ struct TowerView: View {
         }
 
         // The lift car, eased between floors; the cable runs from the roof.
-        if let lift {
+        // Before the first appearance callback (and in snapshot renders) the car waits at its call floor.
+        let lift = self.lift ?? TowerElevator(at: Double(call?.floorIndex ?? 0), now: now)
+        do {
             let car = g.car(at: lift.position(at: ctx.reduceMotion ? .distantFuture : now)).insetBy(dx: 2, dy: 2)
             let tint: Color = call?.reason == .waiting ? DS.accent : call?.reason == .error ? DS.status(.error) : DS.textDim
             var cable = Path()
