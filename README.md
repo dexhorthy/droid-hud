@@ -134,6 +134,7 @@ In the HUD: `j`/`k` move, `a` allows the selected droid's prompt once, `o` opens
 ```sh
 droidhud --demo                  # try it on simulated data
 droidhud                         # snapshot of every droid
+droidhud top                     # full-screen terminal dashboard (like htop, for droids)
 droidhud watch                   # live view with an event feed
 droidhud needs                   # droids waiting on you, longest wait first
 droidhud approve <id>            # allow a pending permission prompt once
@@ -148,6 +149,16 @@ droidhud help
 ```
 
 From a checkout, use `swift run droidhud …`.
+
+### `droidhud top`
+
+A full-screen terminal dashboard that runs on macOS and Linux with no dependencies beyond the binary (raw termios and ANSI escapes). Panes: Needs you (longest wait first, with each prompt's gist), Droids (grouped under their workstreams, with per-droid credit burn sparklines), Workstreams (segmented progress bars), Activity (10-minute chart), Credits (burn rate and top spenders), Events, and a strip for the selected droid.
+
+Keys: `j`/`k` move, `Tab` switches pane, `Enter` answers the selected prompt or shows details, `a` allows once, `d` denies, `r` replies, `i` interrupts, `n` jumps to the next droid waiting on you, `/` filters with the query language, `s` sorts, `t` picks a theme, `z` zooms a pane, `p` pauses, `o` opens in Factory, `?` lists everything. Every write shows what it will send and the endpoint, and waits for `y`; grants broader than one request need a capital `Y`. If Factory refuses, the dashboard says why and `o` opens the session in Factory.
+
+Options: `--theme <id>` (any app theme, such as `factory`, `midnight`, `phosphor`, `tron` or `paper`; `t` lists them), `--color truecolor|256|none` (detected by default; `NO_COLOR` is respected), `--interval S`, plus `--stall`, `--budget` and `--remind` like `watch`. Trailing words are an initial filter: `droidhud top is:running repo:web`.
+
+`scripts/tui-screenshots.sh` captures PNGs of it running in demo mode (needs tmux and Chrome).
 
 ## Security and privacy
 
@@ -170,8 +181,10 @@ scripts/check-secrets.sh --all     # scan the tree for credentials
 | --- | --- |
 | `Sources/DroidHUDCore` | Platform-independent API client, models, snapshot engine, query language, notification policy, themes, demo world, update check |
 | `Sources/DroidHUDCLI` | The `droidhud` command |
+| `Sources/DroidHUDTUI` | The `droidhud top` full-screen terminal dashboard |
 | `Sources/DroidHUD` | The macOS app (SwiftUI + AppKit) |
 | `Tests/DroidHUDCoreTests` | Tests, with scrubbed fixtures from the real API |
+| `Tests/DroidHUDTUITests` | Terminal dashboard tests (layout, widgets, rendering) |
 | `site/` | The landing page, deployed to GitHub Pages |
 | `scripts/`, `.github/` | Build, release and CI |
 

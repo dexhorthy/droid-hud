@@ -211,3 +211,20 @@ The macOS items in this section were written against the macOS 14 SDK and review
 144. **done** Landing page in `site/` (plain HTML and CSS, theme switcher, real CLI demo output), built by `.github/workflows/pages.yml`, which deploys to GitHub Pages once Pages is turned on and `PAGES_ENABLED` is set.
 145. **done** README with hero image and feature tour, CONTRIBUTING, SECURITY, LICENSE (MIT), CHANGELOG, docs/RELEASING.md, issue and pull request templates, Dependabot for actions.
 146. **done** Lint workflow: actionlint, shellcheck, Ruby syntax of the Homebrew templates and a release-tooling dry run.
+
+## Terminal dashboard (`droidhud top`)
+
+147. **done** Full-screen dashboard on macOS and Linux with no dependencies: raw termios, alternate screen, only changed rows redrawn, resize-aware, terminal restored on exit.
+148. **done** Responsive layouts: wide (sidebar with activity, credits, workstreams, events), medium (sparkline strip, workstreams and events side by side), narrow, and a message below 40×12. `z` zooms the focused pane.
+149. **done** Needs-you pane: longest wait first, prompt gist (command and impact, or question and options), wait time turning red after 15 minutes, pulsing marker.
+150. **done** Droids table grouped under workstreams, with spinners, quiet (stuck) markers, elapsed time, per-droid credit burn sparklines, credits, model and repo. Columns drop as the terminal narrows.
+151. **done** Workstreams pane with segmented progress bars (done, working, waiting); `Enter` filters the droids to that workstream.
+152. **done** Activity chart (10 minutes, amber where droids waited on you), credits pane with burn rate and top spenders, event feed.
+153. **done** Keyboard navigation: `j`/`k`, `g`/`G`, page keys, `Tab`, `1`–`4`, `n` next waiting droid, `?` help.
+154. **done** Filter with the query language (`/`), six sorts (`s`), grouping (`w`), hide idle (`.`), pause (`p`), refresh (`R`).
+155. **partial** Answer from the terminal: allow once, pick any API-accepted option, answer questions by number or typed text (multi-question and multi-select), deny or dismiss, reply, interrupt. Each shows what it will send and its endpoint and waits for `y` (capital `Y` for broad grants); refusals explain and `o` opens Factory. Tested in demo mode and against the demo world through the real client; not run against live sessions.
+156. **done** Every app theme in truecolor or 256 colors, a live-preview theme picker (`t`), and a monochrome mode (`--color none`, `NO_COLOR`).
+157. **done** Session details with recent messages (`v`), open in Factory (`o`).
+158. **done** Demo mode replays ten minutes of the simulated fleet so the charts have history on first draw.
+159. **done** 49 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
+160. **done** `scripts/tui-screenshots.sh`: real PNG captures of `droidhud top` running in demo mode (tmux, rendered in headless Chrome).

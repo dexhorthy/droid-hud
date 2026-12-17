@@ -1,4 +1,5 @@
 import DroidHUDCore
+import DroidHUDTUI
 import Foundation
 #if canImport(Glibc)
 import Glibc
@@ -13,6 +14,7 @@ droidhud — a heads-up display for your Factory droids
 
 USAGE
   droidhud [status] [filter…]        Snapshot of every droid (default)
+  droidhud top [filter…]             Full-screen live dashboard: answer, reply and interrupt from the keyboard
   droidhud watch [filter…]           Live, auto-refreshing HUD with an event feed
   droidhud needs                     Droids waiting on you, longest wait first, with their prompts
   droidhud workstreams               Workstreams and their agents
@@ -47,6 +49,8 @@ OPTIONS
   --budget N        watch: alert once today's credits reach N
   --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
   --json            status, needs, prs, repos, update and the commands above: print JSON
+  --theme NAME      top: a theme id such as factory, midnight, phosphor, tron or paper (t lists them all)
+  --color MODE      top: truecolor, 256 or none (default: detected from the terminal)
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -62,6 +66,8 @@ struct Options {
     var budget: Double?
     var remindMinutes: Double? = 15
     var json = false
+    var theme = HUDTheme.defaultTheme.id
+    var colorMode: ColorMode?
     var positional: [String] = []
 }
 
@@ -80,6 +86,15 @@ func parse(_ args: [String]) -> Options {
         case "--budget": i += 1; o.budget = Double(args[safe: i] ?? "")
         case "--remind": i += 1; o.remindMinutes = Double(args[safe: i] ?? "").flatMap { $0 > 0 ? $0 : nil }
         case "--json": o.json = true
+        case "--theme": i += 1; o.theme = args[safe: i] ?? o.theme
+        case "--color":
+            i += 1
+            switch args[safe: i] ?? "" {
+            case "truecolor", "24bit": o.colorMode = .truecolor
+            case "256", "ansi256": o.colorMode = .ansi256
+            case "none", "off", "mono": o.colorMode = ColorMode.none
+            default: break
+            }
         case "-h", "--help", "help": print(usage); exit(0)
         default: o.positional.append(a)
         }
@@ -275,7 +290,7 @@ func runMain() async {
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
     if await runVersionCommand(command, o, st) { return }
-    let knownCommands = Set<String>(["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
+    let knownCommands = Set<String>(["status", "top", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
                                       "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs", "repos", "open"])
         .union(coverageCommands)
     let cmd = knownCommands.contains(command) ? command : "status"
@@ -324,6 +339,20 @@ func runMain() async {
                 if s.elicitations.isEmpty { print("  " + (s.attention?.kind?.label ?? "Waiting")) }
                 print("")
             }
+
+        case "top":
+            guard Terminal.isInteractive else {
+                print("droidhud top needs an interactive terminal. Try `droidhud watch` or `droidhud status`."); exit(2)
+            }
+            var topts = TopOptions()
+            topts.theme = o.theme
+            topts.colorMode = o.color ? (o.colorMode ?? ColorMode.detect(ProcessInfo.processInfo.environment)) : .none
+            topts.interval = o.interval
+            topts.filter = args.joined(separator: " ")
+            topts.thresholds = WatchThresholds(stallAfter: o.stallMinutes.map { $0 * 60 }, dailyCreditBudget: o.budget,
+                                               remindAfter: o.remindMinutes.map { $0 * 60 })
+            topts.demo = o.demo
+            await TopApp(client: client, loader: loader, options: topts, open: openInBrowser).run()
 
         case "watch":
             var prev: HUDSnapshot?
