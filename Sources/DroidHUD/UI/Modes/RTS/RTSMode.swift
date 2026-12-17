@@ -1,0 +1,505 @@
+import DroidHUDCore
+import SwiftUI
+
+enum RTSMode {
+    static let descriptor = ModeDescriptor(
+        id: "rts", name: "RTS", blurb: "Top-down strategy map: workstreams are bases, droids are units.",
+        symbol: "square.grid.3x3.topleft.filled", category: .game, sizes: Set(HUDSizeClass.allCases),
+        make: { AnyView(RTSView(ctx: $0)) })
+}
+
+struct RTSView: View {
+    let ctx: ModeContext
+    @State private var selection: Set<String> = []
+    @State private var hovered: String?
+    @State private var camera: CGPoint = .zero
+
+    private var units: [RTSUnit] { ctx.droids.map { RTSUnit(id: $0.id, group: $0.workstream, status: $0.status) } }
+    private var byId: [String: ModeDroid] { Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+
+    var body: some View {
+        Group {
+            switch ctx.sizeClass {
+            case .strip:
+                HStack(spacing: DS.space(3)) {
+                    RTSResources(droids: ctx.droids, compact: true)
+                    divider(vertical: true)
+                    RTSRoster(ctx: ctx, units: units, selection: $selection, horizontal: true, onPick: pickGroup)
+                }
+                .padding(.horizontal, DS.space(3))
+            case .column:
+                VStack(spacing: 0) {
+                    RTSResources(droids: ctx.droids, compact: true).padding(DS.space(2))
+                    divider(vertical: false)
+                    map(large: false).frame(height: ctx.size.height * 0.45)
+                    divider(vertical: false)
+                    RTSRoster(ctx: ctx, units: units, selection: $selection, horizontal: false, onPick: pickGroup)
+                }
+            case .compact:
+                VStack(spacing: 0) {
+                    RTSResources(droids: ctx.droids, compact: true).padding(.horizontal, DS.space(2)).padding(.vertical, DS.space(1))
+                    divider(vertical: false)
+                    map(large: false)
+                }
+            case .regular:
+                VStack(spacing: 0) {
+                    RTSResources(droids: ctx.droids, compact: false).padding(.horizontal, DS.space(3)).padding(.vertical, DS.space(2))
+                    divider(vertical: false)
+                    map(large: false)
+                    divider(vertical: false)
+                    RTSRoster(ctx: ctx, units: units, selection: $selection, horizontal: true, onPick: pickGroup)
+                        .frame(height: 44).padding(.horizontal, DS.space(2))
+                }
+            case .large:
+                VStack(spacing: 0) {
+                    RTSResources(droids: ctx.droids, compact: false).padding(.horizontal, DS.space(3)).padding(.vertical, DS.space(2))
+                    divider(vertical: false)
+                    map(large: true)
+                    divider(vertical: false)
+                    HStack(alignment: .top, spacing: 0) {
+                        minimapPanel.frame(width: 180)
+                        divider(vertical: true)
+                        RTSSelectionPanel(ctx: ctx, selection: selection, hovered: hovered)
+                            .frame(maxWidth: .infinity)
+                        divider(vertical: true)
+                        RTSRoster(ctx: ctx, units: units, selection: $selection, horizontal: false, onPick: pickGroup)
+                            .frame(width: 240)
+                    }
+                    .frame(height: 132)
+                }
+            }
+        }
+        .frame(width: ctx.size.width, height: ctx.size.height)
+        .background(DS.bg)
+    }
+
+    private func divider(vertical: Bool) -> some View {
+        Rectangle().fill(DS.line).frame(width: vertical ? DS.hairline : nil, height: vertical ? nil : DS.hairline)
+    }
+
+    // MARK: Map sizing (shared by the map and the minimap)
+
+    private var mapViewport: CGSize {
+        // The map's own frame in large: window minus the resource bar (≈41) and bottom panel (132 + hairlines).
+        CGSize(width: ctx.size.width, height: max(120, ctx.size.height - 41 - 134))
+    }
+
+    private var largeWorld: CGSize {
+        RTSLayout.worldSize(view: mapViewport, groupCount: RTSLayout.groups(units).count, minCell: RTSView.minCell)
+    }
+
+    static let minCell = CGSize(width: 260, height: 200)
+
+    private func map(large: Bool) -> some View {
+        GeometryReader { geo in
+            let world = large ? RTSLayout.worldSize(view: geo.size, groupCount: RTSLayout.groups(units).count,
+                                                    minCell: RTSView.minCell) : geo.size
+            let cam = RTSLayout.camera(centeredOn: CGPoint(x: camera.x + geo.size.width / 2, y: camera.y + geo.size.height / 2),
+                                       viewport: geo.size, world: world)
+            RTSBattlefield(ctx: ctx, units: units, world: world, camera: cam,
+                           selection: $selection, hovered: $hovered)
+        }
+        .clipped()
+    }
+
+    private var minimapPanel: some View {
+        VStack(alignment: .leading, spacing: DS.space(1)) {
+            Text("Minimap").dsLabel(DS.textFaint, size: 9)
+            RTSMinimap(ctx: ctx, units: units, world: largeWorld, viewport: mapViewport,
+                       camera: RTSLayout.camera(centeredOn: CGPoint(x: camera.x + mapViewport.width / 2, y: camera.y + mapViewport.height / 2),
+                                                viewport: mapViewport, world: largeWorld),
+                       onMove: { focus in camera = RTSLayout.camera(centeredOn: focus, viewport: mapViewport, world: largeWorld) })
+        }
+        .padding(DS.space(2))
+    }
+
+    private func pickGroup(_ number: Int) {
+        let names = RTSLayout.groups(units)
+        guard number >= 1, number <= names.count else { return }
+        let name = names[number - 1]
+        selection = Set(units.filter { $0.group == name }.map(\.id))
+        if ctx.sizeClass == .large {
+            let m = RTSLayout.map(units, world: largeWorld, at: nil)
+            if let b = m.bases.first(where: { $0.group == number }) {
+                withAnimation(ctx.reduceMotion ? nil : DS.Motion.slow) {
+                    camera = RTSLayout.camera(centeredOn: CGPoint(x: b.cell.midX, y: b.cell.midY), viewport: mapViewport, world: largeWorld)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Glyphs
+
+enum RTSGlyph {
+    /// Working: a chevron along its route. Waiting: dot plus ring. Idle: hollow circle. Error: outlined square. Done: small square.
+    static func draw(_ s: ModeStatus, at p: CGPoint, heading: Double, scale k: CGFloat = 1, in g: GraphicsContext) {
+        let c = DS.status(s)
+        switch s {
+        case .working:
+            var chev = Path()
+            let r = 4.5 * k
+            let tip = CGPoint(x: p.x + CGFloat(cos(heading)) * r, y: p.y + CGFloat(sin(heading)) * r)
+            let l = CGPoint(x: p.x + CGFloat(cos(heading + 2.5)) * r, y: p.y + CGFloat(sin(heading + 2.5)) * r)
+            let rr = CGPoint(x: p.x + CGFloat(cos(heading - 2.5)) * r, y: p.y + CGFloat(sin(heading - 2.5)) * r)
+            let back = CGPoint(x: p.x - CGFloat(cos(heading)) * r * 0.35, y: p.y - CGFloat(sin(heading)) * r * 0.35)
+            chev.move(to: tip); chev.addLine(to: l); chev.addLine(to: back); chev.addLine(to: rr); chev.closeSubpath()
+            g.fill(chev, with: .color(c))
+        case .waiting:
+            let r = 3 * k
+            g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c))
+            let o = r * 1.8
+            g.stroke(Path(ellipseIn: CGRect(x: p.x - o, y: p.y - o, width: o * 2, height: o * 2)), with: .color(c), lineWidth: DS.Stroke.line)
+        case .idle:
+            let r = 3 * k
+            g.stroke(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c), lineWidth: DS.Stroke.line)
+        case .error:
+            let r = 3 * k
+            g.stroke(Path(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c), lineWidth: DS.Stroke.line)
+        case .done:
+            let r = 2.5 * k
+            g.fill(Path(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c))
+        }
+    }
+}
+
+// MARK: - Battlefield
+
+struct RTSBattlefield: View {
+    let ctx: ModeContext
+    let units: [RTSUnit]
+    let world: CGSize
+    let camera: CGPoint
+    @Binding var selection: Set<String>
+    @Binding var hovered: String?
+    @State private var drag: CGRect?
+
+    private func time(_ date: Date) -> TimeInterval? { ctx.reduceMotion ? nil : date.timeIntervalSinceReferenceDate }
+
+    var body: some View {
+        ZStack {
+            Canvas { g, size in drawFloor(g, size: size) }
+            if ctx.reduceMotion {
+                Canvas { g, _ in drawUnits(g, map: RTSLayout.map(units, world: world, at: nil)) }
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 20)) { tl in
+                    Canvas { g, _ in drawUnits(g, map: RTSLayout.map(units, world: world, at: time(tl.date))) }
+                }
+            }
+            if let drag {
+                Rectangle().fill(DS.text.opacity(0.04))
+                    .overlay(Rectangle().strokeBorder(DS.text, lineWidth: DS.Stroke.line))
+                    .frame(width: drag.width, height: drag.height)
+                    .position(x: drag.midX, y: drag.midY)
+                    .allowsHitTesting(false)
+            }
+            if ctx.droids.isEmpty {
+                Text("No units deployed").dsLabel(DS.textDim)
+            }
+        }
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let p): hovered = hit(p)
+            case .ended: hovered = nil
+            }
+        }
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                if hypot(v.translation.width, v.translation.height) > 4 {
+                    drag = CGRect(origin: v.startLocation, size: CGSize(width: v.translation.width, height: v.translation.height)).standardized
+                }
+            }
+            .onEnded { v in
+                if let rect = drag {
+                    let worldRect = rect.offsetBy(dx: camera.x, dy: camera.y)
+                    selection = Set(RTSLayout.select(RTSLayout.map(units, world: world, at: time(Date())).units, in: worldRect))
+                    if selection.count == 1, let id = selection.first { ctx.focus(id) }
+                } else if let id = hit(v.location) {
+                    ctx.open(id)
+                } else {
+                    selection = []
+                }
+                drag = nil
+            })
+        .help(hovered.flatMap { id in ctx.droids.first { $0.id == id } }.map { "\($0.title) · \($0.status.label)" } ?? "")
+    }
+
+    private func hit(_ p: CGPoint) -> String? {
+        RTSLayout.hitTest(RTSLayout.map(units, world: world, at: time(Date())).units,
+                          at: CGPoint(x: p.x + camera.x, y: p.y + camera.y), tolerance: 9)
+    }
+
+    private func drawFloor(_ g: GraphicsContext, size: CGSize) {
+        var g = g
+        g.translateBy(x: -camera.x, y: -camera.y)
+        // Line grid: hairlines every 32pt, every 4th at full line opacity.
+        var minor = Path(), major = Path()
+        var i = 0
+        for x in stride(from: CGFloat(0), through: world.width, by: 32) {
+            if i % 4 == 0 { major.move(to: CGPoint(x: x, y: 0)); major.addLine(to: CGPoint(x: x, y: world.height)) }
+            else { minor.move(to: CGPoint(x: x, y: 0)); minor.addLine(to: CGPoint(x: x, y: world.height)) }
+            i += 1
+        }
+        i = 0
+        for y in stride(from: CGFloat(0), through: world.height, by: 32) {
+            if i % 4 == 0 { major.move(to: CGPoint(x: 0, y: y)); major.addLine(to: CGPoint(x: world.width, y: y)) }
+            else { minor.move(to: CGPoint(x: 0, y: y)); minor.addLine(to: CGPoint(x: world.width, y: y)) }
+            i += 1
+        }
+        g.stroke(minor, with: .color(DS.line.opacity(0.45)), lineWidth: DS.Stroke.hairline)
+        g.stroke(major, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+
+        let map = RTSLayout.map(units, world: world, at: nil)
+        let small = min(size.width, size.height) < 200
+        for b in map.bases {
+            // Planned route base → field, dashed.
+            var route = Path()
+            route.move(to: CGPoint(x: b.base.maxX + 4, y: b.base.midY))
+            route.addLine(to: CGPoint(x: b.field.x - b.fieldRadius, y: b.field.y))
+            g.stroke(route, with: .color(DS.line), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
+            // Resource field: a ring of small diamonds.
+            var crystals = Path()
+            for k in 0..<(b.fieldRadius >= 14 ? 6 : 0) {
+                let a = Double(k) / 6 * .pi * 2
+                let c = CGPoint(x: b.field.x + CGFloat(cos(a)) * b.fieldRadius * 0.6, y: b.field.y + CGFloat(sin(a)) * b.fieldRadius * 0.6)
+                let s: CGFloat = 3
+                crystals.move(to: CGPoint(x: c.x, y: c.y - s)); crystals.addLine(to: CGPoint(x: c.x + s, y: c.y))
+                crystals.addLine(to: CGPoint(x: c.x, y: c.y + s)); crystals.addLine(to: CGPoint(x: c.x - s, y: c.y)); crystals.closeSubpath()
+            }
+            g.stroke(crystals, with: .color(DS.textFaint), lineWidth: DS.Stroke.line)
+            g.stroke(Path(ellipseIn: CGRect(x: b.field.x - b.fieldRadius, y: b.field.y - b.fieldRadius,
+                                            width: b.fieldRadius * 2, height: b.fieldRadius * 2)),
+                     with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            // The base.
+            let rr = Path(roundedRect: b.base, cornerRadius: DS.Radius.sm)
+            g.fill(rr, with: .color(DS.surface))
+            g.stroke(rr, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+            // Gate: a short bar under the base where waiting units queue.
+            var gate = Path()
+            gate.move(to: CGPoint(x: b.base.midX - 6, y: b.base.maxY + 3)); gate.addLine(to: CGPoint(x: b.base.midX + 6, y: b.base.maxY + 3))
+            g.stroke(gate, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+            if !small {
+                // Keep the name clear of the resource field: about 6pt per mono character at 9pt.
+                let room = max(4, Int((b.field.x - b.fieldRadius - b.base.minX - 6) / 6.2))
+                var name = (b.name ?? "unassigned").uppercased()
+                if name.count + 4 > room { name = String(name.prefix(max(1, room - 5))) + "…" }
+                let label = "\(b.group) · \(name)"
+                g.draw(Text(label).font(DS.Typeface.micro).tracking(0.7).foregroundColor(DS.textDim),
+                       at: CGPoint(x: b.base.minX, y: b.base.minY - 6), anchor: .bottomLeading)
+                if let extra = map.overflow[b.group] {
+                    g.draw(Text("+\(extra)").font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                           at: CGPoint(x: b.base.maxX + 3, y: b.base.minY), anchor: .topLeading)
+                }
+            } else {
+                g.draw(Text("\(b.group)").font(DS.Typeface.micro).foregroundColor(DS.textDim),
+                       at: CGPoint(x: b.base.minX - 2, y: b.base.minY - 2), anchor: .bottomTrailing)
+            }
+        }
+    }
+
+    private func drawUnits(_ g: GraphicsContext, map: RTSMap) {
+        var g = g
+        g.translateBy(x: -camera.x, y: -camera.y)
+        for u in map.units {
+            RTSGlyph.draw(u.status, at: u.point, heading: u.heading, in: g)
+            if selection.contains(u.id) || u.id == hovered {
+                let r: CGFloat = u.status == .waiting ? 8 : 6.5
+                g.stroke(Path(ellipseIn: CGRect(x: u.point.x - r, y: u.point.y - r, width: r * 2, height: r * 2)),
+                         with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+            }
+        }
+        if let id = hovered, let u = map.units.first(where: { $0.id == id }),
+           let d = ctx.droids.first(where: { $0.id == id }) {
+            let t = g.resolve(Text("\(d.title) · \(d.status.label)").font(DS.Typeface.micro)
+                .foregroundColor(d.status == .waiting ? DS.accent : DS.text))
+            let sz = t.measure(in: CGSize(width: 260, height: 20))
+            let box = CGRect(x: u.point.x + 10, y: u.point.y - sz.height / 2 - 3, width: sz.width + 10, height: sz.height + 6)
+            let path = Path(roundedRect: box, cornerRadius: DS.Radius.sm)
+            g.fill(path, with: .color(DS.surface)); g.stroke(path, with: .color(DS.line), lineWidth: DS.Stroke.line)
+            g.draw(t, at: CGPoint(x: box.minX + 5, y: box.midY), anchor: .leading)
+        }
+    }
+}
+
+// MARK: - Minimap
+
+struct RTSMinimap: View {
+    let ctx: ModeContext
+    let units: [RTSUnit]
+    let world: CGSize
+    let viewport: CGSize
+    let camera: CGPoint
+    let onMove: (CGPoint) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let k = min(geo.size.width / max(world.width, 1), geo.size.height / max(world.height, 1))
+            let frame = CGRect(x: 0, y: 0, width: world.width * k, height: world.height * k)
+            Canvas { g, _ in
+                g.fill(Path(frame), with: .color(DS.sunken))
+                let map = RTSLayout.map(units, world: world, at: nil)
+                for b in map.bases {
+                    g.stroke(Path(CGRect(x: b.base.minX * k, y: b.base.minY * k, width: max(b.base.width * k, 3), height: max(b.base.height * k, 3))),
+                             with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+                }
+                for u in map.units {
+                    let c = u.status == .waiting ? DS.accent : DS.status(u.status)
+                    g.fill(Path(CGRect(x: u.point.x * k - 1, y: u.point.y * k - 1, width: 2, height: 2)), with: .color(c))
+                }
+                let view = CGRect(x: camera.x * k, y: camera.y * k, width: min(viewport.width, world.width) * k,
+                                  height: min(viewport.height, world.height) * k)
+                g.stroke(Path(frame.insetBy(dx: 0.5, dy: 0.5)), with: .color(DS.line), lineWidth: DS.Stroke.line)
+                g.stroke(Path(view.insetBy(dx: 0.5, dy: 0.5)), with: .color(DS.text), lineWidth: DS.Stroke.line)
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                onMove(CGPoint(x: v.location.x / k, y: v.location.y / k))
+            })
+            .help("Click or drag to move the camera")
+        }
+    }
+}
+
+// MARK: - Resource bar
+
+struct RTSResources: View {
+    let droids: [ModeDroid]
+    let compact: Bool
+
+    var body: some View {
+        let tokens = droids.compactMap(\.tokens).reduce(0, +)
+        let waiting = droids.filter { $0.status == .waiting }.count
+        HStack(spacing: compact ? DS.space(2) : DS.space(4)) {
+            if !compact {
+                item("Units", "\(droids.count)", color: DS.text)
+                item("Tokens", tokens > 0 ? RTSLayout.tokens(tokens) : "—", color: DS.text)
+            }
+            ForEach([ModeStatus.working, .idle, .error, .done], id: \.self) { s in
+                let n = droids.filter { $0.status == s }.count
+                HStack(spacing: DS.space(1)) {
+                    Canvas { g, sz in RTSGlyph.draw(s, at: CGPoint(x: sz.width / 2, y: sz.height / 2), heading: 0, in: g) }
+                        .frame(width: 10, height: 10)
+                    Text("\(n)").font(DS.mono(compact ? 10 : 12)).monospacedDigit().foregroundStyle(n > 0 ? DS.text : DS.textFaint)
+                }
+                .help("\(n) \(s.label.lowercased())")
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: DS.space(1)) {
+                Text(compact ? "Need" : "Need you").dsLabel(waiting > 0 ? DS.accent : DS.textFaint, size: 9)
+                Text("\(waiting)").font(DS.mono(compact ? 10 : 12)).monospacedDigit().foregroundStyle(waiting > 0 ? DS.accent : DS.textFaint)
+            }
+            .fixedSize()
+        }
+        .lineLimit(1)
+    }
+
+    private func item(_ k: String, _ v: String, color: Color) -> some View {
+        HStack(spacing: DS.space(1)) {
+            Text(k).dsLabel(DS.textFaint, size: 9)
+            Text(v).font(DS.mono(12)).monospacedDigit().foregroundStyle(color)
+        }
+        .fixedSize()
+    }
+}
+
+// MARK: - Control-group roster
+
+struct RTSRoster: View {
+    let ctx: ModeContext
+    let units: [RTSUnit]
+    @Binding var selection: Set<String>
+    let horizontal: Bool
+    let onPick: (Int) -> Void
+
+    var body: some View {
+        let names = RTSLayout.groups(units)
+        if names.isEmpty {
+            Text("No control groups").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if horizontal {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.space(2)) {
+                    ForEach(Array(names.enumerated()), id: \.offset) { i, name in group(i + 1, name) }
+                }
+                .padding(.vertical, DS.space(1))
+            }
+            .frame(maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DS.space(1)) {
+                    ForEach(Array(names.enumerated()), id: \.offset) { i, name in group(i + 1, name) }
+                }
+                .padding(DS.space(2))
+            }
+        }
+    }
+
+    private func group(_ number: Int, _ name: String?) -> some View {
+        let members = units.filter { $0.group == name }.sorted { ($0.status.urgency, $0.id) < ($1.status.urgency, $1.id) }
+        let selected = !members.isEmpty && members.allSatisfy { selection.contains($0.id) }
+        let waiting = members.contains { $0.status == .waiting }
+        return Button { onPick(number) } label: {
+            HStack(spacing: DS.space(2)) {
+                Text("\(number)").font(DS.mono(10)).foregroundStyle(DS.text)
+                    .frame(width: 16, height: 16)
+                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.lineStrong, lineWidth: DS.Stroke.line))
+                Text((name ?? "unassigned").uppercased()).font(DS.Typeface.micro).tracking(0.7)
+                    .foregroundStyle(waiting ? DS.accent : DS.textDim).lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: horizontal ? 110 : .infinity, alignment: .leading)
+                Canvas { g, sz in
+                    let shown = members.prefix(Int(sz.width / 10))
+                    for (i, u) in shown.enumerated() {
+                        RTSGlyph.draw(u.status, at: CGPoint(x: 5 + CGFloat(i) * 10, y: sz.height / 2), heading: 0, scale: 0.8, in: g)
+                    }
+                }
+                .frame(width: CGFloat(min(members.count, horizontal ? 8 : 10)) * 10, height: 14)
+                Text("\(members.count)").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(DS.textFaint)
+            }
+            .padding(.horizontal, DS.space(2))
+            .frame(height: 26)
+            .background(selected ? DS.surface2 : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.md)
+                .strokeBorder(selected ? DS.text : DS.line, lineWidth: selected ? DS.Stroke.emphasis : DS.Stroke.line))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Control group \(number): \(name ?? "unassigned") · \(members.count) units")
+    }
+}
+
+// MARK: - Selection panel
+
+struct RTSSelectionPanel: View {
+    let ctx: ModeContext
+    let selection: Set<String>
+    let hovered: String?
+
+    var body: some View {
+        let picked = ctx.droids.filter { selection.contains($0.id) }.sorted { ($0.status.urgency, $0.id) < ($1.status.urgency, $1.id) }
+        VStack(alignment: .leading, spacing: DS.space(1)) {
+            Text(picked.isEmpty ? "Selection" : "Selection · \(picked.count)").dsLabel(DS.textFaint, size: 9)
+            if picked.isEmpty {
+                if let d = hovered.flatMap({ id in ctx.droids.first { $0.id == id } }) {
+                    ModeDroidRow(droid: d, ctx: ctx)
+                } else {
+                    Text("Drag on the map to select units, or pick a control group.")
+                        .font(DS.Typeface.caption).foregroundStyle(DS.textDim).lineLimit(2)
+                }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) { ForEach(picked) { ModeDroidRow(droid: $0, ctx: ctx) } }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(DS.space(2))
+    }
+}
+
+#Preview("RTS · strip") { RTSView(ctx: .demo(.strip)).frame(width: 900, height: 60) }
+#Preview("RTS · column") { RTSView(ctx: .demo(.column)).frame(width: 220, height: 700) }
+#Preview("RTS · compact") { RTSView(ctx: .demo(.compact)).frame(width: 240, height: 240) }
+#Preview("RTS · regular") { RTSView(ctx: .demo(.regular)).frame(width: 420, height: 520) }
+#Preview("RTS · large") { RTSView(ctx: .demo(.large)).frame(width: 800, height: 600) }
+#Preview("RTS · 60") { RTSView(ctx: .demo(.large, droids: ModeDroid.demo(count: 60))).frame(width: 800, height: 600) }
+#Preview("RTS · empty") { RTSView(ctx: .demo(.regular, droids: [])).frame(width: 420, height: 520) }
