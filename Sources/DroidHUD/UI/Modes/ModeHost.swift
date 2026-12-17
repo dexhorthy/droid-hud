@@ -184,9 +184,10 @@ struct ModeDroidList: View {
         if ctx.droids.isEmpty {
             Text("No droids").dsType(.label, ctx.palette.text2, in: ctx.palette).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            VStack(spacing: 0) {
-                AttentionSlot(ctx: ctx, maxRows: .max)
-                ScrollView {
+            // The slot scrolls with the rows: with many droids waiting it can be taller than the window.
+            ScrollView {
+                VStack(spacing: 0) {
+                    AttentionSlot(ctx: ctx, maxRows: .max)
                     LazyVStack(spacing: 0) {
                         ForEach(ctx.droids.filter { $0.status != .waiting }) { ModeDroidRow(droid: $0, ctx: ctx) }
                     }
