@@ -12,6 +12,8 @@ enum InitiativeMode {
 private typealias IL = InitiativeLayout
 
 struct InitiativeView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     private var droidsById: [String: ModeDroid] {
@@ -29,11 +31,11 @@ struct InitiativeView: View {
         let enc = encounter
         let byId = droidsById
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             if enc.order.isEmpty {
                 VStack(spacing: DS.space(1)) {
-                    Text("No encounter").dsLabel(DS.textDim)
-                    Text("Roll for initiative when a droid starts").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                    Text("No encounter").dsLabel(palette.text2, in: palette)
+                    Text("Roll for initiative when a droid starts").font(palette.mono(9)).foregroundStyle(palette.faint)
                 }
                 .frame(width: ctx.size.width, height: ctx.size.height)
             } else {
@@ -53,14 +55,14 @@ struct InitiativeView: View {
 
     private func header(_ enc: IL.Encounter, short: Bool = false) -> some View {
         HStack(spacing: DS.space(2)) {
-            Text("Initiative").dsLabel(DS.text)
+            Text("Initiative").dsLabel(palette.text, in: palette)
             if !short {
-                Text("Round \(IL.formatRound(enc.round))").font(DS.mono(9)).monospacedDigit()
-                    .foregroundStyle(DS.textFaint).lineLimit(1)
+                Text("Round \(IL.formatRound(enc.round))").font(palette.mono(9)).monospacedDigit()
+                    .foregroundStyle(palette.faint).lineLimit(1)
             }
             Spacer(minLength: 0)
             if enc.readied > 0 {
-                Text("\(enc.readied) readied").dsLabel(DS.accent, size: 9).lineLimit(1).fixedSize()
+                Text("\(enc.readied) readied").dsLabel(palette.accent, size: 9, in: palette).lineLimit(1).fixedSize()
             }
         }
     }
@@ -114,7 +116,7 @@ struct InitiativeView: View {
             }
             Spacer(minLength: 0)
             if enc.order.count > 4 {
-                Text("+\(enc.order.count - 4) more in the fight").font(DS.mono(8)).foregroundStyle(DS.textFaint)
+                Text("+\(enc.order.count - 4) more in the fight").font(palette.mono(8)).foregroundStyle(palette.faint)
             }
         }
         .padding(DS.space(2))
@@ -127,9 +129,9 @@ struct InitiativeView: View {
                                   minChip: 96, maxChip: 180, spacing: DS.space(1), overflowWidth: 40)
             HStack(spacing: DS.space(1)) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Initiative").dsLabel(DS.text, size: 9)
-                    Text("Rd \(IL.formatRound(enc.round))").font(DS.mono(9)).monospacedDigit()
-                        .foregroundStyle(DS.textFaint).lineLimit(1)
+                    Text("Initiative").dsLabel(palette.text, size: 9, in: palette)
+                    Text("Rd \(IL.formatRound(enc.round))").font(palette.mono(9)).monospacedDigit()
+                        .foregroundStyle(palette.faint).lineLimit(1)
                 }
                 .frame(width: labelW, alignment: .leading)
                 .padding(.trailing, DS.space(1))
@@ -139,10 +141,10 @@ struct InitiativeView: View {
                     }
                 }
                 if fit.overflow > 0 {
-                    Text("+\(fit.overflow)").font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textDim)
+                    Text("+\(fit.overflow)").font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.text2)
                         .frame(width: 40).frame(maxHeight: .infinity)
                         .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
+                            .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
                 }
                 Spacer(minLength: 0)
             }
@@ -155,23 +157,25 @@ struct InitiativeView: View {
 
 /// The initiative roll in a small square, like a d20 result on a tracker.
 struct InitiativeRoll: View {
+    @Environment(\.modePalette) private var palette
     let value: Int
     let status: ModeStatus
     let turn: Bool
     var size: CGFloat = 24
 
     var body: some View {
-        Text("\(value)").font(DS.mono(size * 0.45)).monospacedDigit()
-            .foregroundStyle(status == .waiting ? DS.accent : (turn ? DS.text : DS.textDim))
+        Text("\(value)").font(palette.mono(size * 0.45)).monospacedDigit()
+            .foregroundStyle(status == .waiting ? palette.accent : (turn ? palette.text : palette.text2))
             .frame(width: size, height: size)
-            .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                .strokeBorder(status == .waiting ? DS.accent : DS.line, lineWidth: DS.hairline))
+                .strokeBorder(status == .waiting ? palette.accent : palette.line, lineWidth: DS.hairline))
     }
 }
 
 /// HP from freshness: neutral fill, 2pt status line, hairline at half (bloodied).
 struct InitiativeHP: View {
+    @Environment(\.modePalette) private var palette
     let c: InitiativeLayout.Combatant
     var showNumbers = true
 
@@ -181,20 +185,20 @@ struct InitiativeHP: View {
                 let w = geo.size.width
                 let status = ModeStatus(rawValue: c.status.rawValue) ?? .idle
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(DS.sunken)
-                    Rectangle().fill(DS.textDim.opacity(0.45)).frame(width: w * c.hpFraction)
-                    Rectangle().fill(DS.status(status)).frame(width: w * c.hpFraction, height: 2)
+                    Rectangle().fill(palette.sunken)
+                    Rectangle().fill(palette.text2.opacity(0.45)).frame(width: w * c.hpFraction)
+                    Rectangle().fill(palette.status(status)).frame(width: w * c.hpFraction, height: 2)
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                    Rectangle().fill(DS.bg).frame(width: 1).offset(x: (w / 2).rounded())
+                    Rectangle().fill(palette.bg).frame(width: 1).offset(x: (w / 2).rounded())
                 }
                 .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xs))
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.hairline))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.hairline))
                 .animation(DS.Motion.base, value: c.hp)
             }
             .frame(height: 6)
             if showNumbers {
-                Text("\(c.hp)/\(c.maxHP)").font(DS.mono(9)).monospacedDigit()
-                    .foregroundStyle(c.band == .down ? DS.status(.error) : DS.textFaint)
+                Text("\(c.hp)/\(c.maxHP)").font(palette.mono(9)).monospacedDigit()
+                    .foregroundStyle(c.band == .down ? palette.status(.error) : palette.faint)
                     .frame(width: 44, alignment: .trailing)
             }
         }
@@ -203,6 +207,7 @@ struct InitiativeHP: View {
 
 /// Condition chips, quiet except READIED (needs you) and DOWNED (error).
 struct InitiativeConditions: View {
+    @Environment(\.modePalette) private var palette
     let conditions: [InitiativeLayout.Condition]
     let exhaustion: Int
     var limit = 3
@@ -210,12 +215,12 @@ struct InitiativeConditions: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Array(conditions.prefix(limit)), id: \.self) { cond in
-                let color: Color = cond == .readied ? DS.accent : (cond == .downed ? DS.status(.error) : DS.textDim)
+                let color: Color = cond == .readied ? palette.accent : (cond == .downed ? palette.status(.error) : palette.text2)
                 Text(cond == .exhausted ? "EXH \(exhaustion)" : cond.label)
-                    .font(DS.mono(7.5)).tracking(0.6).foregroundStyle(color)
+                    .font(palette.mono(7.5)).tracking(0.6).foregroundStyle(color)
                     .padding(.horizontal, 3).padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs)
-                        .strokeBorder(cond == .readied || cond == .downed ? color : DS.line, lineWidth: DS.hairline))
+                        .strokeBorder(cond == .readied || cond == .downed ? color : palette.line, lineWidth: DS.hairline))
                     .lineLimit(1).fixedSize()
             }
         }
@@ -223,6 +228,8 @@ struct InitiativeConditions: View {
 }
 
 struct InitiativeRow: View {
+
+    @Environment(\.modePalette) private var palette
     let c: InitiativeLayout.Combatant
     let droid: ModeDroid
     let turn: Bool
@@ -235,21 +242,21 @@ struct InitiativeRow: View {
         let status = droid.status
         HStack(spacing: DS.space(2)) {
             Image(systemName: "arrowtriangle.right").font(.system(size: 7, weight: .light))
-                .foregroundStyle(turn ? DS.text : .clear)
+                .foregroundStyle(turn ? palette.text : .clear)
                 .frame(width: 8)
             InitiativeRoll(value: c.initiative, status: status, turn: turn, size: dense ? 20 : 24)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: DS.space(1)) {
-                    Text(droid.title).font(dense ? DS.mono(10) : DS.sans(12, weight: .medium))
-                        .foregroundStyle(status == .done || status == .error ? DS.textDim : DS.text)
-                        .strikethrough(status == .error, color: DS.textFaint)
+                    Text(droid.title).font(dense ? palette.mono(10) : palette.sans(12, weight: .medium))
+                        .foregroundStyle(status == .done || status == .error ? palette.text2 : palette.text)
+                        .strikethrough(status == .error, color: palette.faint)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                     if onDeck {
-                        Text("On deck").dsLabel(DS.textDim, size: 8).lineLimit(1).fixedSize()
+                        Text("On deck").dsLabel(palette.text2, size: 8, in: palette).lineLimit(1).fixedSize()
                     }
                     if !dense {
-                        Text("Lv\(c.level)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                        Text("Lv\(c.level)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                     }
                 }
                 if dense {
@@ -265,11 +272,11 @@ struct InitiativeRow: View {
         }
         .padding(.horizontal, DS.space(2))
         .padding(.vertical, dense ? 5 : 7)
-        .background(turn ? DS.surface : (hover ? DS.surface2 : .clear), in: RoundedRectangle(cornerRadius: DS.Radius.md))
+        .background(turn ? palette.surface : (hover ? palette.hover : .clear), in: RoundedRectangle(cornerRadius: DS.Radius.md))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.md)
-            .strokeBorder(turn ? DS.lineStrong : .clear, lineWidth: DS.Stroke.emphasis))
+            .strokeBorder(turn ? palette.lineStrong : .clear, lineWidth: DS.Stroke.emphasis))
         .overlay(alignment: .bottom) {
-            if !turn { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline).padding(.horizontal, DS.space(2)) }
+            if !turn { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline).padding(.horizontal, DS.space(2)) }
         }
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
@@ -279,6 +286,8 @@ struct InitiativeRow: View {
 }
 
 struct InitiativeChip: View {
+
+    @Environment(\.modePalette) private var palette
     let c: InitiativeLayout.Combatant
     let droid: ModeDroid
     let turn: Bool
@@ -288,15 +297,15 @@ struct InitiativeChip: View {
         HStack(spacing: DS.space(1)) {
             InitiativeRoll(value: c.initiative, status: droid.status, turn: turn, size: 22)
             VStack(alignment: .leading, spacing: 4) {
-                Text(droid.title).font(DS.mono(9)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(droid.title).font(palette.mono(9)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
                 InitiativeHP(c: c, showNumbers: false)
             }
         }
         .padding(.horizontal, 5)
         .frame(maxHeight: .infinity)
-        .background(turn ? DS.surface : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+        .background(turn ? palette.surface : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.md)
-            .strokeBorder(turn ? DS.lineStrong : DS.line, lineWidth: turn ? DS.Stroke.emphasis : DS.hairline))
+            .strokeBorder(turn ? palette.lineStrong : palette.line, lineWidth: turn ? DS.Stroke.emphasis : DS.hairline))
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
         .help("\(droid.title) · \(droid.status.label) · initiative \(c.initiative)")
@@ -305,6 +314,7 @@ struct InitiativeChip: View {
 
 /// A tabletop stat block for the large size's side panel.
 struct InitiativeStatBlock: View {
+    @Environment(\.modePalette) private var palette
     let c: InitiativeLayout.Combatant
     let droid: ModeDroid
     let title: String
@@ -312,11 +322,11 @@ struct InitiativeStatBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.space(2)) {
-            Text(title).dsLabel(DS.textDim, size: 9)
-            Text(droid.title).font(DS.sans(14, weight: .medium)).foregroundStyle(DS.text).lineLimit(2)
+            Text(title).dsLabel(palette.text2, size: 9, in: palette)
+            Text(droid.title).font(palette.sans(14, weight: .medium)).foregroundStyle(palette.text).lineLimit(2)
             Text([droid.workstream, droid.machine].compactMap { $0 }.joined(separator: " · ").ifEmpty("—"))
-                .font(DS.mono(9)).foregroundStyle(DS.textFaint).lineLimit(1)
-            Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline)
+                .font(palette.mono(9)).foregroundStyle(palette.faint).lineLimit(1)
+            Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline)
             HStack(spacing: 0) {
                 stat("Init", "\(c.initiative)")
                 stat("Lv", "\(c.level)")
@@ -326,37 +336,39 @@ struct InitiativeStatBlock: View {
             InitiativeHP(c: c, showNumbers: false)
             InitiativeConditions(conditions: c.conditions, exhaustion: c.exhaustion, limit: 4)
         }
-        .dsCard(DS.Palette.dark, radius: DS.Radius.lg, padding: DS.space(3))
+        .dsCard(palette, radius: DS.Radius.lg, padding: DS.space(3))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg)
-            .strokeBorder(droid.status == .waiting ? DS.accent : .clear, lineWidth: DS.Stroke.emphasis))
+            .strokeBorder(droid.status == .waiting ? palette.accent : .clear, lineWidth: DS.Stroke.emphasis))
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
     }
 
     private func stat(_ k: String, _ v: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(k).dsLabel(DS.textFaint, size: 8)
-            Text(v).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
+            Text(k).dsLabel(palette.faint, size: 8, in: palette)
+            Text(v).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 struct InitiativeLegend: View {
+
+    @Environment(\.modePalette) private var palette
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Legend").dsLabel(DS.textFaint, size: 8)
-            row("Readied", "needs you", DS.accent)
-            row("Downed", "error", DS.status(.error))
-            row("HP", "freshness of activity", DS.textDim)
-            row("Init", "urgency + time waiting", DS.textDim)
+            Text("Legend").dsLabel(palette.faint, size: 8, in: palette)
+            row("Readied", "needs you", palette.accent)
+            row("Downed", "error", palette.status(.error))
+            row("HP", "freshness of activity", palette.text2)
+            row("Init", "urgency + time waiting", palette.text2)
         }
     }
 
     private func row(_ k: String, _ v: String, _ c: Color) -> some View {
         HStack(spacing: DS.space(2)) {
-            Text(k).dsLabel(c, size: 8).frame(width: 52, alignment: .leading)
-            Text(v).font(DS.mono(9)).foregroundStyle(DS.textFaint)
+            Text(k).dsLabel(c, size: 8, in: palette).frame(width: 52, alignment: .leading)
+            Text(v).font(palette.mono(9)).foregroundStyle(palette.faint)
         }
     }
 }

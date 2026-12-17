@@ -12,6 +12,8 @@ enum RaidFramesMode {
 private typealias RF = RaidFramesLayout
 
 struct RaidFramesView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     private var units: [RF.Unit] {
@@ -26,11 +28,11 @@ struct RaidFramesView: View {
         let units = self.units
         let size = ctx.size
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             if units.isEmpty {
                 VStack(spacing: DS.space(1)) {
-                    Text("Raid empty").dsLabel(DS.textDim)
-                    Text("0 units in range").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                    Text("Raid empty").dsLabel(palette.text2, in: palette)
+                    Text("0 units in range").font(palette.mono(9)).foregroundStyle(palette.faint)
                 }
                 .frame(width: size.width, height: size.height)
             } else if ctx.sizeClass == .strip {
@@ -84,8 +86,8 @@ struct RaidFramesView: View {
         }
         return ZStack(alignment: .topLeading) {
             HStack(spacing: DS.space(2)) {
-                Text("Raid").dsLabel(DS.text)
-                Rectangle().fill(DS.line).frame(width: DS.hairline, height: 10)
+                Text("Raid").dsLabel(palette.text, in: palette)
+                Rectangle().fill(palette.line).frame(width: DS.hairline, height: 10)
                 summaryBlock(RF.summary(units), vertical: false)
                 Spacer(minLength: 0)
             }
@@ -100,12 +102,12 @@ struct RaidFramesView: View {
         return ZStack(alignment: .topLeading) {
             ForEach(Array(plan.headers.enumerated()), id: \.offset) { _, h in
                 HStack(spacing: DS.space(1)) {
-                    Text(h.name).dsLabel(DS.textDim, size: 9).lineLimit(1).truncationMode(.tail)
+                    Text(h.name).dsLabel(palette.text2, size: 9, in: palette).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
-                    Text("\(h.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                    Text("\(h.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                 }
                 .frame(width: h.rect.width, height: h.rect.height - 4, alignment: .leading)
-                .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline) }
                 .offset(x: h.rect.minX, y: h.rect.minY)
             }
             ForEach(plan.cells, id: \.member) { cell in
@@ -119,10 +121,10 @@ struct RaidFramesView: View {
             }
             if let r = plan.overflowRect, plan.overflow > 0 {
                 Text("+\(plan.overflow)")
-                    .font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textDim)
+                    .font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.text2)
                     .frame(width: r.width, height: r.height)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                        .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
+                        .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
                     .help("\(plan.overflow) more droids")
                     .offset(x: r.minX, y: r.minY)
             }
@@ -131,23 +133,23 @@ struct RaidFramesView: View {
 
     private func summaryBlock(_ s: RF.Summary, vertical: Bool) -> some View {
         let items: [(String, Int, Color)] = [
-            ("Agr", s.aggro, s.aggro > 0 ? DS.accent : DS.textFaint),
-            ("Dn", s.down, s.down > 0 ? DS.status(.error) : DS.textFaint),
-            ("Cst", s.casting, DS.textDim),
-            ("Clr", s.clear, DS.textDim),
+            ("Agr", s.aggro, s.aggro > 0 ? palette.accent : palette.faint),
+            ("Dn", s.down, s.down > 0 ? palette.status(.error) : palette.faint),
+            ("Cst", s.casting, palette.text2),
+            ("Clr", s.clear, palette.text2),
         ]
         let shown = ctx.sizeClass == .compact || ctx.sizeClass == .column ? Array(items.prefix(2)) : items
         return Group {
             if vertical {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Raid · \(s.total)").dsLabel(DS.text, size: 9)
+                    Text("Raid · \(s.total)").dsLabel(palette.text, size: 9, in: palette)
                     HStack(spacing: DS.space(2)) {
                         ForEach(shown, id: \.0) { item in stat(item) }
                     }
                 }
             } else {
                 HStack(spacing: DS.space(2)) {
-                    Text("\(s.total)").font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textDim)
+                    Text("\(s.total)").font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.text2)
                     ForEach(shown, id: \.0) { item in stat(item) }
                 }
             }
@@ -156,8 +158,8 @@ struct RaidFramesView: View {
 
     private func stat(_ item: (String, Int, Color)) -> some View {
         HStack(spacing: 3) {
-            Text(item.0).dsLabel(DS.textFaint, size: 8)
-            Text("\(item.1)").font(DS.mono(9)).monospacedDigit().foregroundStyle(item.2)
+            Text(item.0).dsLabel(palette.faint, size: 8, in: palette)
+            Text("\(item.1)").font(palette.mono(9)).monospacedDigit().foregroundStyle(item.2)
         }
         .lineLimit(1)
         .fixedSize()
@@ -166,6 +168,7 @@ struct RaidFramesView: View {
 
 /// One unit frame: the health bar fills the body, names sit on top, mana runs underneath.
 struct RaidUnitFrame: View {
+    @Environment(\.modePalette) private var palette
     let unit: RaidFramesLayout.Unit
     let maxTokens: Int
     let now: Date
@@ -181,19 +184,19 @@ struct RaidUnitFrame: View {
             let dim = down || RF.isOutOfRange(unit, now: now)
             let aggro = RF.isAggro(unit)
             ZStack(alignment: .topLeading) {
-                Rectangle().fill(hover ? DS.surface2 : DS.surface)
+                Rectangle().fill(hover ? palette.hover : palette.surface)
                     .frame(width: m.health.width, height: m.health.height).offset(x: m.health.minX, y: m.health.minY)
                 if let h = health, !down {
-                    Rectangle().fill(DS.text.opacity(0.07))
+                    Rectangle().fill(palette.text.opacity(0.07))
                         .frame(width: m.health.width * h, height: m.health.height)
                         .offset(x: m.health.minX, y: m.health.minY)
-                    Rectangle().fill(DS.status(status))
+                    Rectangle().fill(palette.status(status))
                         .frame(width: m.health.width * h, height: 2)
                         .offset(x: m.health.minX, y: m.health.maxY - 2)
                 }
                 if let r = m.resource {
-                    Rectangle().fill(DS.sunken).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
-                    Rectangle().fill(DS.textFaint)
+                    Rectangle().fill(palette.sunken).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+                    Rectangle().fill(palette.faint)
                         .frame(width: r.width * RF.resource(tokens: unit.tokens, maxTokens: maxTokens), height: r.height)
                         .offset(x: r.minX, y: r.minY)
                 }
@@ -203,7 +206,7 @@ struct RaidUnitFrame: View {
                             RaidWorkingArc(reduceMotion: reduceMotion).frame(width: 7, height: 7)
                         }
                         Text(RF.truncate(unit.title, maxChars: m.maxNameChars - (status == .working && m.density != .micro ? 2 : 0)))
-                            .font(DS.mono(m.fontSize)).foregroundStyle(dim ? DS.textFaint : DS.text)
+                            .font(palette.mono(m.fontSize)).foregroundStyle(dim ? palette.faint : palette.text)
                             .lineLimit(1)
                     }
                     .frame(width: m.name.width, height: m.name.height, alignment: .leading)
@@ -211,35 +214,35 @@ struct RaidUnitFrame: View {
                 }
                 if m.badge.width > 0 {
                     Text(RF.badge(unit, now: now))
-                        .font(DS.mono(m.fontSize - 1)).tracking(0.6).monospacedDigit()
-                        .foregroundStyle(aggro ? DS.accent : down ? DS.status(.error) : DS.textDim)
+                        .font(palette.mono(m.fontSize - 1)).tracking(0.6).monospacedDigit()
+                        .foregroundStyle(aggro ? palette.accent : down ? palette.status(.error) : palette.text2)
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(width: m.badge.width, height: m.badge.height, alignment: .trailing)
                         .offset(x: m.badge.minX, y: m.badge.minY)
                 }
                 if let d = m.detail, m.maxDetailChars > 0 {
                     Text(RF.truncate(RF.detail(unit, now: now), maxChars: m.maxDetailChars))
-                        .font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint).lineLimit(1)
+                        .font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint).lineLimit(1)
                         .frame(width: d.width, height: d.height, alignment: .leading)
                         .offset(x: d.minX, y: d.minY)
                 }
                 let debuffs = Array(RF.debuffs(unit, now: now).prefix(m.maxDebuffs))
                 ForEach(Array(debuffs.enumerated()), id: \.offset) { i, deb in
                     let r = m.debuffRect(i)
-                    Text(deb.glyph).font(DS.mono(6)).foregroundStyle(deb == .crashed ? DS.status(.error) : DS.textDim)
+                    Text(deb.glyph).font(palette.mono(6)).foregroundStyle(deb == .crashed ? palette.status(.error) : palette.text2)
                         .frame(width: r.width, height: r.height)
                         .overlay(RoundedRectangle(cornerRadius: 1)
-                            .strokeBorder(deb == .crashed ? DS.status(.error) : DS.line, lineWidth: DS.hairline))
+                            .strokeBorder(deb == .crashed ? palette.status(.error) : palette.line, lineWidth: DS.hairline))
                         .help(deb.label)
                         .offset(x: r.minX, y: r.minY)
                 }
                 if m.density == .micro {
-                    Circle().fill(DS.status(status)).frame(width: 4, height: 4)
+                    Circle().fill(palette.status(status)).frame(width: 4, height: 4)
                         .offset(x: geo.size.width - 7, y: 3)
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                .strokeBorder(aggro ? DS.accent : (hover ? DS.lineStrong : DS.line),
+                .strokeBorder(aggro ? palette.accent : (hover ? palette.lineStrong : palette.line),
                               lineWidth: aggro ? DS.Stroke.emphasis : DS.hairline))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
         }
@@ -249,14 +252,15 @@ struct RaidUnitFrame: View {
 
 /// The one allowed loop: a 1pt arc that turns once every 2.8s while a droid works.
 struct RaidWorkingArc: View {
+    @Environment(\.modePalette) private var palette
     let reduceMotion: Bool
     @State private var spin = false
 
     var body: some View {
         ZStack {
-            Circle().strokeBorder(DS.line, lineWidth: DS.hairline)
+            Circle().strokeBorder(palette.line, lineWidth: DS.hairline)
             Circle().trim(from: 0, to: 0.3)
-                .stroke(DS.status(.working), style: StrokeStyle(lineWidth: 1, lineCap: .butt))
+                .stroke(palette.status(.working), style: StrokeStyle(lineWidth: 1, lineCap: .butt))
                 .rotationEffect(.degrees(spin ? 360 : 0))
         }
         .onAppear {

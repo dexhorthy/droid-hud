@@ -12,6 +12,8 @@ enum PartyMode {
 private typealias PL = PartyLayout
 
 struct PartyView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     private var ordered: [ModeDroid] {
@@ -23,7 +25,7 @@ struct PartyView: View {
         let party = Array(all.prefix(PL.partySize))
         let box = Array(all.dropFirst(PL.partySize))
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             switch ctx.sizeClass {
             case .strip: strip(party, box: box)
             case .compact: compact(party, box: box)
@@ -84,7 +86,7 @@ struct PartyView: View {
             }
             Spacer(minLength: 0)
             if !box.isEmpty {
-                Text("Box · \(box.count)").dsLabel(DS.textFaint, size: 8)
+                Text("Box · \(box.count)").dsLabel(palette.faint, size: 8, in: palette)
             }
         }
         .padding(DS.space(2))
@@ -93,22 +95,22 @@ struct PartyView: View {
     private func strip(_ party: [ModeDroid], box: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Party").dsLabel(DS.text, size: 9)
-                Text("\(party.count)/\(PL.partySize)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text("Party").dsLabel(palette.text, size: 9, in: palette)
+                Text("\(party.count)/\(PL.partySize)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
             }
             .fixedSize()
             if party.isEmpty {
-                Text("No droids in your party yet").dsLabel(DS.textFaint, size: 9)
+                Text("No droids in your party yet").dsLabel(palette.faint, size: 9, in: palette)
             }
             ForEach(party) { d in
                 PartyStripChip(droid: d, ctx: ctx)
             }
             Spacer(minLength: 0)
             if !box.isEmpty {
-                Text("Box +\(box.count)").dsLabel(DS.textDim, size: 9)
+                Text("Box +\(box.count)").dsLabel(palette.text2, size: 9, in: palette)
                     .padding(.horizontal, DS.space(2)).frame(maxHeight: .infinity)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                        .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
+                        .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
                     .help(box.map(\.title).prefix(12).joined(separator: "\n"))
                     .fixedSize(horizontal: true, vertical: false)
             }
@@ -118,10 +120,10 @@ struct PartyView: View {
 
     private func header(count: Int) -> some View {
         HStack(spacing: DS.space(2)) {
-            Text("Party").dsLabel(DS.text)
-            Text("\(count)/\(PL.partySize)").font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
+            Text("Party").dsLabel(palette.text, in: palette)
+            Text("\(count)/\(PL.partySize)").font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.faint)
             Spacer(minLength: 0)
-            Text("\(ctx.droids.count) caught").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+            Text("\(ctx.droids.count) caught").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                 .lineLimit(1)
         }
     }
@@ -129,7 +131,7 @@ struct PartyView: View {
     private var emptyParty: some View {
         VStack(spacing: DS.space(2)) {
             PartySpriteView(seed: "empty", status: .idle).frame(width: 28, height: 28).opacity(0.5)
-            Text("No droids in your party yet").dsLabel(DS.textFaint, size: 9)
+            Text("No droids in your party yet").dsLabel(palette.faint, size: 9, in: palette)
         }
         .frame(maxWidth: .infinity)
     }
@@ -139,6 +141,7 @@ struct PartyView: View {
 
 /// The 7x7 creature sprite, drawn as flat squares. Asleep members close their eyes.
 struct PartySpriteView: View {
+    @Environment(\.modePalette) private var palette
     let seed: String
     let status: ModeStatus
 
@@ -154,19 +157,19 @@ struct PartySpriteView: View {
                     body.addRect(CGRect(x: ox + CGFloat(x) * cell, y: oy + CGFloat(y) * cell, width: cell, height: cell))
                 }
             }
-            let ink: Color = status == .done || status == .idle ? DS.textFaint : DS.textDim
+            let ink: Color = status == .done || status == .idle ? palette.faint : palette.text2
             gc.fill(body, with: .color(ink))
             if status == .waiting {
                 // Closed eyes: fill the eye holes and draw a dark lid line through them.
                 for (x, y) in s.eyes {
                     let r = CGRect(x: ox + CGFloat(x) * cell, y: oy + CGFloat(y) * cell, width: cell, height: cell)
                     gc.fill(Path(r), with: .color(ink))
-                    gc.fill(Path(CGRect(x: r.minX, y: r.midY - 0.5, width: r.width, height: 1)), with: .color(DS.bg))
+                    gc.fill(Path(CGRect(x: r.minX, y: r.midY - 0.5, width: r.width, height: 1)), with: .color(palette.bg))
                 }
             } else if status == .error {
                 for (x, y) in s.eyes {
                     let r = CGRect(x: ox + CGFloat(x) * cell, y: oy + CGFloat(y) * cell, width: cell, height: cell)
-                    gc.fill(Path(r), with: .color(DS.status(.error)))
+                    gc.fill(Path(r), with: .color(palette.status(.error)))
                 }
             }
         }
@@ -175,14 +178,15 @@ struct PartySpriteView: View {
 
 /// Condition tag: SLP needs you (orange), PSN is an error, the rest are quiet.
 struct PartyConditionTag: View {
+    @Environment(\.modePalette) private var palette
     let status: ModeStatus
     var body: some View {
         let c = PL.condition(status: status.rawValue)
-        let color: Color = status == .waiting ? DS.accent : (status == .error ? DS.status(.error) : DS.textDim)
-        Text(c.tag).font(DS.mono(8)).tracking(0.8)
-            .foregroundStyle(status == .waiting ? DS.Palette.dark.onAccent : color)
+        let color: Color = status == .waiting ? palette.accent : (status == .error ? palette.status(.error) : palette.text2)
+        Text(c.tag).font(palette.mono(8)).tracking(0.8)
+            .foregroundStyle(status == .waiting ? palette.onAccent : color)
             .padding(.horizontal, 3).padding(.vertical, 1)
-            .background(status == .waiting ? DS.accent : (status == .error ? DS.status(.error).opacity(0.12) : .clear),
+            .background(status == .waiting ? palette.accent : (status == .error ? palette.status(.error).opacity(0.12) : .clear),
                         in: RoundedRectangle(cornerRadius: DS.Radius.xs))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs)
                 .strokeBorder(status == .waiting ? .clear : color.opacity(0.6), lineWidth: DS.hairline))
@@ -193,34 +197,37 @@ struct PartyConditionTag: View {
 
 /// HP bar: neutral fill with a 2pt status line, "HP 42/100" when there is room.
 struct PartyHPBar: View {
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid
     var showNumbers = true
 
     var body: some View {
         let hp = droid.status == .done ? 100 : PL.hp(progress: droid.progress)
         HStack(spacing: DS.space(1)) {
-            Text("HP").font(DS.mono(8)).foregroundStyle(DS.textFaint)
+            Text("HP").font(palette.mono(8)).foregroundStyle(palette.faint)
             GeometryReader { geo in
                 let f = geo.size.width * CGFloat(hp ?? 0) / 100
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(DS.sunken)
-                    Rectangle().fill(DS.textDim.opacity(0.45)).frame(width: f)
-                    Rectangle().fill(DS.status(droid.status)).frame(width: f, height: 2)
+                    Rectangle().fill(palette.sunken)
+                    Rectangle().fill(palette.text2.opacity(0.45)).frame(width: f)
+                    Rectangle().fill(palette.status(droid.status)).frame(width: f, height: 2)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xs))
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.hairline))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.hairline))
             }
             .frame(height: 6)
             if showNumbers, let hp {
-                Text("\(hp)/100").font(DS.mono(8)).monospacedDigit()
-                    .foregroundStyle(DS.textFaint).fixedSize()
+                Text("\(hp)/100").font(palette.mono(8)).monospacedDigit()
+                    .foregroundStyle(palette.faint).fixedSize()
             }
         }
     }
 }
 
 struct PartyMemberCard: View {
+
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid
     let lead: Bool
     let ctx: ModeContext
@@ -233,26 +240,26 @@ struct PartyMemberCard: View {
             PartySpriteView(seed: droid.id, status: droid.status)
                 .frame(width: 28, height: 28)
                 .padding(4)
-                .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+                .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: DS.space(1)) {
-                    Text(droid.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                    Text(droid.title).font(palette.sans(12, weight: .medium)).foregroundStyle(palette.text)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                     PartyConditionTag(status: droid.status)
                 }
                 HStack(spacing: DS.space(2)) {
-                    Text("Lv\(lv)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                    Text("Lv\(lv)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
                     if droid.tokens != nil {
-                        Text(PL.tokenLabel(droid.tokens) + " tok").font(DS.mono(9)).monospacedDigit()
-                            .foregroundStyle(DS.textFaint)
+                        Text(PL.tokenLabel(droid.tokens) + " tok").font(palette.mono(9)).monospacedDigit()
+                            .foregroundStyle(palette.faint)
                     }
                     Spacer(minLength: 0)
                 }
                 .lineLimit(1)
                 PartyHPBar(droid: droid)
                 GeometryReader { geo in
-                    Rectangle().fill(DS.lineStrong).frame(width: geo.size.width * exp, height: 1)
+                    Rectangle().fill(palette.lineStrong).frame(width: geo.size.width * exp, height: 1)
                 }
                 .frame(height: 1)
                 .help("EXP to Lv\(lv + 1)")
@@ -260,9 +267,9 @@ struct PartyMemberCard: View {
         }
         .padding(DS.space(2))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hover ? DS.surface2 : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
+        .background(hover ? palette.hover : palette.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg)
-            .strokeBorder(droid.status == .waiting ? DS.accent : (lead || hover ? DS.lineStrong : DS.line),
+            .strokeBorder(droid.status == .waiting ? palette.accent : (lead || hover ? palette.lineStrong : palette.line),
                           lineWidth: droid.status == .waiting || lead ? DS.Stroke.emphasis : DS.hairline))
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
@@ -272,15 +279,19 @@ struct PartyMemberCard: View {
 }
 
 struct PartyEmptySlot: View {
+
+    @Environment(\.modePalette) private var palette
     var body: some View {
         RoundedRectangle(cornerRadius: DS.Radius.lg)
-            .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3]))
-            .overlay(Text("Empty").dsLabel(DS.textFaint, size: 8))
+            .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3]))
+            .overlay(Text("Empty").dsLabel(palette.faint, size: 8, in: palette))
             .frame(maxWidth: .infinity, minHeight: 60)
     }
 }
 
 struct PartyMiniCard: View {
+
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid
     let ctx: ModeContext
 
@@ -288,21 +299,21 @@ struct PartyMiniCard: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 PartySpriteView(seed: droid.id, status: droid.status).frame(width: 14, height: 14)
-                Text(droid.title).font(DS.mono(9)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(droid.title).font(palette.mono(9)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
             }
             HStack(spacing: 4) {
-                Text("Lv\(PL.level(startedAt: droid.startedAt, now: ctx.now))").font(DS.mono(8)).monospacedDigit()
-                    .foregroundStyle(DS.textFaint)
+                Text("Lv\(PL.level(startedAt: droid.startedAt, now: ctx.now))").font(palette.mono(8)).monospacedDigit()
+                    .foregroundStyle(palette.faint)
                 Spacer(minLength: 0)
                 PartyConditionTag(status: droid.status)
             }
             PartyHPBar(droid: droid, showNumbers: false)
         }
         .padding(5)
-        .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.md)
-            .strokeBorder(droid.status == .waiting ? DS.accent : DS.line, lineWidth: DS.hairline))
+            .strokeBorder(droid.status == .waiting ? palette.accent : palette.line, lineWidth: DS.hairline))
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
         .help("\(droid.title) · \(droid.status.label)")
@@ -310,6 +321,8 @@ struct PartyMiniCard: View {
 }
 
 struct PartyStripChip: View {
+
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid
     let ctx: ModeContext
 
@@ -318,7 +331,7 @@ struct PartyStripChip: View {
             PartySpriteView(seed: droid.id, status: droid.status).frame(width: 21, height: 21)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text(droid.title).font(DS.mono(9)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                    Text(droid.title).font(palette.mono(9)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
                     PartyConditionTag(status: droid.status)
                 }
                 PartyHPBar(droid: droid, showNumbers: false)
@@ -326,9 +339,9 @@ struct PartyStripChip: View {
         }
         .padding(.horizontal, 6)
         .frame(maxWidth: 150, maxHeight: .infinity)
-        .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.md)
-            .strokeBorder(droid.status == .waiting ? DS.accent : DS.line, lineWidth: DS.hairline))
+            .strokeBorder(droid.status == .waiting ? palette.accent : palette.line, lineWidth: DS.hairline))
         .contentShape(Rectangle())
         .onTapGesture { ctx.open(droid.id) }
         .help("\(droid.title) · \(droid.status.label)")
@@ -337,6 +350,7 @@ struct PartyStripChip: View {
 
 /// Everyone past the first six, as small sprites in a box; overflow collapses into "+N".
 struct PartyBox: View {
+    @Environment(\.modePalette) private var palette
     let droids: [ModeDroid]
     let ctx: ModeContext
     let chip: CGFloat
@@ -344,9 +358,9 @@ struct PartyBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.space(1)) {
             HStack {
-                Text("Box").dsLabel(DS.textDim, size: 9)
+                Text("Box").dsLabel(palette.text2, size: 9, in: palette)
                 Spacer()
-                Text("\(droids.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text("\(droids.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
             }
             GeometryReader { geo in
                 let gap: CGFloat = 4
@@ -360,7 +374,7 @@ struct PartyBox: View {
                             .padding(3)
                             .frame(width: chip, height: chip)
                             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                                .strokeBorder(d.status == .waiting ? DS.accent : DS.line, lineWidth: DS.hairline))
+                                .strokeBorder(d.status == .waiting ? palette.accent : palette.line, lineWidth: DS.hairline))
                             .contentShape(Rectangle())
                             .onTapGesture { ctx.open(d.id) }
                             .help("\(d.title) · \(d.status.label)")
@@ -368,37 +382,38 @@ struct PartyBox: View {
                     }
                     if split.boxed > 0 {
                         let k = shown
-                        Text("+\(droids.count - shown)").font(DS.mono(8)).monospacedDigit().foregroundStyle(DS.textDim)
+                        Text("+\(droids.count - shown)").font(palette.mono(8)).monospacedDigit().foregroundStyle(palette.text2)
                             .frame(width: chip, height: chip)
                             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                                .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
+                                .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
                             .offset(x: CGFloat(k % cols) * (chip + gap), y: CGFloat(k / cols) * (chip + gap))
                     }
                     if droids.isEmpty {
-                        Text("Empty").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                        Text("Empty").font(palette.mono(9)).foregroundStyle(palette.faint)
                     }
                 }
             }
         }
         .padding(DS.space(2))
-        .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(DS.line, lineWidth: DS.hairline))
+        .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(palette.line, lineWidth: DS.hairline))
     }
 }
 
 /// The dialogue box at the bottom of a party screen.
 struct PartyMessageBox: View {
+    @Environment(\.modePalette) private var palette
     let text: String
     let urgent: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.space(2)) {
-            Text(text).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(2)
+            Text(text).font(palette.mono(10)).foregroundStyle(palette.text).lineLimit(2)
             Spacer(minLength: 0)
             Image(systemName: "arrowtriangle.down").font(.system(size: 7, weight: .light))
-                .foregroundStyle(urgent ? DS.accent : DS.textFaint)
+                .foregroundStyle(urgent ? palette.accent : palette.faint)
         }
-        .dsCard(DS.Palette.dark, radius: DS.Radius.lg, padding: DS.space(3))
+        .dsCard(palette, radius: DS.Radius.lg, padding: DS.space(3))
     }
 }
 
