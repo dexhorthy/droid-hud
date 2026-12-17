@@ -18,6 +18,7 @@ enum ModeRegistry {
         StackMode.descriptor,
         StarMapMode.descriptor,
         StripMode.descriptor,
+        SubwayMode.descriptor,
         TargetingMode.descriptor,
         TickerMode.descriptor,
         TimingTowerMode.descriptor,
