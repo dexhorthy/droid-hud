@@ -12,6 +12,7 @@ enum ModeRegistry {
         PetsMode.descriptor,
         RaidFramesMode.descriptor,
         ScoreboardMode.descriptor,
+        SequencerMode.descriptor,
         SkylineMode.descriptor,
         StackMode.descriptor,
         StarMapMode.descriptor,
