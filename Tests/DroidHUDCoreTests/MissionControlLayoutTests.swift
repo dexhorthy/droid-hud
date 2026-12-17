@@ -44,16 +44,37 @@ final class MissionControlLayoutTests: XCTestCase {
         XCTAssertEqual(t["g"], "Ratio 3:2 tests")
     }
 
-    func testRowsPerStationFitsTheHeight() {
-        let st = L.stations((0..<6).flatMap { w in (0..<4).map { d("\(w)-\($0)", .idle, ws: "w\(w)") } })
-        // 6 stations x (26 header + 10 gap) = 216 with no rows; each row 19.
-        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 216 + 6 * 19, header: 26, row: 19, gap: 10), 0)
-        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 216 + 6 * 2 * 19, header: 26, row: 19, gap: 10), 1)
-        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 10_000, header: 26, row: 19, gap: 10), 3)
-        XCTAssertEqual(L.rowsPerStation(st, columns: 2, height: 3 * (36 + 4 * 19), header: 26, row: 19, gap: 10), 3)
-        XCTAssertEqual(L.rowsPerStation([], columns: 1, height: 100, header: 26, row: 19, gap: 10), 0)
+    func testRowsAreSharedOutTopFirstAndFoldedStationsCostOneLine() {
+        let st = L.stations((0..<6).flatMap { w in (0..<4).map { d("\(w)-\($0)", .working, ws: "w\(w)") } })
+        func rows(_ h: Double, cols: Int = 1, _ s: [L.Station]? = nil) -> [Int] {
+            L.rows(s ?? st, columns: cols, height: h, header: 26, row: 19, gap: 10)
+        }
+        // 6 folded stations x (26 header + 10 gap) = 216; a first row costs 2 x 19 (the droid and "+N").
+        XCTAssertEqual(rows(216), [0, 0, 0, 0, 0, 0])
+        XCTAssertEqual(rows(216 + 2 * 38), [1, 1, 0, 0, 0, 0])
+        XCTAssertEqual(rows(216 + 6 * 38 + 19), [2, 1, 1, 1, 1, 1], "the next round starts at the top")
+        XCTAssertEqual(rows(10_000), Array(repeating: 3, count: 6))
+        XCTAssertEqual(rows(3 * (36 + 4 * 19), cols: 2), Array(repeating: 3, count: 6))
+        XCTAssertEqual(rows(100, []), [])
         // A station with one droid needs no "+N" row.
-        XCTAssertEqual(L.rowsPerStation(L.stations([d("a", .idle, ws: "w")]), columns: 1, height: 26 + 10 + 19, header: 26, row: 19, gap: 10), 3)
+        XCTAssertEqual(rows(26 + 10 + 19, L.stations([d("a", .idle, ws: "w")])), [1])
+        XCTAssertEqual(L.stationsHeight(st, rows: [0, 0, 0, 0, 0, 0], columns: 1, header: 26, row: 19, gap: 10), 216)
+    }
+
+    func testNoGoDroidsAreListedEvenPastTheHeight() {
+        let st = L.stations([d("a", .working, ws: "a"), d("b", .working, ws: "a"),
+                             d("e1", .error, ws: "z"), d("e2", .error, ws: "z"), d("g", .working, ws: "z")])
+        XCTAssertEqual(st.map(\.name), ["z", "a"])
+        XCTAssertEqual(L.rows(st, columns: 1, height: 0, header: 26, row: 19, gap: 10), [2, 0])
+    }
+
+    func testListingWithoutPinnedDroidsStillCountsThem() {
+        let st = L.stations([d("h", .waiting, ws: "w"), d("g", .working, ws: "w"), d("s", .done, ws: "w")])[0]
+        let rest = st.listing(without: ["h"])
+        XCTAssertEqual(rest.droids.map(\.id), ["g", "s"])
+        XCTAssertEqual(rest.poll, .hold)
+        XCTAssertEqual(rest.tally.map(\.poll), [.hold, .go, .safed])
+        XCTAssertEqual(rest.tally.map(\.count), [1, 1, 1])
     }
 
     func testSeededLoopUsesRealTimestampsNewestFirst() {

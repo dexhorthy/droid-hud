@@ -5,7 +5,7 @@ import SwiftUI
 /// - Position: needs-you droids first (the attention slot, only when something holds), then stations top
 ///   to bottom by call, then the flight loop, newest first.
 /// - Size: one type scale. 13pt station names, 12pt droid titles, 10pt mono for calls and times.
-/// - Colour: the call colour on the call word and the droid's dot; orange only for HOLD.
+/// - Colour: the call colour on the call word, the droid's dot and a folded station's counts; orange only for HOLD.
 /// - Motion: none on a timer; a new loop line fades in when a status change arrives.
 enum MissionControlMode {
     static let descriptor = ModeDescriptor(
@@ -68,8 +68,8 @@ struct MissionControlView: View {
         // Stations get their rows with room kept for a short loop; the loop then takes whatever is left.
         let minLoop = min(events.count, 3)
         let reserved = minLoop > 0 ? Self.loopHeader + CGFloat(minLoop) * Self.loopRow : 0
-        let rows = MCLayout.rowsPerStation(active, columns: cols, height: Double(inner - reserved - idleHeight),
-                                           header: Double(Self.stationHeader), row: Double(Self.row), gap: Double(Self.stationGap))
+        let rows = MCLayout.rows(active, columns: cols, height: Double(inner - reserved - idleHeight),
+                                 header: Double(Self.stationHeader), row: Double(Self.row), gap: Double(Self.stationGap))
         let used = CGFloat(MCLayout.stationsHeight(active, rows: rows, columns: cols, header: Double(Self.stationHeader),
                                                    row: Double(Self.row), gap: Double(Self.stationGap))) + idleHeight
         let stationsHeight = max(0, min(used, inner - reserved))
@@ -102,8 +102,8 @@ struct MissionControlView: View {
                 VStack(alignment: .leading, spacing: Self.stationGap) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.space(4), alignment: .top), count: cols),
                               alignment: .leading, spacing: Self.stationGap) {
-                        ForEach(active, id: \.id) { st in
-                            MCStation(station: st, titles: titles, rows: rows, ctx: ctx, hovered: $hovered)
+                        ForEach(Array(zip(active, rows)), id: \.0.id) { st, n in
+                            MCStation(station: st, titles: titles, rows: n, ctx: ctx, hovered: $hovered)
                         }
                     }
                     // Stations with nothing going on fold to one quiet line each.
@@ -212,6 +212,32 @@ struct MCStation: View {
         let st = station
         let shown = Array(st.droids.prefix(rows))
         let hidden = st.droids.count - shown.count
+        if shown.isEmpty {
+            folded(st)
+        } else {
+            listed(st, shown: shown, hidden: hidden)
+        }
+    }
+
+    /// One line: the name, then how many droids hold each call.
+    private func folded(_ st: MCLayout.Station) -> some View {
+        HStack(spacing: DS.space(2)) {
+            Text(st.name).font(pal.sans(13, weight: .medium)).foregroundStyle(st.workstream == nil ? pal.text2 : pal.text)
+                .lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            HStack(spacing: DS.space(1)) {
+                ForEach(st.tally, id: \.poll) { t in
+                    Text("\(t.count) \(t.poll.word)").font(pal.mono(10)).foregroundStyle(callColour(t.poll, pal))
+                }
+            }
+            .fixedSize()
+        }
+        .frame(height: 22)
+        .padding(.bottom, 4)
+        .help((st.pinned + st.droids).map { titles[$0.id] ?? $0.title }.joined(separator: "\n"))
+    }
+
+    private func listed(_ st: MCLayout.Station, shown: [ModeDroid], hidden: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DS.space(2)) {
                 Text(st.name).font(pal.sans(13, weight: .medium)).foregroundStyle(st.workstream == nil ? pal.text2 : pal.text)

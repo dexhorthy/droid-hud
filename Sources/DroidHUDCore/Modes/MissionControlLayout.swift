@@ -7,8 +7,10 @@ import Foundation
 ///   Stations are ordered by their call (HOLD, NO-GO, GO, STBY, SAFED), then by name.
 /// - A call is a state: HOLD is a droid waiting on you (the only orange), NO-GO an error, GO working,
 ///   STBY idle, SAFED done. A station's call is its most urgent droid's.
-/// - Rows under a station are its droids, most urgent first, then most recently active; a station shows
-///   as many as fit (at most three) and folds the rest into "+N".
+/// - Rows under a station are its droids, most urgent first, then most recently active. Rows are shared out
+///   one per station per round, top station first, up to three each; the rest fold into "+N". A NO-GO droid
+///   is always listed. A station with no room for rows folds to one line: its name and how many droids
+///   hold each call, in the call colours.
 /// - The flight loop is a log of status changes, newest first, each stamped with the clock time it
 ///   happened. Changes seen between two snapshots are stamped when they were seen. Before any change is
 ///   seen, the loop is seeded from the droids' own timestamps: when a working droid started, and when any
@@ -59,15 +61,22 @@ public enum MissionControlLayout {
         public let poll: Poll
         /// Members, most urgent first, then most recently active.
         public let droids: [ModeDroid]
+        /// Members listed elsewhere (the attention slot); counted, not listed.
+        public var pinned: [ModeDroid] = []
 
         public var name: String { workstream ?? MissionControlLayout.unassigned }
 
         /// The same station listing only droids not in `ids`; its call still counts every droid.
         public func listing(without ids: Set<String>) -> Station {
-            Station(workstream: workstream, poll: poll, droids: droids.filter { !ids.contains($0.id) })
+            Station(workstream: workstream, poll: poll, droids: droids.filter { !ids.contains($0.id) },
+                    pinned: pinned + droids.filter { ids.contains($0.id) })
         }
         public var id: String { workstream.map { "ws:" + $0 } ?? "unassigned" }
-        public func count(_ p: Poll) -> Int { droids.filter { Poll($0.status) == p }.count }
+        public func count(_ p: Poll) -> Int { (pinned + droids).filter { Poll($0.status) == p }.count }
+        /// Every member counted by call, most urgent call first; calls nobody holds are left out.
+        public var tally: [(poll: Poll, count: Int)] {
+            Poll.allCases.compactMap { p in let n = count(p); return n > 0 ? (p, n) : nil }
+        }
     }
 
     /// The overall call: HOLD beats NO-GO beats GO beats STBY beats SAFED.
@@ -121,25 +130,37 @@ public enum MissionControlLayout {
         return String(title[...i])
     }
 
-    /// Rows per station (0...3) that fit `height` when stations are stacked in `columns` columns.
-    /// Each station costs `header` plus `row` per shown droid, plus a row for "+N" when droids are hidden.
-    public static func rowsPerStation(_ stations: [Station], columns: Int, height: Double,
-                                      header: Double, row: Double, gap: Double) -> Int {
-        guard !stations.isEmpty else { return 0 }
-        return (0...3).reversed().first {
-            stationsHeight(stations, rows: $0, columns: columns, header: header, row: row, gap: gap) <= height
-        } ?? 0
+    /// Rows (0...3) for each station that fit `height` with stations dealt into `columns` columns. NO-GO
+    /// droids get theirs first, even past `height`; then rows go one per station per round, in station order.
+    public static func rows(_ stations: [Station], columns: Int, height: Double,
+                            header: Double, row: Double, gap: Double) -> [Int] {
+        var rows = stations.map { st in st.droids.prefix(3).filter { $0.status == .error }.count }
+        func fits(_ r: [Int]) -> Bool {
+            stationsHeight(stations, rows: r, columns: columns, header: header, row: row, gap: gap) <= height
+        }
+        var grew = true
+        while grew {
+            grew = false
+            for i in stations.indices where rows[i] < min(3, stations[i].droids.count) {
+                var next = rows
+                next[i] += 1
+                if fits(next) { rows = next; grew = true }
+            }
+        }
+        return rows
     }
 
-    /// Height of the tallest column when stations showing `rows` droids each are dealt row by row.
-    public static func stationsHeight(_ stations: [Station], rows: Int, columns: Int,
+    /// Height of the tallest column when stations showing `rows[i]` droids each are dealt row by row. A
+    /// station with rows costs `header`, a `row` per droid and one for "+N" when some are hidden; a folded
+    /// station costs only `header`.
+    public static func stationsHeight(_ stations: [Station], rows: [Int], columns: Int,
                                       header: Double, row: Double, gap: Double) -> Double {
         let cols = max(1, columns)
         var heights = Array(repeating: 0.0, count: cols)
         for (i, st) in stations.enumerated() {
-            let shown = min(rows, st.droids.count)
-            let more = st.droids.count > shown ? 1 : 0
-            heights[i % cols] += header + Double(shown + more) * row + gap
+            let shown = min(i < rows.count ? rows[i] : 0, st.droids.count)
+            let more = shown > 0 && st.droids.count > shown ? 1 : 0
+            heights[i % cols] += header + Double(shown > 0 ? shown + more : 0) * row + gap
         }
         return heights.max() ?? 0
     }
