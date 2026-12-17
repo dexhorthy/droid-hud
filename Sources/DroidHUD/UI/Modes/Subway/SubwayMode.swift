@@ -80,16 +80,26 @@ struct SubwayView: View {
 
     private var board: some View {
         GeometryReader { geo in
-            let style = SubwayStyle.for(ctx.sizeClass, size: geo.size)
+            let alerts = SubwayAlerts.items(ctx.droids)
+            let boardRows = SubwayStyle.for(ctx.sizeClass, size: geo.size).boardRows(alerts: alerts.count)
+            let boardHeight = boardRows > 0 ? SubwayAlerts.height(rows: boardRows) : 0
+            let style = SubwayStyle.for(ctx.sizeClass, size: geo.size, reserve: boardHeight)
             let map = SubwayLayout.map(trains: SubwayMode.trains(ctx.droids, now: ctx.now), size: geo.size,
                                        metrics: style.metrics)
             ZStack(alignment: .bottom) {
                 DSDotGrid(color: DS.textFaint, pitch: 16)
                 canvas(map, style: style)
-                if style.footer > 0 {
-                    SubwayFooter(hovered: hoverID.flatMap { droidsByID[$0] }, map: map,
-                                 compact: ctx.sizeClass == .compact || ctx.sizeClass == .column)
-                        .frame(height: style.footer)
+                VStack(spacing: 0) {
+                    if boardRows > 0 {
+                        SubwayAlerts(alerts: Array(alerts.prefix(boardRows)), total: alerts.count,
+                                     lines: map.lines, open: ctx.open)
+                            .frame(height: boardHeight)
+                    }
+                    if style.footer > 0 {
+                        SubwayFooter(hovered: hoverID.flatMap { droidsByID[$0] }, map: map,
+                                     compact: ctx.sizeClass == .compact || ctx.sizeClass == .column)
+                            .frame(height: style.footer)
+                    }
                 }
             }
         }
@@ -143,13 +153,31 @@ struct SubwayStyle {
 
     static let strip = SubwayStyle(kind: .strip, metrics: SubwayMetrics(), footer: 0, nameWidth: 0, labelSize: 9)
 
-    static func `for`(_ size: HUDSizeClass, size s: CGSize) -> SubwayStyle {
+    /// Rows of the service-alerts board under the map (regular and large only).
+    func boardRows(alerts: Int) -> Int {
+        switch kind {
+        case .regular: return min(max(alerts, 1), 4)
+        case .large: return min(max(alerts, 1), 5)
+        default: return 0
+        }
+    }
+
+    /// `reserve` is extra room under the map (the alerts board), on top of the footer.
+    static func `for`(_ size: HUDSizeClass, size s: CGSize, reserve: CGFloat = 0) -> SubwayStyle {
+        let base = forClass(size)
+        var m = base.metrics
+        m.crossEnd += reserve
+        return SubwayStyle(kind: base.kind, metrics: m, footer: base.footer, nameWidth: base.nameWidth,
+                           labelSize: base.labelSize)
+    }
+
+    private static func forClass(_ size: HUDSizeClass) -> SubwayStyle {
         switch size {
         case .column:
             return SubwayStyle(kind: .column,
                                metrics: SubwayMetrics(axis: .vertical, alongStart: 44, alongEnd: 48,
                                                       crossStart: 62, crossEnd: 14, minLineSpacing: 18,
-                                                      maxLineSpacing: 40, overhang: 18),
+                                                      maxLineSpacing: 48, overhang: 18),
                                footer: 40, nameWidth: 0, labelSize: 9)
         case .compact:
             return SubwayStyle(kind: .compact,
@@ -160,14 +188,14 @@ struct SubwayStyle {
         case .large:
             return SubwayStyle(kind: .large,
                                metrics: SubwayMetrics(axis: .horizontal, alongStart: 170, alongEnd: 28,
-                                                      crossStart: 52, crossEnd: 64, minLineSpacing: 22,
-                                                      maxLineSpacing: 64, overhang: 22, carLength: 7),
+                                                      crossStart: 44, crossEnd: 64, minLineSpacing: 22,
+                                                      maxLineSpacing: 110, overhang: 22, carLength: 7),
                                footer: 40, nameWidth: 132, labelSize: 10)
         default:
             return SubwayStyle(kind: .regular,
                                metrics: SubwayMetrics(axis: .horizontal, alongStart: 112, alongEnd: 18,
-                                                      crossStart: 44, crossEnd: 58, minLineSpacing: 20,
-                                                      maxLineSpacing: 52, overhang: 16, carLength: 5),
+                                                      crossStart: 40, crossEnd: 58, minLineSpacing: 20,
+                                                      maxLineSpacing: 96, overhang: 16, carLength: 5),
                                footer: 40, nameWidth: 78, labelSize: 9)
         }
     }
@@ -298,8 +326,12 @@ struct SubwayDrawing {
 
     private func drawOverflow(_ gc: inout GraphicsContext) {
         for o in map.overflow {
-            gc.draw(Text("+\(o.count)").font(DS.mono(9)).monospacedDigit().foregroundColor(DS.textDim),
-                    at: o.center, anchor: .center)
+            let text = gc.resolve(Text("+\(o.count)").font(DS.mono(9)).monospacedDigit().foregroundColor(DS.textDim))
+            let sz = text.measure(in: CGSize(width: 60, height: 20))
+            let box = CGRect(x: o.center.x - sz.width / 2 - 2, y: o.center.y - sz.height / 2,
+                             width: sz.width + 4, height: sz.height)
+            gc.fill(Path(roundedRect: box, cornerRadius: DS.Radius.xs), with: .color(DS.bg))
+            gc.draw(text, at: o.center, anchor: .center)
         }
     }
 }
@@ -349,6 +381,66 @@ struct SubwayCounts: View {
             }
         }
         .lineLimit(1)
+    }
+}
+
+/// A station's service-alerts board: droids holding at REVIEW (need you) and signal faults (errors).
+struct SubwayAlerts: View {
+    let alerts: [ModeDroid]
+    let total: Int
+    let lines: [SubwayLine]
+    let open: (String) -> Void
+
+    static let rowHeight: CGFloat = 24
+    static func height(rows: Int) -> CGFloat { 26 + CGFloat(rows) * rowHeight }
+
+    static func items(_ droids: [ModeDroid]) -> [ModeDroid] {
+        droids.filter { $0.status == .waiting || $0.status == .error }
+            .sorted { $0.status.urgency < $1.status.urgency }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            HStack {
+                Text("SERVICE ALERTS").dsLabel(DS.textDim, size: 9)
+                Spacer(minLength: 0)
+                if total > alerts.count { Text("+\(total - alerts.count) MORE").dsLabel(DS.textFaint, size: 8) }
+            }
+            .frame(height: 26)
+            if alerts.isEmpty {
+                Text("GOOD SERVICE ON ALL LINES").dsLabel(DS.textFaint, size: 9)
+                    .frame(height: Self.rowHeight)
+            }
+            ForEach(alerts) { d in
+                Button { open(d.id) } label: { row(d) }
+                    .buttonStyle(.plain)
+                    .help("\(d.title) · \(d.status.label)")
+            }
+        }
+        .padding(.horizontal, DS.space(3))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(DS.bg)
+    }
+
+    private func row(_ d: ModeDroid) -> some View {
+        let waiting = d.status == .waiting
+        return HStack(spacing: DS.space(2)) {
+            Text(bullet(d)).font(DS.mono(9)).foregroundStyle(DS.text)
+                .frame(width: 14, height: 14)
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.textDim, lineWidth: DS.Stroke.line))
+            Text(d.title).font(DS.sans(12)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: DS.space(1))
+            Text(waiting ? "HOLDING · NEEDS YOU" : "SIGNAL FAULT")
+                .dsLabel(waiting ? DS.accent : DS.status(.error), size: 8).lineLimit(1)
+        }
+        .frame(height: Self.rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    private func bullet(_ d: ModeDroid) -> String {
+        let key = (d.workstream ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return lines.first { $0.key == key }?.bullet ?? lines.first { $0.key == SubwayLayout.otherLineKey }?.bullet ?? "·"
     }
 }
 
