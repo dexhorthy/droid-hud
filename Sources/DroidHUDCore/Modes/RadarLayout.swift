@@ -1,0 +1,243 @@
+import Foundation
+
+/// One droid as the radar sees it: where it lives (group) and how long it has been quiet.
+public struct RadarContact: Equatable {
+    public let id: String
+    public let group: String?
+    public let lastActivity: Date?
+    public let startedAt: Date?
+
+    public init(id: String, group: String?, lastActivity: Date?, startedAt: Date?) {
+        self.id = id
+        self.group = group
+        self.lastActivity = lastActivity
+        self.startedAt = startedAt
+    }
+
+    /// Seconds since the droid last did anything, falling back to its start time.
+    /// `nil` when neither is known.
+    public func age(at now: Date) -> TimeInterval? {
+        guard let t = lastActivity ?? startedAt else { return nil }
+        return max(0, now.timeIntervalSince(t))
+    }
+}
+
+/// Logarithmic range scale: fresh activity sits near the centre, stale contacts drift out.
+public struct RadarScale: Equatable {
+    /// Range settings the scope can switch between, in seconds.
+    public static let ladder: [TimeInterval] = [5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 7 * 86_400]
+    /// Candidate ring distances; the scale shows the ones inside its range.
+    static let ringCandidates: [TimeInterval] = [60, 5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 3 * 86_400, 7 * 86_400]
+    /// Knee of the log curve: ages well under this are spread almost linearly.
+    static let knee: TimeInterval = 60
+    /// Fraction of the radius kept clear around the centre so fresh blips never sit on the hub.
+    public static let innerFraction = 0.1
+
+    public let maxAge: TimeInterval
+
+    public init(maxAge: TimeInterval) {
+        self.maxAge = max(maxAge, 1)
+    }
+
+    /// The smallest ladder step that holds every known age (the oldest step if none fits).
+    public init(fitting ages: [TimeInterval]) {
+        let oldest = ages.max() ?? 0
+        self.init(maxAge: Self.ladder.first { $0 >= oldest } ?? Self.ladder[Self.ladder.count - 1])
+    }
+
+    /// 0 at the centre to 1 at the rim. Unknown or out-of-range ages sit on the rim.
+    public func fraction(forAge age: TimeInterval?) -> Double {
+        guard let age else { return 1 }
+        let a = min(max(age, 0), maxAge)
+        let f = log1p(a / Self.knee) / log1p(maxAge / Self.knee)
+        return Self.innerFraction + (1 - Self.innerFraction) * f
+    }
+
+    /// Range rings, innermost first, always ending with the rim itself.
+    public var rings: [TimeInterval] {
+        var r = Self.ringCandidates.filter { $0 < maxAge * 0.99 && fraction(forAge: $0) > Self.innerFraction + 0.12 }
+        // Drop rings that would sit too close to their neighbour to label cleanly.
+        var kept: [TimeInterval] = []
+        for t in r where kept.last.map({ fraction(forAge: t) - fraction(forAge: $0) > 0.14 }) ?? true {
+            kept.append(t)
+        }
+        r = kept
+        if let last = r.last, fraction(forAge: maxAge) - fraction(forAge: last) < 0.14 { r.removeLast() }
+        return r + [maxAge]
+    }
+
+    /// Short mono label for an age: `now`, `45s`, `12m`, `6h`, `3d`.
+    public static func label(_ age: TimeInterval) -> String {
+        let s = Int(age.rounded())
+        if s < 5 { return "now" }
+        if s < 60 { return "\(s)s" }
+        if s < 3600 { return "\(s / 60)m" }
+        if s < 86_400 { return "\(s / 3600)h" }
+        return "\(s / 86_400)d"
+    }
+}
+
+/// A slice of the scope owned by one group (a workstream, or ungrouped droids).
+public struct RadarSector: Equatable {
+    public let name: String?
+    /// Bearings in radians, clockwise from north. `end > start`.
+    public let start: Double
+    public let end: Double
+    public var mid: Double { (start + end) / 2 }
+}
+
+/// Where a contact sits on the scope.
+public struct RadarPlot: Equatable {
+    public let id: String
+    /// Radians clockwise from north, in `0..<2π`.
+    public let bearing: Double
+    /// 0 (centre) ... 1 (rim).
+    public let range: Double
+    public let age: TimeInterval?
+}
+
+public struct RadarPicture: Equatable {
+    public let scale: RadarScale
+    public let sectors: [RadarSector]
+    public let plots: [RadarPlot]
+}
+
+public enum RadarLayout {
+    public static let twoPi = Double.pi * 2
+
+    /// Lays out every contact. Groups get sectors sized by how many droids they hold; inside a
+    /// sector droids are spread evenly in a stable, id-hashed order, so a droid keeps its
+    /// bearing while it ages outward.
+    public static func picture(_ contacts: [RadarContact], now: Date, scale: RadarScale? = nil) -> RadarPicture {
+        let ages = contacts.compactMap { $0.age(at: now) }
+        let scale = scale ?? RadarScale(fitting: ages)
+        guard !contacts.isEmpty else { return RadarPicture(scale: scale, sectors: [], plots: []) }
+
+        var groups: [String?: [RadarContact]] = [:]
+        for c in contacts { groups[c.group, default: []].append(c) }
+        // Named groups alphabetically, ungrouped last.
+        let order = groups.keys.sorted { a, b in
+            switch (a, b) {
+            case let (x?, y?): return x.localizedCaseInsensitiveCompare(y) == .orderedAscending
+            case (_?, nil): return true
+            default: return false
+            }
+        }
+        // Each sector gets one slot per droid plus a one-slot gap, so lone droids still get room.
+        let slots = order.reduce(0) { $0 + groups[$1]!.count + 1 }
+        let slot = twoPi / Double(slots)
+        // Start half a slot west of north so the first gap straddles the top label.
+        var cursor = -slot / 2
+        var sectors: [RadarSector] = []
+        var plots: [RadarPlot] = []
+        for name in order {
+            let members = groups[name]!.sorted { (hash($0.id), $0.id) < (hash($1.id), $1.id) }
+            let start = cursor + slot / 2
+            let width = slot * Double(members.count)
+            sectors.append(RadarSector(name: name, start: normalize(start), end: normalize(start) + width))
+            for (i, c) in members.enumerated() {
+                let age = c.age(at: now)
+                plots.append(RadarPlot(id: c.id,
+                                       bearing: normalize(start + slot * (Double(i) + 0.5)),
+                                       range: scale.fraction(forAge: age),
+                                       age: age))
+            }
+            cursor += width + slot
+        }
+        return RadarPicture(scale: scale, sectors: sectors, plots: plots)
+    }
+
+    /// Screen point for a bearing (clockwise from north) and range fraction.
+    public static func point(bearing: Double, range: Double, center: CGPoint, radius: CGFloat) -> CGPoint {
+        CGPoint(x: center.x + CGFloat(sin(bearing) * range) * radius,
+                y: center.y - CGFloat(cos(bearing) * range) * radius)
+    }
+
+    /// Inverse of `point`: bearing and range fraction for a screen point.
+    public static func polar(of p: CGPoint, center: CGPoint, radius: CGFloat) -> (bearing: Double, range: Double) {
+        let dx = Double(p.x - center.x), dy = Double(center.y - p.y)
+        return (normalize(atan2(dx, dy)), radius > 0 ? hypot(dx, dy) / Double(radius) : 0)
+    }
+
+    /// Bearing of the sweep beam at a moment; one full turn per `period`.
+    public static func sweepBearing(at date: Date, period: TimeInterval) -> Double {
+        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
+        return normalize(t / period * twoPi)
+    }
+
+    /// Seconds since the beam last crossed `bearing`, in `0..<period`.
+    public static func sinceSwept(bearing: Double, sweep: Double, period: TimeInterval) -> TimeInterval {
+        normalize(sweep - bearing) / twoPi * period
+    }
+
+    /// Brightness of a blip after the beam crosses it, in discrete steps (no smooth fade):
+    /// full for one `step`, then half-way for another, then back to `floor`.
+    public static func illumination(sinceSwept dt: TimeInterval, step: TimeInterval, floor: Double = 0.5) -> Double {
+        guard step > 0, dt >= 0 else { return floor }
+        if dt < step { return 1 }
+        if dt < step * 2 { return (1 + floor) / 2 }
+        return floor
+    }
+
+    /// Progress of a ping ring started when the beam crossed a blip: `0...1`, or nil once spent.
+    public static func pingPhase(sinceSwept dt: TimeInterval, duration: TimeInterval) -> Double? {
+        guard duration > 0, dt >= 0, dt < duration else { return nil }
+        return dt / duration
+    }
+
+    /// A contact pings once, on the first beam pass after it changed (its age restarts at 0),
+    /// then holds still until it changes again. Returns the ping's progress, or nil.
+    public static func entryPing(age: TimeInterval?, sinceSwept dt: TimeInterval,
+                                 period: TimeInterval, duration: TimeInterval) -> Double? {
+        guard let age, dt <= age, age < dt + period else { return nil }
+        return pingPhase(sinceSwept: dt, duration: duration)
+    }
+
+    /// Id of the nearest point within `tolerance`, if any.
+    public static func hitTest(_ points: [(id: String, point: CGPoint)], at location: CGPoint, tolerance: CGFloat) -> String? {
+        var best: (String, CGFloat)?
+        for (id, p) in points {
+            let d = CGFloat(hypot(Double(p.x - location.x), Double(p.y - location.y)))
+            if d <= tolerance, d < (best?.1 ?? .infinity) { best = (id, d) }
+        }
+        return best?.0
+    }
+
+    /// Greedy lane packing for the strip range-finder. `xs` are positions along the strip;
+    /// returns a lane index per input (same order) so blips in a lane are at least `minGap`
+    /// apart. When every lane is full, the lane with the most room is reused.
+    public static func lanes(for xs: [CGFloat], minGap: CGFloat, laneCount: Int) -> [Int] {
+        let count = max(1, laneCount)
+        var lastX = [CGFloat](repeating: -.infinity, count: count)
+        var out = [Int](repeating: 0, count: xs.count)
+        // Prefer the middle lane so a sparse strip reads as one line through the centre.
+        let preference = (0..<count).sorted { abs(Double($0) - Double(count - 1) / 2) < abs(Double($1) - Double(count - 1) / 2) }
+        for i in xs.indices.sorted(by: { (xs[$0], $0) < (xs[$1], $1) }) {
+            let x = xs[i]
+            let lane = preference.first { x - lastX[$0] >= minGap }
+                ?? (0..<count).min { lastX[$0] < lastX[$1] }!
+            out[i] = lane
+            lastX[lane] = x
+        }
+        return out
+    }
+
+    /// Angle in `0..<2π`.
+    public static func normalize(_ a: Double) -> Double {
+        let r = a.truncatingRemainder(dividingBy: twoPi)
+        return r < 0 ? r + twoPi : r
+    }
+
+    /// Compass bearing in whole degrees, `000`...`359`.
+    public static func degrees(_ bearing: Double) -> String {
+        let d = Int((normalize(bearing) * 180 / .pi).rounded()) % 360
+        return String(format: "%03d", d)
+    }
+
+    /// FNV-1a: stable across launches, unlike `Hasher`.
+    static func hash(_ s: String) -> UInt64 {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for b in s.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
+        return h
+    }
+}
