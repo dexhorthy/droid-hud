@@ -35,6 +35,7 @@ enum ModeRegistry {
         TowerMode.descriptor,
         VersusMode.descriptor,
         WeatherMode.descriptor,
+        WorldMapMode.descriptor,
         ZenMode.descriptor,
     ]
 }
