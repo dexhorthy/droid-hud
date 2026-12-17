@@ -170,6 +170,13 @@ public final class DemoWorld: @unchecked Sendable {
             let created = now - Int64(i + 2) * 5_400_000
             addSession(title: s.title, status: s.working ? .running : .idle, created: created, updated: s.working ? now - 20_000 : created + 1_800_000)
         }
+        // A completion time is what makes a view show a droid as done rather than idle.
+        for id in order where sessions[id]?.status == .idle {
+            if let s = sessions[id], !RealFleet.doneTitles.contains(s.title ?? "") {
+                sessions[id]?.completedAt = nil
+                progress[id] = 0
+            }
+        }
         if profile == .realWaiting, let id = order.first(where: { sessions[$0]?.title == RealFleet.waitingTitle }) { askQuestion(id) }
     }
 
@@ -297,8 +304,9 @@ public final class DemoWorld: @unchecked Sendable {
                 // Never reaches 1 while running; finishing sets it to 1.
                 progress[id] = min(0.97, (progress[id] ?? 0) + Double(rng.next() % 40 + 10) / 1000)
                 if !isOrchestrator && chance(calm ? 0.02 : 0.08) {
-                    s.status = .idle; s.completedAt = now
-                    progress[id] = 1
+                    // Real profiles finish a turn into idle, not done, so done counts stay at the fleet's two.
+                    s.status = .idle; s.completedAt = calm ? nil : now
+                    progress[id] = calm ? 0 : 1
                     if s.artifacts == nil, let root = s.sessionSettings?.worktree?.repoRoot,
                        let repo = Self.repos.first(where: { root.hasSuffix("/" + ($0.split(separator: "/").last.map(String.init) ?? "")) }) {
                         let n = Int(rng.next() % 9000) + 100

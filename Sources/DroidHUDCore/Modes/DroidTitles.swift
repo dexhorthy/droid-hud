@@ -89,7 +89,7 @@ public struct DroidTitles: Sendable {
 public enum DemoProfile: String, CaseIterable, Sendable {
     /// The original demo: a busy mix with prompts and an error.
     case story
-    /// Shaped like Dexter's real fleet on a calm day: 26 droids, 12 working, 14 idle, nobody waiting,
+    /// Shaped like Dexter's real fleet on a calm day: 26 droids, 12 working, 12 idle, 2 done, nobody waiting,
     /// 6 workstreams whose droid titles share a long prefix.
     case real
     /// `real` with one droid waiting on you.
@@ -151,6 +151,11 @@ public enum RealFleet {
     public static let standalone: [(title: String, working: Bool)] = [
         ("Investigate the p99 latency spike on /search", false),
     ]
+    /// The only finished droids. Every other non-working droid is idle (no completion time), as in the live fleet.
+    public static let doneTitles: Set<String> = [
+        "Mobile 4.2: release notes and store screenshots",
+        "Investigate the p99 latency spike on /search",
+    ]
     /// The droid that waits on you in `DemoProfile.realWaiting`.
     public static let waitingTitle = "Payments v3: ledger backfill for EU accounts"
 }
@@ -161,13 +166,14 @@ extension ModeDroid {
         var out: [ModeDroid] = []
         func add(_ title: String, working: Bool, workstream: String?) {
             let i = out.count
-            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting : (working ? .working : .idle)
+            let done = !working && RealFleet.doneTitles.contains(title)
+            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting : (working ? .working : (done ? .done : .idle))
             out.append(ModeDroid(
                 id: String(format: "real-%02d", i + 1), title: title, status: status, workstream: workstream,
                 machine: i % 3 == 0 ? "factory-cloud-1" : "dex-macbook-pro",
                 startedAt: demoNow.addingTimeInterval(-Double(1_800 + (i * 1_291) % 10_800)),
                 lastActivity: demoNow.addingTimeInterval(-Double(working ? (i * 37) % 120 : 900 + (i * 613) % 7_200)),
-                progress: working ? Double(20 + (i * 29) % 70) / 100 : nil,
+                progress: working ? Double(20 + (i * 29) % 70) / 100 : (done ? 1 : nil),
                 tokens: 40_000 + (i * 7_919) % 900_000))
         }
         for ws in RealFleet.workstreams {

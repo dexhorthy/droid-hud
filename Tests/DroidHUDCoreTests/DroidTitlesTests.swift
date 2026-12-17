@@ -55,7 +55,8 @@ final class DroidTitlesTests: XCTestCase {
         let fleet = ModeDroid.realFleet()
         XCTAssertEqual(fleet.count, 26)
         XCTAssertEqual(fleet.filter { $0.status == .working }.count, 12)
-        XCTAssertEqual(fleet.filter { $0.status == .idle }.count, 14)
+        XCTAssertEqual(fleet.filter { $0.status == .idle }.count, 12)
+        XCTAssertEqual(fleet.filter { $0.status == .done }.count, 2)
         XCTAssertEqual(fleet.filter { $0.status == .waiting }.count, 0)
         XCTAssertEqual(Set(fleet.compactMap(\.workstream)).count, 6)
         XCTAssertEqual(ModeDroid.realFleet(waiting: true).filter { $0.status == .waiting }.count, 1)
@@ -70,12 +71,16 @@ final class DroidTitlesTests: XCTestCase {
         XCTAssertEqual(snap.workstreams.count, 6)
         XCTAssertEqual(snap.sessions.filter { $0.state == .running }.count, 12)
         XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
+        let statuses = snap.sessions.map(ModeStatus.init(session:))
+        XCTAssertEqual(statuses.filter { $0 == .idle }.count, 12, "non-working droids read as idle, like the live fleet")
+        XCTAssertEqual(statuses.filter { $0 == .done }.count, 2)
         var running: [Int] = []
         for _ in 0..<150 {
             snap = try await loader.load(includeFleet: false, previous: snap)
             XCTAssertEqual(snap.sessions.count, 26, "no droids are added")
             XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
             running.append(snap.sessions.filter(\.isActive).count)
+            XCTAssertLessThanOrEqual(snap.sessions.map(ModeStatus.init(session:)).filter { $0 == .done }.count, 2, "finishing a turn leaves a droid idle")
         }
         let mean = Double(running.reduce(0, +)) / Double(running.count)
         XCTAssertEqual(mean, 12, accuracy: 4, "about 12 stay working")
