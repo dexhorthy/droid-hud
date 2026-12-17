@@ -248,7 +248,7 @@ def build_themes():
     cols = theme_column(B.DARK, 40, 170, col_w, " · default") + theme_column(B.LIGHT, 40 + col_w + 40, 170, col_w, "")
     others = [B.THEMES[i]["name"] for i in B.THEME_ORDER if i not in ("factory", "factory-light")]
     foot = (f'<div style="position:absolute;left:40px;right:40px;top:{Hh - 58}px;padding-top:14px;border-top:1px dashed {B.HAIR2}">'
-            f'{B.mono_caption("Also in the theme menu: " + " · ".join(others), B.MUTED2)}</div>')
+            f'{B.mono_caption("Also in the theme menu: " + " · ".join(others), B.MUTED2, wrap=True)}</div>')
     body = f'<div style="position:absolute;inset:0;background:{B.PAGE}"></div>{title}{cols}{foot}'
     return B.page(W, Hh, body, css=CSS, label_pos="top:40px;right:40px"), (W, Hh)
 

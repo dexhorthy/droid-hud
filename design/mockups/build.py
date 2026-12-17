@@ -34,7 +34,7 @@ MONO_FONT = "'Geist Mono', 'DejaVu Sans Mono', 'Noto Sans CJK SC', monospace"
 
 def load_themes():
     src = open(THEME_SWIFT, encoding="utf-8").read()
-    themes = {}
+    themes, ids = {}, {}
     for m in re.finditer(r"static let (\w+) = HUDTheme\((.*?)\)\n", src, re.S):
         body = m.group(2)
         t = {}
@@ -46,11 +46,14 @@ def load_themes():
             else:
                 t[k] = float(v)
         themes[t["id"]] = t
-    order = ["factory", "factory-light", "midnight", "phosphor", "amber", "synthwave", "paper"]
-    missing = [o for o in order if o not in themes]
-    if missing:
-        sys.exit(f"could not parse themes {missing} from {THEME_SWIFT}")
-    return themes, order
+        ids[m.group(1)] = t["id"]
+    # Theme menu order is HUDTheme.all.
+    listed = re.search(r"static let all: \[HUDTheme\] = \[(.*?)\]", src, re.S)
+    names = re.findall(r"\.(\w+)", listed.group(1)) if listed else []
+    missing = [n for n in names if n not in ids]
+    if not names or missing or names[:2] != ["factory", "factoryLight"]:
+        sys.exit(f"could not parse HUDTheme.all ({missing or names}) from {THEME_SWIFT}")
+    return themes, [ids[n] for n in names]
 
 
 def parse_iso(s):
@@ -131,10 +134,30 @@ def is_active(s):
     return s["state"] in ("running", "queued", "needsInput")
 
 
-def elapsed_text(s):
-    since = (s.get("attention") or {}).get("since")
-    start = since / 1000 if since else s["_created"]
-    return clock(NOW - start)
+def since(sec):
+    return "<1m" if sec < 60 else short_age(sec)
+
+
+def waiting_since(s):
+    if s["state"] != "needsInput": return None
+    at = (s.get("attention") or {}).get("since")
+    return at / 1000 if at else s["_updated"]
+
+
+def activity_label(s):
+    """DroidSession.activityLabel: "waiting 18m", "running 2h", "updated 5m ago"."""
+    w = waiting_since(s)
+    if w is not None: return "waiting " + since(NOW - w)
+    if s["state"] == "running": return "running " + since(NOW - s["_created"])
+    if s["state"] == "queued": return "queued " + since(NOW - s["_created"])
+    return "updated " + relative(s["_updated"])
+
+
+def short_activity_label(s):
+    """DroidSession.shortActivityLabel: "18m", "<1m", or "5m ago" once done."""
+    w = waiting_since(s)
+    if w is not None: return since(NOW - w)
+    return since(NOW - s["_created"]) if is_active(s) else relative(s["_updated"])
 
 
 def is_stalled(s):
@@ -306,9 +329,10 @@ def hud_label(t, size=10, color=None, weight=400):
     return f"font:500 {size}px/1.2 {tfont(t)};color:{c};"
 
 
-def mono_caption(text_, color=MUTED2, size=10):
+def mono_caption(text_, color=MUTED2, size=10, wrap=False):
+    ws = "white-space:normal;line-height:1.7" if wrap else "white-space:nowrap"
     return (f'<span style="font:400 {size}px/1.2 {MONO_FONT};letter-spacing:.06em;text-transform:uppercase;'
-            f'color:{color};white-space:nowrap">{esc(text_)}</span>')
+            f'color:{color};{ws}">{esc(text_)}</span>')
 
 
 BASE_CSS = """
@@ -515,7 +539,7 @@ def session_card(t, s, hover=False, replying=False, reply_text="", selected=Fals
     title = (f'<div class="row" style="gap:4px;min-width:0">{title_icons}<span class="title">{esc(s["title"])}</span></div>'
              f'<div class="sub">{esc(subtitle(s))}</div>')
     active = is_active(s)
-    tm = elapsed_text(s) if active else relative(s["_updated"])
+    tm = activity_label(s)
     tcolor = sc if active else t["secondaryText"]
     if hover:
         below = (f'<div class="row" style="gap:7px;margin-top:1px">{icon("reply", 12, t["accent"])}'
@@ -529,10 +553,6 @@ def session_card(t, s, hover=False, replying=False, reply_text="", selected=Fals
     if needs and s.get("elicitations"):
         parts.append(elicitation(t, s, s["elicitations"][0]))
     chips = []
-    since = (s.get("attention") or {}).get("since")
-    waited = NOW - (since / 1000 if since else s["_updated"]) if needs else 0
-    if waited >= 60:
-        chips.append(chip(t, "waiting " + short_age(waited), "bell", t["needsInput"]))
     for pr in s.get("pullRequests", [])[:2]:
         chips.append(chip(t, "PR #" + pr.rstrip("/").split("/")[-1], "pr", t["accent"]))
     if s.get("messageCount", 0) > 0:
@@ -582,7 +602,7 @@ def compact_list(t, max_rows=8, selected="Investigate p99 latency spike on /sear
             kind = (s.get("attention") or {}).get("kind")
             r = f'<span class="r" style="{hud_label(t, 9, t["needsInput"], 500)}">{"Approve" if kind == "permission" else "Answer"}</span>'
         elif is_active(s):
-            r = f'<span class="r" style="color:{state_color(t, st)}">{elapsed_text(s)}</span>'
+            r = f'<span class="r" style="color:{state_color(t, st)}">{short_activity_label(s)}</span>'
         else:
             r = f'<span class="r" style="color:{t["secondaryText"]}">{relative(s["_updated"])}</span>'
         sel = f'background:{rgba(t["text"], .08)};' if s["title"] == selected else ""
@@ -679,7 +699,7 @@ def build_themes():
     cols = theme_column(DARK, 40, 170, col_w, " · default", ) + theme_column(LIGHT, 40 + col_w + 40, 170, col_w, "")
     others = [THEMES[i]["name"] for i in THEME_ORDER if i not in ("factory", "factory-light")]
     foot = (f'<div style="position:absolute;left:40px;right:40px;top:{H - 58}px;padding-top:14px;border-top:1px dashed {HAIR2}">'
-            f'{mono_caption("Also in the theme menu: " + " · ".join(others), MUTED2)}</div>')
+            f'{mono_caption("Also in the theme menu: " + " · ".join(others), MUTED2, wrap=True)}</div>')
     body = f'<div style="position:absolute;inset:0;background:{PAGE}"></div>{title}{cols}{foot}'
     return page(W, H, body, label_pos="top:40px;right:40px"), (W, H)
 
