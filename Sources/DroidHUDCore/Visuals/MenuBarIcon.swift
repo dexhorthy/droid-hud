@@ -11,12 +11,8 @@ public enum MenuBarIconState: Hashable, Sendable {
     /// A short sparkle after a droid finishes or everything clears.
     case celebrating
 
-    public var isAnimated: Bool {
-        switch self {
-        case .working, .needsYou, .celebrating: return true
-        case .idle, .offline, .signedOut, .snoozed: return false
-        }
-    }
+    /// The icon is drawn still in every state; the menu bar is no place for motion.
+    public var isAnimated: Bool { false }
 
     public var accessibilityLabel: String {
         switch self {
@@ -66,28 +62,20 @@ public enum MenuBarIcon {
         return running > 0 ? .working(running) : .idle
     }
 
-    /// The frame at `time` seconds. With motion off, animated states hold a still pose that still
-    /// differs from idle (a tinted halo for needs-you, a parked satellite for working).
+    /// The frame for a state. Every state is a still pose; `time` and `motion` are kept for callers
+    /// but no longer change the result. Working parks a small dot beside the head, needs-you tints the
+    /// glyph inside a steady ring, and a finish looks like idle.
     public static func frame(_ state: MenuBarIconState, time t: Double, motion: MotionLevel) -> MenuBarFrame {
         var f = MenuBarFrame(orbitAngle: nil, halo: 0, haloOpacity: 0, alpha: 1, visorOffset: 0.5, sparkle: 0,
                              tinted: false, dashedOutline: false, showsZ: false)
-        let still = motion == .off
-        let speed = motion == .subtle ? 0.5 : 1
         switch state {
-        case .idle:
+        case .idle, .celebrating:
             break
         case .working:
-            f.orbitAngle = still ? 45 : (t * 300 * speed).truncatingRemainder(dividingBy: 360)
-            f.visorOffset = still ? 0.5 : 0.5 + 0.5 * sin(t * 2.4 * speed)
+            f.orbitAngle = 45
         case .needsYou:
             f.tinted = true
-            if still {
-                f.halo = 0.42; f.haloOpacity = 0.5
-            } else {
-                let r = MotionSpec.ripple(at: t, period: motion == .subtle ? 1.6 : 1.0, maxScale: 1.9)
-                f.halo = 0.25 * r.scale
-                f.haloOpacity = r.opacity
-            }
+            f.halo = 0.42; f.haloOpacity = 0.5
         case .offline:
             f.alpha = 0.45
             f.dashedOutline = true
@@ -96,10 +84,6 @@ public enum MenuBarIcon {
         case .snoozed:
             f.alpha = 0.7
             f.showsZ = true
-        case .celebrating:
-            let p = min(1, max(0, t / celebrationDuration))
-            f.sparkle = still ? 0.6 : sin(p * .pi)
-            f.visorOffset = 0.5
         }
         return f
     }

@@ -2,38 +2,72 @@
 import DroidHUDCore
 import SwiftUI
 
-/// A droid's status: a dot (or a state shape) with a ring that sweeps while it works and a ripple
-/// while it needs you. Motion comes from `MotionSpec`, so Reduce Motion gives a still but distinct pose.
+/// A droid's status as a small glyph that reads without colour:
+/// working is a dot with a 1pt arc turning once every 2.8s, needs-you is a dot inside a steady 1pt ring
+/// (with one ripple when the state begins), queued is a hollow dot with a dashed ring, and idle is a
+/// hollow circle. With motion off every pose is still.
 struct StatusRing: View {
     var state: DroidState
     var size: CGFloat = 9
     @Environment(\.hudTheme) private var theme
     @Environment(\.hudVisuals) private var visuals
+    @State private var rippleScale: CGFloat = 1
+    @State private var rippleOpacity: Double = 0
 
     var body: some View {
         let motion = MotionSpec.status(state, level: visuals.motion)
         Group {
-            if motion.isAnimated {
+            if motion.spin {
                 TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                    pose(motion: motion, t: ctx.date.timeIntervalSinceReferenceDate)
+                    pose(angle: (ctx.date.timeIntervalSinceReferenceDate / motion.period * 360).truncatingRemainder(dividingBy: 360))
                 }
             } else {
-                pose(motion: motion, t: 0)
+                pose(angle: -90)
             }
         }
         .frame(width: size, height: size)
+        .onAppear { if state == .needsInput { rippleOnce() } }
+        .onChange(of: state) { _, new in if new == .needsInput { rippleOnce() } }
+        .animation(.easeOut(duration: 0.2), value: state)
         .accessibilityElement()
         .accessibilityLabel(state.label)
     }
 
-    private func pose(motion: StatusMotion, t: Double) -> some View {
+    private func rippleOnce() {
+        guard visuals.motion != .off else { return }
+        rippleScale = 1
+        rippleOpacity = 0.4
+        withAnimation(.easeOut(duration: 0.6)) {
+            rippleScale = 1.8
+            rippleOpacity = 0
+        }
+    }
+
+    private func pose(angle: Double) -> some View {
         let color = ThemeColors(theme: theme).state(state)
-        let breath = motion.breathe ? MotionSpec.breath(at: t, period: motion.period) : 1
+        let ring = size * 1.7
         return dot(color)
-            .opacity(breath)
-            .hudGlow(color, enabled: theme.glow, radius: 4 * max(0.4, theme.style.glowStrength))
-            .overlay { ring(color, motion: motion, t: t) }
-            .overlay { ripple(color, motion: motion, t: t) }
+            .overlay {
+                switch (state, theme.style.ring) {
+                case (.running, .arc):
+                    Circle()
+                        .trim(from: 0, to: 0.25)
+                        .stroke(color, style: StrokeStyle(lineWidth: 1, lineCap: .butt))
+                        .frame(width: ring, height: ring)
+                        .rotationEffect(.degrees(angle))
+                case (.needsInput, _):
+                    Circle().stroke(color, lineWidth: 1).frame(width: ring, height: ring)
+                    Circle().stroke(color.opacity(rippleOpacity), lineWidth: 1)
+                        .frame(width: ring, height: ring)
+                        .scaleEffect(rippleScale)
+                case (.queued, _):
+                    Circle()
+                        .stroke(color, style: StrokeStyle(lineWidth: 1, lineCap: .butt, dash: [2, 3]))
+                        .frame(width: ring, height: ring)
+                default:
+                    EmptyView()
+                }
+            }
     }
 
     @ViewBuilder private func dot(_ color: Color) -> some View {
@@ -43,55 +77,11 @@ struct StatusRing: View {
                 .scaledToFit()
                 .foregroundStyle(color)
         } else {
-            Circle().fill(color)
-        }
-    }
-
-    @ViewBuilder private func ripple(_ color: Color, motion: StatusMotion, t: Double) -> some View {
-        if motion.ripple {
-            let r = MotionSpec.ripple(at: t, period: motion.period, maxScale: motion.rippleScale)
-            Circle()
-                .stroke(color.opacity(r.opacity), lineWidth: theme.isFlat ? 1 : 1.5)
-                .frame(width: size, height: size)
-                .scaleEffect(r.scale)
-        } else if state == .needsInput {
-            // Still pose: a steady halo so "needs you" never relies on motion alone.
-            Circle().stroke(color.opacity(0.5), lineWidth: theme.isFlat ? 1 : 1.5).frame(width: size * 1.7, height: size * 1.7)
-        }
-    }
-
-    @ViewBuilder private func ring(_ color: Color, motion: StatusMotion, t: Double) -> some View {
-        let d = size * 1.7
-        // Factory's flat themes use hairlines with square ends; the rest get a slightly heavier stroke.
-        let w: CGFloat = theme.isFlat ? 1 : 1.5
-        let cap: CGLineCap = theme.isFlat ? .butt : .round
-        switch (state, theme.style.ring) {
-        case (_, .plain), (.idle, _), (.archived, _), (.needsInput, _):
-            EmptyView()
-        case (.queued, _):
-            Circle()
-                .stroke(color.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [1.5, 2.5]))
-                .frame(width: d, height: d)
-                .rotationEffect(.degrees(motion.spin ? (t * 40).truncatingRemainder(dividingBy: 360) : 0))
-        case (.running, .arc):
-            let s = motion.spin ? MotionSpec.arcSweep(at: t, period: motion.period) : (rotation: -90, start: 0, end: 0.75)
-            Circle()
-                .trim(from: s.start, to: s.end)
-                .stroke(color, style: StrokeStyle(lineWidth: w, lineCap: cap))
-                .frame(width: d, height: d)
-                .rotationEffect(.degrees(s.rotation))
-        case (.running, .ticks):
-            Circle()
-                .stroke(color.opacity(0.85), style: StrokeStyle(lineWidth: w, dash: [1, 2.2]))
-                .frame(width: d, height: d)
-                .rotationEffect(.degrees(motion.spin ? (t / motion.period * 360).truncatingRemainder(dividingBy: 360) : 0))
-        case (.running, .orbit):
-            let angle = motion.spin ? (t / motion.period * 360).truncatingRemainder(dividingBy: 360) : 45
-            ZStack {
-                Circle().stroke(color.opacity(0.25), lineWidth: 0.75).frame(width: d, height: d)
-                Circle().fill(color).frame(width: size * 0.38, height: size * 0.38)
-                    .offset(x: d / 2)
-                    .rotationEffect(.degrees(angle))
+            switch state {
+            case .idle, .archived, .queued:
+                Circle().strokeBorder(color, lineWidth: 1)
+            case .running, .needsInput:
+                Circle().fill(color)
             }
         }
     }

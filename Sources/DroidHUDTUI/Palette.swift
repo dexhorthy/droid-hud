@@ -126,7 +126,8 @@ public struct TUIPalette: Hashable, Sendable {
     public static let all: [TUIPalette] = HUDTheme.all.map(TUIPalette.init)
 
     public static func named(_ id: String) -> TUIPalette {
-        all.first { $0.id == id.lowercased() } ?? TUIPalette(theme: HUDTheme.defaultTheme)
+        let theme = HUDTheme.named(id)
+        return all.first { $0.id == theme.id } ?? TUIPalette(theme: theme)
     }
 
     public func color(for state: DroidState) -> RGB {

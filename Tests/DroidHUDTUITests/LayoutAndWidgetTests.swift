@@ -175,7 +175,8 @@ final class ColorAndKeyTests: XCTestCase {
     func testEveryThemeHasAPalette() {
         XCTAssertEqual(TUIPalette.all.map(\.id), HUDTheme.all.map(\.id))
         XCTAssertEqual(TUIPalette.named("nope").id, HUDTheme.defaultTheme.id)
-        XCTAssertEqual(TUIPalette.named("midnight").id, "midnight")
+        XCTAssertEqual(TUIPalette.named("contrast").id, "contrast")
+        XCTAssertEqual(TUIPalette.named("midnight").id, "factory")
         XCTAssertTrue(TUIPalette.named("paper").isLight)
     }
 

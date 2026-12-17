@@ -147,7 +147,9 @@ final class QueryAndFormatTests: XCTestCase {
                 XCTAssertNotNil(RGBA(hex: hex), "\(t.id) \(hex)")
             }
         }
-        XCTAssertEqual(HUDTheme.named("phosphor").id, "phosphor")
+        XCTAssertEqual(HUDTheme.named("contrast").id, "contrast")
+        XCTAssertEqual(HUDTheme.named("phosphor").id, "factory", "retired themes fall back to the closest Factory theme")
+        XCTAssertEqual(HUDTheme.named("paper").id, "factory-light")
         XCTAssertEqual(HUDTheme.named("missing").id, "factory")
         XCTAssertEqual(HUDTheme.all.first?.id, HUDTheme.defaultTheme.id)
         // Filled buttons pick dark text on Factory Dark's light accent and white text on Factory Light's ink.
@@ -155,7 +157,7 @@ final class QueryAndFormatTests: XCTestCase {
         XCTAssertFalse(RGBA(hex: HUDTheme.factoryLight.accent)!.prefersDarkText)
         XCTAssertFalse(RGBA(hex: HUDTheme.factory.danger)!.prefersDarkText)
         XCTAssertTrue(HUDTheme.factory.isFlat && HUDTheme.factory.usesUppercaseLabels)
-        XCTAssertFalse(HUDTheme.midnight.isFlat)
+        XCTAssertTrue(HUDTheme.all.allSatisfy { $0.isFlat && !$0.glow && !$0.scanlines })
     }
 }
 

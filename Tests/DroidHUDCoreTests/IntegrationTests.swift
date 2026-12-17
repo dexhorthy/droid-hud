@@ -122,8 +122,8 @@ final class WidgetSnapshotTests: XCTestCase {
 
     func testOlderFilesWithoutNewerFieldsStillDecode() throws {
         var w = WidgetSnapshot.preview(now: now)
-        w.themeId = "phosphor"
-        XCTAssertEqual(w.theme, .phosphor)
+        w.themeId = "factory-light"
+        XCTAssertEqual(w.theme, .factoryLight)
         let data = try WidgetSnapshotStore.encoder.encode(w)
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         json.removeValue(forKey: "themeId")

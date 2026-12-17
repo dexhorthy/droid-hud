@@ -9,6 +9,17 @@ extension Color {
     }
 }
 
+extension Color {
+    /// Linear blend toward `other` in sRGB, for deriving one-step-stronger hairlines.
+    func mix(with other: Color, by t: Double) -> Color {
+        let a = NSColor(self).usingColorSpace(.sRGB) ?? .black
+        let b = NSColor(other).usingColorSpace(.sRGB) ?? .black
+        func m(_ x: CGFloat, _ y: CGFloat) -> Double { Double(x + (y - x) * t) }
+        return Color(.sRGB, red: m(a.redComponent, b.redComponent), green: m(a.greenComponent, b.greenComponent),
+                     blue: m(a.blueComponent, b.blueComponent), opacity: m(a.alphaComponent, b.alphaComponent))
+    }
+}
+
 extension NSColor {
     convenience init(hex: String) {
         let c = RGBA(hex: hex) ?? RGBA(hex: "#FF00FF")!
@@ -27,27 +38,36 @@ struct ThemeColors {
     var danger: Color { Color(hex: theme.danger) }
     func state(_ s: DroidState) -> Color { Color(hex: theme.color(for: s)) }
     var border: Color { theme.border.map { Color(hex: $0) } ?? secondary.opacity(0.2) }
-    /// Fill for a selected row: a faint wash of the text color on flat themes, the accent elsewhere.
-    var selection: Color { theme.isFlat ? text.opacity(0.08) : accent.opacity(0.18) }
-    /// Chart and bar fill. Flat themes draw data in neutral ink and keep color for state.
-    func chartFill(_ tint: Color) -> Color { theme.isFlat ? text.opacity(0.72) : tint }
+    /// A stronger hairline for hovered cards and focused fields.
+    var borderStrong: Color { border.mix(with: text, by: 0.12) }
+    /// Labels, metadata and axis ticks: one step quieter than `secondary`.
+    var tertiary: Color { secondary.opacity(0.8) }
+    /// Fill for a hovered or selected row: a faint wash of the text color.
+    var selection: Color { text.opacity(0.06) }
+    /// Wells and input fields: one step darker than the panel in dark themes, a light grey in light ones.
+    var sunken: Color { theme.prefersDark ? background.mix(with: panel, by: 0.5) : Color(hex: "#EBEBEB") }
+    /// Chart and bar fill. Data is drawn in neutral ink; color is kept for state.
+    func chartFill(_ tint: Color) -> Color { text.opacity(0.72) }
 
     func font(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        let size = Self.size(of: style) * HUDTextScale.current
-        if theme.monospaced { return .system(size: size, weight: weight, design: .monospaced) }
-        if let family = theme.fontFamily { return .custom(family, fixedSize: size).weight(weight) }
-        return .system(size: size, weight: weight, design: .rounded)
+        font(size: Self.size(of: style), weight: weight)
     }
 
     /// A font at a fixed point size (times the user's text size) in the theme's family.
+    /// Weights above medium are drawn as medium: Factory type uses 300, 400 and 500 only.
     func font(size: CGFloat, weight: Font.Weight = .regular, mono: Bool = false) -> Font {
         let size = scaled(size)
+        let weight = Self.calm(weight)
         if mono || theme.monospaced {
             if let family = theme.monoFontFamily { return .custom(family, fixedSize: size).weight(weight) }
             return .system(size: size, weight: weight, design: .monospaced)
         }
         if let family = theme.fontFamily { return .custom(family, fixedSize: size).weight(weight) }
-        return .system(size: size, weight: weight, design: .rounded)
+        return .system(size: size, weight: weight, design: .default)
+    }
+
+    static func calm(_ weight: Font.Weight) -> Font.Weight {
+        [.semibold, .bold, .heavy, .black].contains(weight) ? .medium : weight
     }
 
     /// A fixed point size scaled by the user's text size (for the few places that use explicit sizes).
@@ -55,7 +75,7 @@ struct ThemeColors {
 
     /// Small label type: Geist Mono on the Factory themes, the caption style elsewhere.
     func labelFont(size: CGFloat = 10) -> Font {
-        theme.usesUppercaseLabels ? font(size: size, mono: true) : font(.caption, weight: .medium)
+        theme.usesUppercaseLabels ? font(size: size, mono: true) : font(size: size + 1, weight: .medium)
     }
 
     /// macOS default point sizes for each text style.
@@ -74,11 +94,11 @@ struct ThemeColors {
 }
 
 extension View {
-    /// The theme's label treatment: uppercase, tracked Geist Mono on the Factory themes.
+    /// The theme's label treatment: uppercase Geist Mono tracked +0.14em on the Factory themes.
     func hudLabel(_ colors: ThemeColors, size: CGFloat = 10) -> some View {
         font(colors.labelFont(size: size))
             .textCase(colors.theme.usesUppercaseLabels ? .uppercase : nil)
-            .tracking(colors.theme.usesUppercaseLabels ? 0.6 : 0)
+            .tracking(colors.theme.usesUppercaseLabels ? size * 0.14 : 0)
     }
 }
 
@@ -94,16 +114,86 @@ struct HUDButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let hex = fillHex ?? colors.theme.accent
         let onFill: Color = (RGBA(hex: hex)?.prefersDarkText ?? false) ? Color(hex: "#111111") : .white
-        let radius = max(2, min(6, colors.theme.cornerRadius))
+        let radius: CGFloat = 4
         configuration.label
             .hudLabel(colors, size: 10)
             .lineLimit(1)
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .padding(.horizontal, 10).padding(.vertical, 5)
             .foregroundStyle(kind == .primary ? onFill : colors.text)
             .background(kind == .primary ? Color(hex: hex) : Color.clear, in: RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(kind == .primary ? Color.clear : colors.border, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(kind == .primary ? Color.clear : colors.border, lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .contentShape(Rectangle())
+    }
+}
+
+/// Text-only button: an uppercase mono label that brightens on hover. Used for footers and toolbars.
+struct HUDTextButtonStyle: ButtonStyle {
+    var colors: ThemeColors
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverLabel(configuration: configuration, colors: colors)
+    }
+
+    private struct HoverLabel: View {
+        let configuration: Configuration
+        let colors: ThemeColors
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .hudLabel(colors, size: 10)
+                .lineLimit(1)
+                .foregroundStyle(hovering || configuration.isPressed ? colors.text : colors.secondary)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+    }
+}
+
+/// Factory-style tabs: uppercase mono labels over a hairline, with a 1pt ink underline on the selected tab.
+struct HUDTabBar<Tab: Hashable>: View {
+    @Binding var selection: Tab
+    var tabs: [Tab]
+    var title: (Tab) -> String
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        HStack(spacing: 20) {
+            ForEach(tabs, id: \.self) { tab in
+                let selected = tab == selection
+                Button { selection = tab } label: {
+                    Text(title(tab))
+                        .hudLabel(colors, size: 10)
+                        .foregroundStyle(selected ? colors.text : colors.tertiary)
+                        .padding(.vertical, 6)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(selected ? colors.text : .clear).frame(height: 1)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.border).frame(height: 1) }
+        .animation(.easeOut(duration: 0.15), value: selection)
+    }
+}
+
+extension View {
+    /// Flat text field: sunken fill, 1pt hairline, 4pt radius, no focus glow.
+    func hudField(_ colors: ThemeColors, mono: Bool = false) -> some View {
+        textFieldStyle(.plain)
+            .font(colors.font(size: 11, mono: mono))
+            .foregroundStyle(colors.text)
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .background(colors.sunken, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.border, lineWidth: 1))
     }
 }
 
@@ -121,32 +211,7 @@ extension EnvironmentValues {
 extension View {
     func hudTheme(_ theme: HUDTheme) -> some View { environment(\.hudTheme, theme) }
 
-    /// Soft neon glow used by the retro themes.
-    @ViewBuilder func hudGlow(_ color: Color, enabled: Bool, radius: CGFloat = 6) -> some View {
-        if enabled { self.shadow(color: color.opacity(0.75), radius: radius) } else { self }
-    }
-}
-
-/// CRT-style horizontal scanlines with a slow-moving refresh bar.
-struct ScanlineOverlay: View {
-    var color: Color
-    var animated = true
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !animated)) { context in
-            Canvas { ctx, size in
-                var y: CGFloat = 0
-                while y < size.height {
-                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.22)))
-                    y += 3
-                }
-                let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) / 6
-                let barY = size.height * t
-                let bar = CGRect(x: 0, y: barY - 30, width: size.width, height: 60)
-                ctx.fill(Path(bar), with: .linearGradient(Gradient(colors: [.clear, color.opacity(0.06), .clear]),
-                                                         startPoint: CGPoint(x: 0, y: bar.minY), endPoint: CGPoint(x: 0, y: bar.maxY)))
-            }
-        }
-        .allowsHitTesting(false)
-    }
+    /// No-op kept for call sites that have not been restyled yet. Nothing in the app glows.
+    func hudGlow(_ color: Color, enabled: Bool, radius: CGFloat = 6) -> some View { self }
 }
 #endif

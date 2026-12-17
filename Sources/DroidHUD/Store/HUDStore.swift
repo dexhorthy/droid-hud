@@ -98,7 +98,8 @@ final class HUDStore: ObservableObject {
 
         let newClient: FactoryClient
         if settings.demoMode {
-            let world = DemoWorld(seed: UInt64(Date().timeIntervalSince1970))
+            let droids = ProcessInfo.processInfo.arguments.lazy.compactMap { $0.hasPrefix("--demo-droids=") ? Int($0.dropFirst(14)) : nil }.first
+            let world = DemoWorld(seed: UInt64(Date().timeIntervalSince1970), droids: droids)
             demoWorld = world
             newClient = DemoTransport.client(world: world)
             credentialSource = .demo

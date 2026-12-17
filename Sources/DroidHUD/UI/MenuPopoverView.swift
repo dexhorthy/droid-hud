@@ -18,24 +18,18 @@ struct MenuPopoverView: View {
         let colors = ThemeColors(theme: theme)
         VStack(spacing: 0) {
             HUDHeader(onClose: { AppDelegate.shared?.closePopover() }, showFilter: .constant(false))
-            HStack {
-                Picker("", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 6)
+            HUDTabBar(selection: $tab, tabs: Tab.allCases, title: \.rawValue)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
             if !store.snapshot.sessions.isEmpty {
                 ConnectionNoticeBar().padding(.horizontal, 10).padding(.bottom, 6)
             }
             if tab == .droids {
-                TextField("Filter (is:running repo:web model:opus …)", text: $store.filterText)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
+                TextField("", text: $store.filterText,
+                          prompt: Text("Filter · is:running repo:web model:opus").foregroundStyle(colors.tertiary))
+                    .hudField(colors, mono: true)
                     .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
             }
             Group {
                 switch tab {
@@ -45,24 +39,21 @@ struct MenuPopoverView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            Divider()
-            HStack(spacing: 10) {
-                Button { AppDelegate.shared?.toggleHUD() } label: {
-                    Label(store.settings.hudVisible ? "Hide HUD" : "Show HUD", systemImage: "rectangle.on.rectangle")
-                }
-                Button { AppDelegate.shared?.showDashboard() } label: { Label("Dashboard", systemImage: "gauge.with.dots.needle.67percent") }
+            Rectangle().fill(colors.border).frame(height: 1)
+            HStack(spacing: 16) {
+                Button(store.settings.hudVisible ? "Hide HUD" : "Show HUD") { AppDelegate.shared?.toggleHUD() }
+                Button("Dashboard") { AppDelegate.shared?.showDashboard() }
                 Spacer()
-                Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                Button("Refresh") { store.refresh() }
                     .help("Refresh now")
-                Button { AppDelegate.shared?.showSettings() } label: { Image(systemName: "gearshape") }
-                    .help("Settings")
+                Button("Settings") { AppDelegate.shared?.showSettings() }
             }
-            .buttonStyle(.borderless)
-            .hudLabel(colors, size: 10)
-            .padding(10)
+            .buttonStyle(HUDTextButtonStyle(colors: colors))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
         }
         .frame(width: 400, height: 560)
-        .background(theme.isFlat ? colors.background : colors.background.opacity(0.4))
+        .background(colors.background)
         .overlay(alignment: .bottom) {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 44) }
         }

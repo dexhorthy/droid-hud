@@ -104,11 +104,11 @@ final class RenderTests: XCTestCase {
     func testThemesChangeColorsNotLayout() async throws {
         var (m, _) = try await Fixture.model()
         let a = render(m, 140, 40)
-        m.palette = .named("phosphor")
+        m.palette = .named("factory-light")
         let b = render(m, 140, 40)
         XCTAssertEqual(a.plainLines.dropLast(), b.plainLines.dropLast(), "only the theme name in the footer differs")
         XCTAssertNotEqual(a.cells.map(\.style), b.cells.map(\.style))
-        XCTAssertTrue(b.plainText.contains("Phosphor"))
+        XCTAssertTrue(b.plainText.contains("Factory Light"))
     }
 
     func testDiffRedrawsOnlyChangedRows() {

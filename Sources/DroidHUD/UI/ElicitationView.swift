@@ -25,8 +25,7 @@ struct ElicitationView: View {
                     .font(colors.font(.caption)).foregroundStyle(colors.secondary)
             }
         }
-        .padding(8)
-        .background(colors.state(.needsInput).opacity(theme.isFlat ? 0.06 : 0.08), in: RoundedRectangle(cornerRadius: max(2, theme.cornerRadius - 4)))
+        .padding(.top, 2)
         .disabled(busy)
         .opacity(busy ? 0.6 : 1)
         .confirmationDialog("Grant broader access?", isPresented: Binding(get: { pendingBroad != nil }, set: { if !$0 { pendingBroad = nil } }),
@@ -40,24 +39,31 @@ struct ElicitationView: View {
 
     @ViewBuilder private func permission(_ p: PermissionRequest, _ colors: ThemeColors) -> some View {
         ForEach(Array(p.toolUses.prefix(compact ? 1 : 3).enumerated()), id: \.offset) { _, t in
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: icon(for: t.confirmationType)).foregroundStyle(colors.state(.needsInput))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: icon(for: t.confirmationType)).fontWeight(.light).foregroundStyle(colors.tertiary)
                 Text(t.summary)
                     .font(colors.font(size: 11, mono: true))
                     .foregroundStyle(colors.text)
                     .lineLimit(compact ? 1 : 3)
                     .textSelection(.enabled)
+                Spacer(minLength: 4)
                 if let impact = t.impactLevel {
-                    Chip(text: impact, tint: impact == "high" ? colors.danger : colors.state(.needsInput))
+                    Text("\(impact) impact")
+                        .hudLabel(colors, size: 9)
+                        .foregroundStyle(impact == "high" ? colors.danger : colors.tertiary)
+                        .fixedSize()
                 }
             }
+            .padding(.horizontal, 8).padding(.vertical, 7)
+            .background(colors.sunken, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.border, lineWidth: 1))
         }
         HStack(spacing: 6) {
             ForEach(p.answerableOptions, id: \.value) { option in
                 Button(option.label) {
                     if option.isBroadGrant && store.settings.confirmBroadGrants { pendingBroad = option } else { send(option) }
                 }
-                .buttonStyle(HUDButtonStyle(colors: colors, kind: buttonKind(option), fillHex: fillHex(option)))
+                .buttonStyle(HUDButtonStyle(colors: colors, kind: buttonKind(option)))
                 .help(option.value)
             }
             if p.hasOptionsOnlyInFactory {
@@ -73,10 +79,10 @@ struct ElicitationView: View {
     @ViewBuilder private func question(_ a: AskUserRequest, _ colors: ThemeColors) -> some View {
         ForEach(a.questions, id: \.index) { q in
             VStack(alignment: .leading, spacing: 4) {
-                Text(q.question).font(colors.font(.caption, weight: .semibold)).foregroundStyle(colors.text)
+                Text(q.question).font(colors.font(size: 12)).foregroundStyle(colors.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let ctx = q.context, !compact {
-                    Text(ctx).font(colors.font(.caption2)).foregroundStyle(colors.secondary).lineLimit(3)
+                    Text(ctx).font(colors.font(size: 11)).foregroundStyle(colors.tertiary).lineLimit(3)
                 }
                 FlowRow(spacing: 4) {
                     ForEach(Array(q.options.enumerated()), id: \.offset) { i, opt in
@@ -89,8 +95,7 @@ struct ElicitationView: View {
                     }
                 }
                 TextField("Or type an answer…", text: Binding(get: { freeText[q.index] ?? "" }, set: { freeText[q.index] = $0 }))
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
+                    .hudField(colors)
                     .onSubmit { submit(a) }
             }
         }
@@ -106,16 +111,9 @@ struct ElicitationView: View {
         }
     }
 
-    /// Allow is the filled button; broad grants and Deny are outlined on flat themes.
+    /// The one-time allow is the ink button; broad grants and Deny are outlined.
     private func buttonKind(_ option: PermissionOption) -> HUDButtonStyle.Kind {
-        if option.isBroadGrant { return .secondary }
-        if option.isCancel { return theme.isFlat ? .secondary : .primary }
-        return .primary
-    }
-
-    private func fillHex(_ option: PermissionOption) -> String {
-        if option.isCancel { return theme.danger }
-        return theme.isFlat ? theme.accent : theme.running
+        option.isBroadGrant || option.isCancel ? .secondary : .primary
     }
 
     private func submit(_ a: AskUserRequest) {

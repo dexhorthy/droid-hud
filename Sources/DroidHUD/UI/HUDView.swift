@@ -184,8 +184,7 @@ struct HUDHeader: View {
                           : .system(size: colors.scaled(12), weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
                     .tracking(theme.usesUppercaseLabels ? 1.2 : (theme.style.uppercaseLabels ? 2 : 0.5))
                     .accessibilityAddTraits(.isHeader)
-                    .foregroundStyle(colors.accent)
-                    .hudGlow(colors.accent, enabled: theme.glow)
+                    .foregroundStyle(colors.secondary)
                 Spacer()
                 ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
                 ModeSwitcherMenu(tint: colors.secondary)
@@ -195,15 +194,14 @@ struct HUDHeader: View {
                     .foregroundStyle(colors.secondary)
                     .help("Hide HUD (\(store.settings.hudHotkey.display))")
             }
-            HStack(spacing: 12) {
-                counter(stats.needsInput, "need you", .needsInput, colors)
-                counter(stats.running, "running", .running, colors)
-                counter(stats.queued, "queued", .queued, colors)
-                counter(stats.idle, "idle", .idle, colors)
-                Spacer()
-                SparklineView(values: store.history.buckets(30, window: 900) { Double($0.active) }, color: colors.state(.running))
-                    .frame(width: 70, height: 18)
-                    .help("Active droids, last 15 minutes")
+            // Counters stay on one line: full labels, then short ones, then a status dot and the number.
+            HStack(spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    counters(stats, colors, labels: .full)
+                    counters(stats, colors, labels: .short)
+                    counters(stats, colors, labels: .none)
+                }
+                Spacer(minLength: 0)
             }
             StateMixBar(snapshot: store.snapshot)
                 .accessibilityElement()
@@ -241,19 +239,41 @@ struct HUDHeader: View {
         .foregroundStyle(colors.secondary)
     }
 
-    private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors) -> some View {
+    enum CounterLabels { case full, short, none }
+
+    private func counters(_ stats: HUDStats, _ colors: ThemeColors, labels: CounterLabels) -> some View {
+        let items: [(Int, String, String, DroidState)] = [
+            (stats.needsInput, "need you", "need", .needsInput),
+            (stats.running, "running", "run", .running),
+            (stats.queued, "queued", "queue", .queued),
+            (stats.idle, "idle", "idle", .idle),
+        ]
+        return HStack(spacing: labels == .full ? 14 : 10) {
+            ForEach(items, id: \.1) { n, full, short, state in
+                counter(n, full, state, colors, shown: labels == .full ? full : (labels == .short ? short : nil))
+            }
+        }
+        .fixedSize()
+    }
+
+    private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors, shown: String?) -> some View {
         Button {
             store.filterText = n > 0 && store.filterText.isEmpty ? state.filterQuery : ""
         } label: {
-            HStack(spacing: 3) {
+            HStack(alignment: shown == nil ? .center : .firstTextBaseline, spacing: 5) {
+                if shown == nil { StatusRing(state: state, size: 6) }
+                // Only "need you" takes the accent; the other counts stay ink so orange keeps one meaning.
                 Text("\(n)")
-                    .font(theme.isFlat ? colors.font(size: 16, weight: .medium)
-                          : .system(size: colors.scaled(15), weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
-                    .foregroundStyle(n > 0 ? colors.state(state) : colors.secondary)
-                    .hudGlow(colors.state(state), enabled: theme.glow && n > 0)
+                    .font(colors.font(size: 20, weight: .light))
+                    .monospacedDigit()
+                    .foregroundStyle(state == .needsInput && n > 0 ? colors.state(state) : (n > 0 ? colors.text : colors.tertiary))
                     .contentTransition(.numericText())
-                Text(label).hudLabel(colors, size: 9).foregroundStyle(colors.secondary)
+                if let shown {
+                    Text(shown).hudLabel(colors, size: 9).foregroundStyle(colors.tertiary).lineLimit(1)
+                }
             }
+            .lineLimit(1)
+            .fixedSize()
         }
         .buttonStyle(.plain)
         .help("Filter to \(label)")

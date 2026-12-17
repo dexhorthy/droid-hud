@@ -36,10 +36,14 @@ public final class DemoWorld: @unchecked Sendable {
     private var nextId = 1
     /// Demo-only progress per session (0...1). The API has no progress field, so view modes get it from here in demo mode.
     private var progress: [String: Double] = [:]
+    private let droidCount: Int?
 
-    public init(seed: UInt64 = 42, clock: @escaping @Sendable () -> Date = { Date() }) {
+    /// - Parameter droids: when set, the world holds exactly this many standalone droids and spawns
+    ///   no new ones, instead of the default fleet of droids and workstreams.
+    public init(seed: UInt64 = 42, droids: Int? = nil, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.rng = SplitMix64(seed: seed)
         self.clock = clock
+        self.droidCount = droids
         populate()
     }
 
@@ -85,6 +89,30 @@ public final class DemoWorld: @unchecked Sendable {
             Computer(id: "c-gpu", name: "gpu-box", providerType: "byom", status: "active", providerStatus: "paused",
                      lastSeenAt: Double(now - 3_600_000), disk: DiskUsage(availBytes: 8e9, totalBytes: 500e9, band: "low")),
         ]
+        if let fixed = droidCount {
+            populateFixed(fixed, now: now)
+        } else {
+            populateStory(now: now)
+        }
+        populateAutomations(now: now)
+    }
+
+    /// A flat fleet of `count` standalone droids, for checking layouts at a known size. The first
+    /// waits on a permission prompt and the second on a question. Only the first few are active,
+    /// so the loader's capped prompt probes still reach both waiting droids in a big fleet.
+    private func populateFixed(_ count: Int, now: EpochMillis) {
+        for i in 0..<max(0, count) {
+            let base = Self.standaloneTitles[i % Self.standaloneTitles.count]
+            let title = i < Self.standaloneTitles.count ? base : "\(base) #\(i / Self.standaloneTitles.count + 1)"
+            let created = now - Int64(i) * 600_000
+            let status: SessionStatus = i < 8 ? [.running, .running, .idle, .pending][i % 4] : .idle
+            addSession(title: title, status: status, created: created, updated: status == .idle ? created + 300_000 : now - 20_000)
+        }
+        if order.count > 0 { requestPermission(order[0]) }
+        if order.count > 1 { askQuestion(order[1]) }
+    }
+
+    private func populateStory(now: EpochMillis) {
         for (i, title) in Self.standaloneTitles.enumerated() {
             let created = now - Int64(i) * 2_700_000 - Int64(rng.next() % 900_000)
             let status: SessionStatus = i < 4 ? .running : (i == 4 ? .pending : .idle)
@@ -115,7 +143,9 @@ public final class DemoWorld: @unchecked Sendable {
             sessions[id]?.attention?.since = now - 18 * 60_000
             sessions[id]?.updatedAt = now - 18 * 60_000
         }
+    }
 
+    private func populateAutomations(now: EpochMillis) {
         automations = [
             Automation(id: "a-nightly", name: "Nightly dependency bumps", status: "active", triggerType: "schedule", schedule: "0 3 * * *",
                        runCount: 41, nextExpectedRunAt: now + 6 * 3_600_000, computerName: "factory-cloud-1"),
@@ -259,7 +289,7 @@ public final class DemoWorld: @unchecked Sendable {
             }
             sessions[id] = s
         }
-        if step % 25 == 0 {
+        if droidCount == nil, step % 25 == 0 {
             addSession(title: pick(Self.standaloneTitles) + " (follow-up)", status: .running, created: now, updated: now)
         }
         if step % 15 == 0, let a = automations.filter(\.isActive).randomElement(using: &rng) {
