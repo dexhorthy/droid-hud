@@ -85,6 +85,53 @@ final class WatchdogTests: XCTestCase {
         let decoded = try JSONDecoder().decode(WatchThresholds.self, from: Data(#"{"stallAfter":600}"#.utf8))
         XCTAssertEqual(decoded.stallAfter, 600)
         XCTAssertNil(decoded.dailyCreditBudget)
+        XCTAssertNil(decoded.remindAfter)
+        XCTAssertEqual(WatchThresholds().remindAfter, 15 * 60)
+    }
+
+    func waiting(_ id: String, since: Date, updated: Date) -> DroidSession {
+        var d = DroidSession(id: id, title: "Droid \(id)", status: .running, state: .needsInput, createdAt: since, updatedAt: updated)
+        d.attention = Attention(kind: .permission, since: since.epochMillis)
+        return d
+    }
+
+    func testReminderFiresOnceAfterWaitingAndRearmsForTheNextPrompt() {
+        let t = WatchThresholds(stallAfter: nil, remindAfter: 15 * 60)
+        // Activity after the prompt must not reset the wait: it is measured from attention.since.
+        let s1 = HUDSnapshot(fetchedAt: base.addingTimeInterval(14 * 60), sessions: [waiting("a", since: base, updated: base.addingTimeInterval(13 * 60))])
+        let s2 = HUDSnapshot(fetchedAt: base.addingTimeInterval(16 * 60), sessions: [waiting("a", since: base, updated: base.addingTimeInterval(13 * 60))])
+        let s3 = HUDSnapshot(fetchedAt: base.addingTimeInterval(30 * 60), sessions: [waiting("a", since: base, updated: base.addingTimeInterval(13 * 60))])
+        let first = EventDiffer.diff(from: s1, to: s2, thresholds: t, calendar: utc)
+        XCTAssertEqual(first.map(\.kind), [.waitingTooLong])
+        XCTAssertEqual(first.first?.detail, "Waiting 16 min · Needs permission")
+        XCTAssertEqual(EventDiffer.diff(from: s2, to: s3, thresholds: t, calendar: utc).map(\.kind), [])
+
+        // Answered, then a new prompt: the reminder arms again.
+        let answered = HUDSnapshot(fetchedAt: base.addingTimeInterval(31 * 60), sessions: [running("a", updated: base.addingTimeInterval(31 * 60))])
+        let again = base.addingTimeInterval(32 * 60)
+        let late = HUDSnapshot(fetchedAt: again.addingTimeInterval(20 * 60), sessions: [waiting("a", since: again, updated: again)])
+        XCTAssertEqual(EventDiffer.diff(from: answered, to: late, thresholds: t, calendar: utc).filter { $0.kind == .waitingTooLong }.count, 1)
+        XCTAssertEqual(EventDiffer.diff(from: s1, to: s2, thresholds: WatchThresholds(stallAfter: nil, remindAfter: nil), calendar: utc).count, 0)
+    }
+
+    func testPullRequestOpenedEventAndRollup() {
+        var before = running("a", updated: base)
+        before.pullRequests = ["https://github.com/acme/web/pull/7"]
+        var after = before
+        after.pullRequests.append("https://github.com/acme/web/pull/9")
+        let old = HUDSnapshot(fetchedAt: base, sessions: [before])
+        let new = HUDSnapshot(fetchedAt: base.addingTimeInterval(10), sessions: [after])
+        let events = EventDiffer.diff(from: old, to: new, thresholds: WatchThresholds(stallAfter: nil), calendar: utc)
+        XCTAssertEqual(events.map(\.kind), [.pullRequestOpened])
+        XCTAssertEqual(events.first?.detail, "PR #9")
+        XCTAssertTrue(HUDEventKind.defaultNotifying.contains(.pullRequestOpened))
+        XCTAssertEqual(HUDSound.forEvent(.pullRequestOpened), .success)
+
+        var older = running("b", updated: base.addingTimeInterval(-600))
+        older.pullRequests = ["https://github.com/acme/web/pull/9", "https://gitlab.com/x/y/-/merge_requests/3"]
+        let links = HUDSnapshot(fetchedAt: base, sessions: [older, after]).pullRequestLinks()
+        XCTAssertEqual(links.map(\.label), ["acme/web#7", "acme/web#9", "PR #3"])
+        XCTAssertEqual(links.map(\.sessionId), ["a", "a", "b"])
     }
 }
 

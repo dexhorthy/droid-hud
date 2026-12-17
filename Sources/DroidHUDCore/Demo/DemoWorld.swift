@@ -198,6 +198,12 @@ public final class DemoWorld: @unchecked Sendable {
                 s.factoryCredits = (s.factoryCredits ?? 0) + Double(rng.next() % 4_000)
                 if !isOrchestrator && chance(0.08) {
                     s.status = .idle; s.completedAt = now
+                    if s.artifacts == nil, let root = s.sessionSettings?.worktree?.repoRoot,
+                       let repo = Self.repos.first(where: { root.hasSuffix("/" + ($0.split(separator: "/").last.map(String.init) ?? "")) }) {
+                        let n = Int(rng.next() % 9000) + 100
+                        s.artifacts = [SessionArtifact(id: "pr-\(n)", url: "https://github.com/\(repo)/pull/\(n)", title: "PR #\(n)",
+                                                       provider: "github", kind: "pull_request")]
+                    }
                 } else if !isOrchestrator && chance(0.03) {
                     sessions[id] = s
                     if chance(0.5) { requestPermission(id) } else { askQuestion(id) }

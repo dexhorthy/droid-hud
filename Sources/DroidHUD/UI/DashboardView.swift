@@ -158,6 +158,8 @@ struct OverviewView: View {
                     card("Credits by repo") { SpendList(rows: repoSpendRows(stats), tint: colors.accent) }
                 }
 
+                card("Pull requests") { PullRequestList(links: Array(store.snapshot.pullRequestLinks().prefix(8))) }
+
                 if let runStats = store.snapshot.runStats, !runStats.daily.isEmpty {
                     card("Automation runs, last \(runStats.windowDays) days") { RunStatsChart(stats: runStats).frame(height: 140) }
                 }
@@ -299,6 +301,34 @@ struct SpendList: View {
     }
 }
 
+/// The most recent pull requests the fleet has linked, each opening on GitHub.
+struct PullRequestList: View {
+    var links: [PullRequestLink]
+    @EnvironmentObject var store: HUDStore
+    @Environment(\.hudTheme) private var theme
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        VStack(alignment: .leading, spacing: 6) {
+            if links.isEmpty { Text("No linked pull requests yet").font(colors.font(.caption)).foregroundStyle(colors.secondary) }
+            ForEach(links) { link in
+                HStack(spacing: 8) {
+                    Circle().fill(colors.state(link.state)).frame(width: 6, height: 6)
+                    Text(link.label).font(colors.font(.caption)).foregroundStyle(colors.accent).lineLimit(1)
+                        .frame(width: 180, alignment: .leading)
+                    Text(link.sessionTitle).font(colors.font(.caption)).foregroundStyle(colors.text).lineLimit(1)
+                    Spacer()
+                    Text(HUDFormat.relative(link.updatedAt)).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if let url = URL(string: link.url) { openURL(url) } }
+                .contextMenu { Button("Select Droid") { store.selectedSessionId = link.sessionId } }
+                .help(link.url)
+            }
+        }
+    }
+}
 struct ActivityChart: View {
     var history: ActivityHistory
     var window: TimeInterval

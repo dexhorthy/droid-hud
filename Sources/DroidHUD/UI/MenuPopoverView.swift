@@ -197,13 +197,15 @@ struct ActivityFeedList: View {
         case .connectionRestored: return "wifi"
         case .droidStalled: return "hourglass"
         case .creditBudget: return "creditcard.trianglebadge.exclamationmark"
+        case .pullRequestOpened: return "arrow.triangle.pull"
+        case .waitingTooLong: return "bell.badge.fill"
         }
     }
 
     func color(_ k: HUDEventKind, _ c: ThemeColors) -> Color {
         switch k {
-        case .needsInput: return c.state(.needsInput)
-        case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline, .inputResolved: return c.state(.running)
+        case .needsInput, .waitingTooLong: return c.state(.needsInput)
+        case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline, .inputResolved, .pullRequestOpened: return c.state(.running)
         case .automationFailed, .computerOffline, .connectionLost, .droidStalled, .creditBudget: return c.danger
         default: return c.accent
         }

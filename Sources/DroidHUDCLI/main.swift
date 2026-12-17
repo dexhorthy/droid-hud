@@ -30,6 +30,7 @@ USAGE
   droidhud whoami                    Show the key's identity and API health
   droidhud doctor                    Check the key, connectivity and API access
   droidhud digest [hours]            What happened today (or in the last N hours)
+  droidhud prs [filter…]             Pull requests your droids opened, newest first
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -39,7 +40,8 @@ OPTIONS
   --interval S      Refresh interval for watch (default: adaptive)
   --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
   --budget N        watch: alert once today's credits reach N
-  --json            status, needs: print JSON instead of a table
+  --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
+  --json            status, needs, prs: print JSON instead of a table
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -53,6 +55,7 @@ struct Options {
     var interval: Double?
     var stallMinutes: Double? = 20
     var budget: Double?
+    var remindMinutes: Double? = 15
     var json = false
     var positional: [String] = []
 }
@@ -70,6 +73,7 @@ func parse(_ args: [String]) -> Options {
         case "--interval": i += 1; o.interval = Double(args[safe: i] ?? "")
         case "--stall": i += 1; o.stallMinutes = Double(args[safe: i] ?? "").flatMap { $0 > 0 ? $0 : nil }
         case "--budget": i += 1; o.budget = Double(args[safe: i] ?? "")
+        case "--remind": i += 1; o.remindMinutes = Double(args[safe: i] ?? "").flatMap { $0 > 0 ? $0 : nil }
         case "--json": o.json = true
         case "-h", "--help", "help": print(usage); exit(0)
         default: o.positional.append(a)
@@ -187,7 +191,8 @@ func renderEvent(_ e: HUDEvent, _ st: Style) -> String {
     let color: (String) -> String
     switch e.kind {
     case .needsInput: color = st.yellow
-    case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline: color = st.green
+    case .waitingTooLong: color = st.yellow
+    case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline, .pullRequestOpened: color = st.green
     case .automationFailed, .computerOffline, .connectionLost, .droidStalled, .creditBudget: color = st.red
     default: color = st.cyan
     }
@@ -237,7 +242,7 @@ func runMain() async {
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
     let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
-                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest"]
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs"]
     let cmd = knownCommands.contains(command) ? command : "status"
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
@@ -265,7 +270,8 @@ func runMain() async {
             }
             if snap.needsInput.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
             for s in snap.needsInput {
-                print(st.bold(st.yellow("◆ \(s.title)")) + st.dim("  \(s.id)"))
+                let waited = s.waited(now: Date()).map { "  waiting " + HUDFormat.duration($0) } ?? ""
+                print(st.bold(st.yellow("◆ \(s.title)")) + st.yellow(waited) + st.dim("  \(s.id)"))
                 for e in s.elicitations {
                     switch e {
                     case .permission(let p):
@@ -296,7 +302,8 @@ func runMain() async {
                 do {
                     let snap = try await loader.load(includeFleet: prev == nil || Int(now.timeIntervalSince1970) % 60 < 6, previous: prev)
                     feed = (EventDiffer.diff(from: prev, to: snap,
-                                                      thresholds: WatchThresholds(stallAfter: o.stallMinutes.map { $0 * 60 }, dailyCreditBudget: o.budget)).reversed() + feed).prefix(8).map { $0 }
+                                                      thresholds: WatchThresholds(stallAfter: o.stallMinutes.map { $0 * 60 }, dailyCreditBudget: o.budget,
+                                                                                  remindAfter: o.remindMinutes.map { $0 * 60 })).reversed() + feed).prefix(8).map { $0 }
                     history.record(ActivitySample(snapshot: snap))
                     prev = snap
                     failures = 0
@@ -464,6 +471,24 @@ func runMain() async {
             let since = args.first.flatMap(Double.init).map { now.addingTimeInterval(-$0 * 3600) } ?? Calendar.current.startOfDay(for: now)
             let snap = try await loader.load(includeFleet: false, previous: nil)
             print(Digest.build(snap, since: since, now: now), terminator: "")
+
+        case "prs":
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            let links = snap.pullRequestLinks(in: SessionQuery(args.joined(separator: " ")).filter(snap.sessions))
+            if o.json {
+                let enc = JSONEncoder()
+                enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                enc.dateEncodingStrategy = .iso8601
+                print(String(decoding: try enc.encode(links), as: UTF8.self)); return
+            }
+            if links.isEmpty { print(st.dim("No linked pull requests.")); return }
+            let width = terminalWidth()
+            for l in links {
+                let label = pad(l.label, 32)
+                let state = st.state(l.state, pad(l.state.label, 10))
+                print(st.bold(label) + " " + state + " " + HUDFormat.truncate(l.sessionTitle, max(10, width - 64)) + st.dim("  " + HUDFormat.relative(l.updatedAt)))
+                print(st.dim("  " + l.url))
+            }
 
         case "doctor":
             let source = o.demo ? CredentialSource.demo : CredentialResolver.resolve(keychainKey: nil)?.source

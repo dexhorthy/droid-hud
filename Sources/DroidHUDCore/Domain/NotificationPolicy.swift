@@ -85,7 +85,8 @@ public enum HUDSound: String, Codable, CaseIterable, Sendable {
         case .needsInput: return .alert
         case .sessionFinished, .automationSucceeded: return .success
         case .automationFailed, .computerOffline, .connectionLost: return .failure
-        case .droidStalled, .creditBudget: return .alert
+        case .droidStalled, .creditBudget, .waitingTooLong: return .alert
+        case .pullRequestOpened: return .success
         case .sessionStarted, .newSession, .newWorkstream: return .blip
         case .connectionRestored, .computerOnline, .inputResolved: return .chime
         }

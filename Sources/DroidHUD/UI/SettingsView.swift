@@ -356,6 +356,10 @@ private struct WatchdogSection: View {
             if let stall = store.settings.watch.stallAfter {
                 Stepper("After \(Int(stall / 60)) minutes without activity", value: stallMinutes(stall), in: 5...240, step: 5)
             }
+            Toggle("Remind me when a droid keeps waiting on me", isOn: remindEnabled)
+            if let remind = store.settings.watch.remindAfter {
+                Stepper("After \(Int(remind / 60)) minutes", value: remindMinutes(remind), in: 5...120, step: 5)
+            }
             Toggle("Daily credit budget", isOn: budgetEnabled)
             if let budget = store.settings.watch.dailyCreditBudget {
                 TextField("Alert at (credits per day)", value: budgetValue(budget), format: .number)
@@ -371,6 +375,15 @@ private struct WatchdogSection: View {
 
     private func stallMinutes(_ stall: TimeInterval) -> Binding<Double> {
         Binding(get: { stall / 60 }, set: { store.settings.watch.stallAfter = $0 * 60 })
+    }
+
+    private var remindEnabled: Binding<Bool> {
+        Binding(get: { store.settings.watch.remindAfter != nil },
+                set: { store.settings.watch.remindAfter = $0 ? 15 * 60 : nil })
+    }
+
+    private func remindMinutes(_ remind: TimeInterval) -> Binding<Double> {
+        Binding(get: { remind / 60 }, set: { store.settings.watch.remindAfter = $0 * 60 })
     }
 
     private var budgetEnabled: Binding<Bool> {

@@ -89,48 +89,57 @@ Status legend:
 66. **done** `is:stalled` filter in the query language.
 67. **done** `droidhud watch --stall M --budget N`.
 68. **built** Watchdog settings in the app (Settings → Notifications).
-69. **partial** Shortcuts actions via App Intents: Get Droid Status, Toggle HUD, Open Dashboard, Refresh. They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build.
+69. **done** Waiting reminder: a droid that has waited on you for 15 minutes (configurable, measured from when it started waiting) raises one "Still waiting on you" event; `droidhud watch --remind M`, and `droidhud needs` shows how long each droid has waited.
+70. **built** Reminder settings in the app (Settings → Notifications), with time-sensitive notifications that carry the Allow once and Reply actions.
+71. **partial** Shortcuts actions via App Intents: Get Droid Status, Toggle HUD, Open Dashboard, Refresh. They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build.
 
 ## Diagnostics and scripting
 
-70. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
-71. **built** The same checks in the app under Settings → API Keys → Diagnostics.
-72. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
+72. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
+73. **built** The same checks in the app under Settings → API Keys → Diagnostics.
+74. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
 
 ## Catch-up
 
-73. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
-74. **built** "Copy Today's Digest" in the menu bar menu.
-75. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
-76. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
+75. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
+76. **built** "Copy Today's Digest" in the menu bar menu.
+77. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
+78. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
 
 ## Visibility
 
-77. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
-78. **done** Quiet count in the CLI status header.
-79. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
+79. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
+80. **done** Quiet count in the CLI status header.
+81. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
 
 ## Spend
 
-80. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
-81. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
+82. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
+83. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
 
 ## Mac readiness
 
-82. **done** `scripts/mac-check.sh`: toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature check in one step.
-83. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
-84. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
+84. **done** `scripts/mac-check.sh`: toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature check in one step.
+85. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
+86. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
 
 ## Workstreams
 
-85. **done** Workstream progress: agents finished out of total, plus working and waiting counts, with a bar in `droidhud status`.
-86. **built** Segmented progress bar and label on each workstream in the menu bar popover.
+87. **done** Workstream progress: agents finished out of total, plus working and waiting counts, with a bar in `droidhud status`.
+88. **built** Segmented progress bar and label on each workstream in the menu bar popover.
+
+## Pull requests
+
+89. **done** "Pull request opened" event when a droid links a new pull request, in the watch feed and notifications.
+90. **done** `droidhud prs [filter…]`: every linked pull request as owner/repo#number with its droid and state, newest first, with `--json`.
+91. **built** Dashboard "Pull requests" card: the eight most recent, click to open on GitHub, right-click to select the droid.
+92. **done** Demo droids sometimes open a pull request when they finish.
 
 ## Honest writes
 
-87. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
+93. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
 
 ## Planned
 
-88. **planned** Desktop widget.
-89. **planned** Screenshots in the README.
+94. **planned** Desktop widget.
+95. **planned** Screenshots in the README.

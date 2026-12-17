@@ -15,6 +15,8 @@ public enum HUDEventKind: String, Codable, Hashable, Sendable, CaseIterable {
     case connectionRestored
     case droidStalled
     case creditBudget
+    case pullRequestOpened
+    case waitingTooLong
 
     public var label: String {
         switch self {
@@ -32,12 +34,15 @@ public enum HUDEventKind: String, Codable, Hashable, Sendable, CaseIterable {
         case .connectionRestored: return "Connection restored"
         case .droidStalled: return "Droid looks stuck"
         case .creditBudget: return "Daily credit budget reached"
+        case .pullRequestOpened: return "Pull request opened"
+        case .waitingTooLong: return "Still waiting on you"
         }
     }
 
     /// Kinds that notify by default.
     public static let defaultNotifying: Set<HUDEventKind> = [.sessionFinished, .needsInput, .automationFailed, .computerOffline,
-                                                              .droidStalled, .creditBudget]
+                                                              .droidStalled, .creditBudget,
+                                                              .pullRequestOpened, .waitingTooLong]
 
     public var isImportant: Bool { self == .needsInput || self == .automationFailed }
 }
@@ -61,9 +66,12 @@ public struct WatchThresholds: Codable, Hashable, Sendable {
     public var stallAfter: TimeInterval? = 20 * 60
     /// Credits used today by sessions created today.
     public var dailyCreditBudget: Double?
+    /// A droid that has waited on you this long gets one reminder. Settings saved before
+    /// reminders existed decode with this off.
+    public var remindAfter: TimeInterval? = 15 * 60
 
-    public init(stallAfter: TimeInterval? = 20 * 60, dailyCreditBudget: Double? = nil) {
-        self.stallAfter = stallAfter; self.dailyCreditBudget = dailyCreditBudget
+    public init(stallAfter: TimeInterval? = 20 * 60, dailyCreditBudget: Double? = nil, remindAfter: TimeInterval? = 15 * 60) {
+        self.stallAfter = stallAfter; self.dailyCreditBudget = dailyCreditBudget; self.remindAfter = remindAfter
     }
 }
 
@@ -71,6 +79,15 @@ extension DroidSession {
     public func isStalled(now: Date, after: TimeInterval) -> Bool {
         state == .running && now.timeIntervalSince(updatedAt) >= after
     }
+
+    /// When the droid started waiting on you: the attention timestamp when Factory reports
+    /// one, otherwise its last update.
+    public var waitingSince: Date? {
+        guard needsInput else { return nil }
+        return attention?.since.map { Date(epochMillis: $0) } ?? updatedAt
+    }
+
+    public func waited(now: Date) -> TimeInterval? { waitingSince.map { max(0, now.timeIntervalSince($0)) } }
 }
 
 /// Compares consecutive snapshots and reports what changed.
@@ -115,6 +132,15 @@ public enum EventDiffer {
                !(prev.state == .running && prev.isStalled(now: old.fetchedAt, after: limit)) {
                 events.append(HUDEvent(kind: .droidStalled, date: now, sessionId: s.id, title: s.title,
                                        detail: "No activity for \(Int(now.timeIntervalSince(s.updatedAt) / 60)) min"))
+            }
+            if let limit = thresholds.remindAfter, let waited = s.waited(now: now), waited >= limit,
+               !((prev.waited(now: old.fetchedAt) ?? 0) >= limit) {
+                events.append(HUDEvent(kind: .waitingTooLong, date: now, sessionId: s.id, title: s.title,
+                                       detail: "Waiting \(Int(waited / 60)) min · \(needsDetail(s))"))
+            }
+            for pr in s.pullRequests where !prev.pullRequests.contains(pr) {
+                events.append(HUDEvent(kind: .pullRequestOpened, date: now, sessionId: s.id, title: s.title,
+                                       detail: HUDFormat.pullRequestLabel(pr)))
             }
         }
 

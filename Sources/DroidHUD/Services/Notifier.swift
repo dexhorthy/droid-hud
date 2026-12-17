@@ -63,8 +63,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.subtitle = event.title
         if let detail = event.detail { content.body = detail }
         content.threadIdentifier = event.sessionId ?? event.kind.rawValue
-        content.categoryIdentifier = event.kind == .needsInput ? Self.needsCategory : Self.infoCategory
-        content.interruptionLevel = event.kind == .needsInput ? .timeSensitive : .active
+        let asksForYou = event.kind == .needsInput || event.kind == .waitingTooLong
+        content.categoryIdentifier = asksForYou ? Self.needsCategory : Self.infoCategory
+        content.interruptionLevel = asksForYou ? .timeSensitive : .active
         if let id = event.sessionId { content.userInfo = ["sessionId": id] }
         center.add(UNNotificationRequest(identifier: event.id.uuidString, content: content, trigger: nil))
     }
