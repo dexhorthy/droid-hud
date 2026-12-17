@@ -208,18 +208,8 @@ final class RaidFramesLayoutTests: XCTestCase {
         XCTAssertEqual(s, L.Summary(total: 10, aggro: 2, down: 2, casting: 2, clear: 2))
     }
 
-    // MARK: Motion
-
-    func testMotion() {
-        XCTAssertEqual(L.aggroPulse(1.234, reduceMotion: true), 1)
-        for t in stride(from: 0.0, to: 4, by: 0.05) {
-            let p = L.aggroPulse(t, reduceMotion: false)
-            XCTAssertTrue((0.449...1.001).contains(p))
-            let c = L.castPhase(t, id: "abc")
-            XCTAssertTrue((0..<1).contains(c))
-        }
-        XCTAssertEqual(L.castPhase(-3, id: "x") >= 0, true)
+    func testStableHash() {
         XCTAssertEqual(L.stableHash("droid"), L.stableHash("droid"))
-        XCTAssertNotEqual(L.castPhase(0, id: "a"), L.castPhase(0, id: "b"))
+        XCTAssertNotEqual(L.stableHash("a"), L.stableHash("b"))
     }
 }

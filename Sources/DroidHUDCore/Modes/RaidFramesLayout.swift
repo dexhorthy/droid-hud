@@ -411,20 +411,7 @@ public enum RaidFramesLayout {
         return s
     }
 
-    // MARK: - Motion
-
-    /// Aggro border opacity: a slow breath between 0.45 and 1. Steady at 1 with reduced motion.
-    public static func aggroPulse(_ t: TimeInterval, reduceMotion: Bool) -> Double {
-        guard !reduceMotion else { return 1 }
-        return 0.725 + 0.275 * cos(t * 2 * .pi / 1.8)
-    }
-
-    /// 0..<1 sweep of the cast tick for a working unit, phase-shifted per id so frames don't march in step.
-    public static func castPhase(_ t: TimeInterval, id: String, period: TimeInterval = 2.6) -> Double {
-        let offset = Double(stableHash(id) % 1000) / 1000
-        let v = (t / period + offset).truncatingRemainder(dividingBy: 1)
-        return v < 0 ? v + 1 : v
-    }
+    // MARK: - Identity
 
     /// FNV-1a; stable across launches, unlike `Hasher`.
     public static func stableHash(_ s: String) -> UInt64 {
