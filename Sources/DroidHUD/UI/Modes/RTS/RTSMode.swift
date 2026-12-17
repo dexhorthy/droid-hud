@@ -328,10 +328,11 @@ struct RTSBattlefield: View {
             g.stroke(route, with: .color(DS.line), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
             // Resource field: a ring of small diamonds.
             var crystals = Path()
-            for k in 0..<(b.fieldRadius >= 14 ? 6 : 0) {
-                let a = Double(k) / 6 * .pi * 2
-                let c = CGPoint(x: b.field.x + CGFloat(cos(a)) * b.fieldRadius * 0.6, y: b.field.y + CGFloat(sin(a)) * b.fieldRadius * 0.6)
-                let s: CGFloat = 3
+            let count = b.fieldRadius >= 14 ? 6 : (b.fieldRadius >= 8 ? 4 : 0)
+            for k in 0..<count {
+                let a = Double(k) / Double(count) * .pi * 2 + (count == 4 ? .pi / 4 : 0)
+                let c = CGPoint(x: b.field.x + CGFloat(cos(a)) * b.fieldRadius * 0.55, y: b.field.y + CGFloat(sin(a)) * b.fieldRadius * 0.55)
+                let s: CGFloat = count == 6 ? 3 : 2
                 crystals.move(to: CGPoint(x: c.x, y: c.y - s)); crystals.addLine(to: CGPoint(x: c.x + s, y: c.y))
                 crystals.addLine(to: CGPoint(x: c.x, y: c.y + s)); crystals.addLine(to: CGPoint(x: c.x - s, y: c.y)); crystals.closeSubpath()
             }
