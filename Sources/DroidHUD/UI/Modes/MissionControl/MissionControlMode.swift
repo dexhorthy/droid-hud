@@ -57,6 +57,12 @@ struct MissionControlView: View {
                         }
                         .padding(DS.space(2))
                         Spacer(minLength: 0)
+                        // Taller compact windows have room for the loop under the chips.
+                        let spare = ctx.size.height - 120 - CGFloat((min(stations.count, 8) + 1) / 2) * 34
+                        if spare > 90 && !loop.isEmpty {
+                            Rectangle().fill(DS.line).frame(height: DS.hairline)
+                            MCLoop(ctx: ctx, lines: loop, maxLines: max(1, min(8, Int((spare - 40) / 20))), narrow: true).padding(DS.space(2))
+                        }
                     }
                 }
             case .regular:
