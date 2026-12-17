@@ -43,15 +43,17 @@ struct ModeHost: View {
 
     var body: some View {
         GeometryReader { geo in
+            let stripFallback = windowClass.needsStripFallback(supported: mode.sizes)
+            let shown = stripFallback ? StripMode.descriptor : mode
             let ctx = ModeContext(
                 droids: store.modeDroids,
-                sizeClass: windowClass.nearest(in: mode.sizes),
+                sizeClass: stripFallback ? .strip : windowClass.nearest(in: mode.sizes),
                 size: geo.size,
                 now: Date(),
                 reduceMotion: systemReduceMotion || store.settings.visuals.effectiveMotion(systemReduceMotion: systemReduceMotion) == .off,
                 open: { [weak store] id in store?.openInFactory(id) },
                 focus: { [weak store] id in store?.selectedSessionId = id })
-            mode.make(ctx)
+            shown.make(ctx)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .environment(\.hudStore, store)
         }

@@ -1,3 +1,5 @@
+import AppKit
+import DroidHUDCore
 import SwiftUI
 
 enum StripMode {
@@ -25,8 +27,13 @@ struct StripModeView: View {
                     Text("No droids").dsLabel(DS.textDim)
                     Spacer(minLength: 0)
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: DS.space(2)) { ForEach(sorted) { chip($0) } }
+                    GeometryReader { geo in
+                        let shown = fittingChips(in: geo.size.width)
+                        HStack(spacing: DS.space(2)) {
+                            ForEach(sorted.prefix(shown)) { chip($0) }
+                            if shown < sorted.count { overflow(sorted.count - shown) }
+                        }
+                        .frame(maxHeight: .infinity)
                     }
                 }
             }
@@ -62,6 +69,36 @@ struct StripModeView: View {
             }
         }
         .fixedSize()
+    }
+
+    private static let chipFont = NSFont(name: "Geist-Regular", size: 11) ?? .systemFont(ofSize: 11)
+    private static let badgeFont = NSFont(name: "GeistMono-Regular", size: 11) ?? .monospacedSystemFont(ofSize: 11, weight: .regular)
+
+    private static func textWidth(_ s: String, _ font: NSFont) -> Double {
+        Double(ceil((s as NSString).size(withAttributes: [.font: font]).width))
+    }
+
+    /// Chip width: padding, dot, gap, and the title capped at the strip's max title width. 2pt slack covers rounding.
+    private static func chipWidth(_ d: ModeDroid) -> Double {
+        DS.space(2) * 2 + 6 + DS.space(1) + 2 + min(180, textWidth(d.title, chipFont)) + 2
+    }
+
+    private static func overflowWidth(_ n: Int) -> Double { DS.space(2) * 2 + textWidth("+\(n)", badgeFont) + 2 }
+
+    /// How many chips fit on the line, leaving room for a "+N" badge when some don't.
+    private func fittingChips(in width: CGFloat) -> Int {
+        let list = sorted
+        return StripLayout.fitCount(widths: list.map(Self.chipWidth), available: Double(width),
+                                    spacing: DS.space(2), overflowWidth: Self.overflowWidth(list.count))
+    }
+
+    private func overflow(_ n: Int) -> some View {
+        Text("+\(n)").font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, DS.space(2))
+            .padding(.vertical, DS.space(1))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.line, lineWidth: DS.hairline))
+            .help(sorted.suffix(n).map(\.title).joined(separator: "\n"))
     }
 
     private func chip(_ d: ModeDroid) -> some View {

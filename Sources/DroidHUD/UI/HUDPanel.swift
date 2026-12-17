@@ -55,7 +55,7 @@ final class HUDPanelController {
             .removeDuplicates { $0 == $1 }
             .sink { [weak self] _ in self?.applySettings() }
             .store(in: &cancellables)
-        // dropFirst: at launch the autosaved frame wins over the stored preset.
+        // dropFirst: show() applies the stored preset when it creates the panel.
         store.$settings
             .map(\.hudSizePreset)
             .removeDuplicates()
@@ -67,8 +67,12 @@ final class HUDPanelController {
     var isVisible: Bool { panel?.isVisible ?? false }
 
     func show() {
+        let isNew = self.panel == nil
         let panel = self.panel ?? makePanel()
         self.panel = panel
+        // The menu only reports preset changes, so a stored preset that the restored frame no longer
+        // matches would otherwise stay stuck until another preset is picked. `free` keeps the frame.
+        if isNew { apply(preset: store.settings.hudSizePreset) }
         applySettings()
         panel.orderFrontRegardless()
     }
