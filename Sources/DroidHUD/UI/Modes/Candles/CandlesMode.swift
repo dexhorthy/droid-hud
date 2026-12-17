@@ -27,12 +27,13 @@ private extension CandlesLayout.Ticker {
     }
     var changeText: String { CL.change(open: previous, close: last) }
     var lastText: String { CL.price(last, measure: measure) }
-    var changeColor: Color { isRising ? DS.status(.working) : DS.textDim }
+    func changeColor(_ palette: DS.Palette) -> Color { isRising ? palette.status(.working) : palette.text2 }
 }
 
 // MARK: - Root
 
 struct CandlesView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     private var candleCount: Int {
@@ -59,7 +60,7 @@ struct CandlesView: View {
             }
             .frame(width: size.width, height: size.height)
         }
-        .background(DS.bg)
+        .background(palette.bg)
         .clipped()
     }
 
@@ -111,12 +112,13 @@ struct CandlesView: View {
     }
 }
 struct CandlesRule: View {
+    @Environment(\.modePalette) private var palette
     var vertical = false
     var body: some View {
         if vertical {
-            Rectangle().fill(DS.line).frame(width: DS.hairline)
+            Rectangle().fill(palette.line).frame(width: DS.hairline)
         } else {
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
         }
     }
 }
@@ -124,14 +126,15 @@ struct CandlesRule: View {
 // MARK: - Header
 
 struct CandlesHeader: View {
+    @Environment(\.modePalette) private var palette
     static let height: CGFloat = 30
     let market: CandlesLayout.Market
 
     var body: some View {
         HStack(spacing: DS.space(2)) {
             HStack(spacing: 6) {
-                Text("CANDLES").dsLabel(DS.text, size: 10)
-                Text("5M").dsLabel(DS.textFaint, size: 9)
+                Text("CANDLES").dsLabel(palette.text, size: 10, in: palette)
+                Text("5M").dsLabel(palette.faint, size: 9, in: palette)
             }
             .fixedSize()
             Spacer(minLength: DS.space(1))
@@ -152,9 +155,9 @@ struct CandlesHeader: View {
         let tickers = full ? (n == 1 ? "1 TICKER" : "\(n) TICKERS") : "\(n) TKR"
         let volume = CL.price(market.totalVolume, measure: m) + " " + (full ? m.unit : m.shortUnit)
         return HStack(spacing: 6) {
-            Text(tickers).dsLabel(DS.textDim, size: 9)
+            Text(tickers).dsLabel(palette.text2, size: 9, in: palette)
             dot
-            Text(volume).dsLabel(DS.textDim, size: 9)
+            Text(volume).dsLabel(palette.text2, size: 9, in: palette)
                 .help(m == .tokens ? "Tokens spent" : "No token usage reported: candles show droid-minutes of activity")
             dot
             bids
@@ -163,12 +166,12 @@ struct CandlesHeader: View {
         .fixedSize()
     }
 
-    private var dot: some View { Text("·").dsLabel(DS.textFaint, size: 9) }
+    private var dot: some View { Text("·").dsLabel(palette.faint, size: 9, in: palette) }
 
     private var bids: some View {
         let w = market.waiting
         return Text(w == 1 ? "1 BID" : "\(w) BIDS")
-            .dsLabel(w > 0 ? DS.accent : DS.textFaint, size: 9)
+            .dsLabel(w > 0 ? palette.accent : palette.faint, size: 9, in: palette)
             .monospacedDigit()
             .fixedSize()
             .help(w > 0 ? "\(w) waiting on you" : "Nothing is waiting on you")
@@ -180,6 +183,7 @@ struct CandlesHeader: View {
 /// Candles for one ticker. Up candles are hollow muted green (filled when too thin to read
 /// hollow), down candles are filled grey, wicks are 1pt. Empty buckets are a faint dash.
 struct CandlesChart: View {
+    @Environment(\.modePalette) private var palette
     let candles: [CandlesLayout.Candle]
     var grid = true
     /// Narrower than this per candle, the oldest candles are left out.
@@ -195,17 +199,17 @@ struct CandlesChart: View {
                 for f in [0.25, 0.5, 0.75] {
                     let y = (size.height * f).rounded(.down)
                     gc.fill(Path(CGRect(x: 0, y: y, width: size.width, height: DS.Stroke.hairline)),
-                            with: .color(DS.line))
+                            with: .color(palette.line))
                 }
             }
             let pitch = size.width / CGFloat(candles.count)
             let bodyW = max(1, (pitch * 0.6).rounded(.down))
-            let green = DS.status(.working)
+            let green = palette.status(.working)
             for (i, c) in candles.enumerated() {
                 let cx = ((CGFloat(i) + 0.5) * pitch).rounded(.down)
                 if c.isEmpty {
                     gc.fill(Path(CGRect(x: cx - bodyW / 2, y: size.height - 1, width: bodyW, height: 1)),
-                            with: .color(DS.textFaint))
+                            with: .color(palette.faint))
                     continue
                 }
                 let yH = CGFloat(CL.y(c.high, range: range, height: h))
@@ -214,7 +218,7 @@ struct CandlesChart: View {
                 let yC = CGFloat(CL.y(c.close, range: range, height: h))
                 let top = min(yO, yC)
                 let bodyH = max(1, abs(yO - yC))
-                let color = c.isUp ? green : DS.textDim
+                let color = c.isUp ? green : palette.text2
                 let rect = CGRect(x: cx - bodyW / 2, y: top, width: bodyW, height: bodyH)
                 if yH < top {
                     gc.fill(Path(CGRect(x: cx - 0.5, y: yH, width: 1, height: top - yH)), with: .color(color))
@@ -236,6 +240,7 @@ struct CandlesChart: View {
 
 /// The ticker's closes as a 1pt line.
 struct CandlesSparkline: View {
+    @Environment(\.modePalette) private var palette
     let ticker: CandlesLayout.Ticker
 
     var body: some View {
@@ -248,7 +253,7 @@ struct CandlesSparkline: View {
                 let pt = CGPoint(x: 0.5 + CGFloat(i) * step, y: 1 + (size.height - 2) * CGFloat(1 - v))
                 if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
             }
-            gc.stroke(p, with: .color(ticker.changeColor),
+            gc.stroke(p, with: .color(ticker.changeColor(palette)),
                       style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)
@@ -330,6 +335,7 @@ struct CandlesTickers: View {
     }
 }
 struct CandlesTickerCard: View {
+    @Environment(\.modePalette) private var palette
     let ticker: CandlesLayout.Ticker
     let ctx: ModeContext
     @State private var hovered = false
@@ -346,8 +352,8 @@ struct CandlesTickerCard: View {
             .padding(DS.space(2))
             .frame(width: w, height: h, alignment: .topLeading)
         }
-        .background(hovered ? DS.surface2 : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(DS.line, lineWidth: DS.hairline))
+        .background(hovered ? palette.hover : palette.surface, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(palette.line, lineWidth: DS.hairline))
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { if let id = ticker.lead?.id { ctx.open(id) } }
@@ -356,16 +362,16 @@ struct CandlesTickerCard: View {
 
     private func quote(showName: Bool) -> some View {
         HStack(spacing: 6) {
-            Text(ticker.symbol).font(DS.mono(12)).foregroundStyle(DS.text).fixedSize()
+            Text(ticker.symbol).font(palette.mono(12)).foregroundStyle(palette.text).fixedSize()
             if showName {
                 Text(ticker.isUnassigned ? "unassigned" : ticker.name)
-                    .font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                    .font(palette.mono(9)).foregroundStyle(palette.faint)
                     .lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 4)
-            Text(ticker.lastText).font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text)
+            Text(ticker.lastText).font(palette.mono(12)).monospacedDigit().foregroundStyle(palette.text)
                 .fixedSize()
-            Text(ticker.changeText).font(DS.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor)
+            Text(ticker.changeText).font(palette.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor(palette))
                 .fixedSize()
         }
         .lineLimit(1)
@@ -380,18 +386,18 @@ struct CandlesTickerCard: View {
                     .fixedSize()
                 Text(droids).fixedSize()
             }
-            .dsLabel(DS.textFaint, size: 8)
+            .dsLabel(palette.faint, size: 8, in: palette)
             .lineLimit(1)
             Spacer(minLength: 4)
             if ticker.errors > 0 {
                 HStack(spacing: 3) {
-                    Rectangle().fill(DS.status(.error)).frame(width: 5, height: 5)
-                    Text("\(ticker.errors) ERR").dsLabel(DS.status(.error), size: 8)
+                    Rectangle().fill(palette.status(.error)).frame(width: 5, height: 5)
+                    Text("\(ticker.errors) ERR").dsLabel(palette.status(.error), size: 8, in: palette)
                 }
                 .fixedSize()
             }
             if ticker.waiting > 0 {
-                Text(ticker.waiting == 1 ? "1 BID" : "\(ticker.waiting) BIDS").dsLabel(DS.accent, size: 8)
+                Text(ticker.waiting == 1 ? "1 BID" : "\(ticker.waiting) BIDS").dsLabel(palette.accent, size: 8, in: palette)
                     .fixedSize()
             }
         }
@@ -406,30 +412,31 @@ struct CandlesTickerCard: View {
             Spacer(minLength: 4)
             Text("NOW")
         }
-        .font(DS.mono(8)).foregroundStyle(DS.textFaint)
+        .font(palette.mono(8)).foregroundStyle(palette.faint)
         .lineLimit(1)
     }
 }
 
 struct CandlesTickerRow: View {
+    @Environment(\.modePalette) private var palette
     let ticker: CandlesLayout.Ticker
     let ctx: ModeContext
     @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(ticker.symbol).font(DS.mono(11)).foregroundStyle(DS.text)
+            Text(ticker.symbol).font(palette.mono(11)).foregroundStyle(palette.text)
                 .lineLimit(1).frame(width: 34, alignment: .leading)
             CandlesChart(candles: ticker.candles, grid: false, minPitch: 4)
                 .padding(.vertical, 4)
-            Text(ticker.lastText).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
+            Text(ticker.lastText).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text)
                 .lineLimit(1).frame(width: 40, alignment: .trailing)
-            Text(ticker.changeText).font(DS.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor)
+            Text(ticker.changeText).font(palette.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor(palette))
                 .lineLimit(1).frame(width: 42, alignment: .trailing)
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxHeight: .infinity)
-        .background(hovered ? DS.surface2 : Color.clear)
+        .background(hovered ? palette.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { if let id = ticker.lead?.id { ctx.open(id) } }
@@ -476,6 +483,7 @@ struct CandlesBookTape: View {
 private let candlesPanelHeader: CGFloat = 24
 
 struct CandlesPanel<Row: View>: View {
+    @Environment(\.modePalette) private var palette
     let title: String
     let rowHeight: CGFloat
     let count: Int
@@ -486,10 +494,10 @@ struct CandlesPanel<Row: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(title).dsLabel(DS.textDim, size: 9)
+                Text(title).dsLabel(palette.text2, size: 9, in: palette)
                 Spacer(minLength: 4)
                 if count > 0 {
-                    Text("\(count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                    Text("\(count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                 }
             }
             .lineLimit(1)
@@ -499,7 +507,7 @@ struct CandlesPanel<Row: View>: View {
                 let fit = CL.fit(count: count, space: Double(geo.size.height), item: Double(rowHeight))
                 VStack(spacing: 0) {
                     if count == 0 {
-                        Text(empty).dsLabel(DS.textFaint, size: 9)
+                        Text(empty).dsLabel(palette.faint, size: 9, in: palette)
                             .lineLimit(1).truncationMode(.tail)
                             .padding(.horizontal, DS.space(3))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -521,11 +529,12 @@ struct CandlesPanel<Row: View>: View {
 }
 
 struct CandlesMore: View {
+    @Environment(\.modePalette) private var palette
     let count: Int
     let help: [String]
 
     var body: some View {
-        Text("+\(count) MORE").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+        Text("+\(count) MORE").dsLabel(palette.faint, size: 9, in: palette).monospacedDigit()
             .lineLimit(1)
             .padding(.horizontal, DS.space(3))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -535,23 +544,24 @@ struct CandlesMore: View {
 
 /// A waiting droid as a resting bid. The only orange in the view.
 struct CandlesBidRow: View {
+    @Environment(\.modePalette) private var palette
     let bid: CandlesLayout.Bid
     let ctx: ModeContext
     @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("BID").font(DS.mono(10)).foregroundStyle(DS.accent).fixedSize()
-            Text(bid.symbol).font(DS.mono(10)).foregroundStyle(DS.accent)
+            Text("BID").font(palette.mono(10)).foregroundStyle(palette.accent).fixedSize()
+            Text(bid.symbol).font(palette.mono(10)).foregroundStyle(palette.accent)
                 .lineLimit(1).frame(width: 30, alignment: .leading)
-            Text(bid.droid.title).font(DS.sans(11)).foregroundStyle(DS.text)
+            Text(bid.droid.title).font(palette.sans(11)).foregroundStyle(palette.text)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
-            Text(CL.age(bid.waited)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.accent).fixedSize()
+            Text(CL.age(bid.waited)).font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.accent).fixedSize()
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxHeight: .infinity)
-        .background(hovered ? DS.surface2 : Color.clear)
+        .background(hovered ? palette.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { ctx.open(bid.droid.id) }
@@ -561,6 +571,7 @@ struct CandlesBidRow: View {
 
 /// A finished droid printed on the tape: "<HH:MM> <SYM> FILLED <tokens or minutes>".
 struct CandlesFillRow: View {
+    @Environment(\.modePalette) private var palette
     let fill: CandlesLayout.Fill
     let ctx: ModeContext
     let showTitle: Bool
@@ -568,13 +579,13 @@ struct CandlesFillRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(CL.clock(fill.at)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint).fixedSize()
-            Text(fill.symbol).font(DS.mono(10)).foregroundStyle(DS.text)
+            Text(CL.clock(fill.at)).font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.faint).fixedSize()
+            Text(fill.symbol).font(palette.mono(10)).foregroundStyle(palette.text)
                 .lineLimit(1).frame(width: 30, alignment: .leading)
-            Text("FILLED").font(DS.mono(10)).foregroundStyle(DS.textDim).fixedSize()
-            Text(CL.fillSize(fill.volume, measure: fill.measure)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.text).fixedSize()
+            Text("FILLED").font(palette.mono(10)).foregroundStyle(palette.text2).fixedSize()
+            Text(CL.fillSize(fill.volume, measure: fill.measure)).font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.text).fixedSize()
             if showTitle {
-                Text(fill.droid.title).font(DS.sans(11)).foregroundStyle(DS.textFaint)
+                Text(fill.droid.title).font(palette.sans(11)).foregroundStyle(palette.faint)
                     .lineLimit(1).truncationMode(.tail)
                     .padding(.leading, 2)
             }
@@ -582,7 +593,7 @@ struct CandlesFillRow: View {
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxHeight: .infinity)
-        .background(hovered ? DS.surface2 : Color.clear)
+        .background(hovered ? palette.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { ctx.open(fill.droid.id) }
@@ -592,6 +603,7 @@ struct CandlesFillRow: View {
 
 /// Compact: the longest-resting bid and the latest fill, one line each.
 struct CandlesCompactFooter: View {
+    @Environment(\.modePalette) private var palette
     static let height: CGFloat = 52
     let market: CandlesLayout.Market
     let ctx: ModeContext
@@ -599,7 +611,7 @@ struct CandlesCompactFooter: View {
     var body: some View {
         VStack(spacing: 0) {
             if market.bids.isEmpty && market.fills.isEmpty {
-                Text("NO BIDS · NO FILLS").dsLabel(DS.textFaint, size: 9).lineLimit(1)
+                Text("NO BIDS · NO FILLS").dsLabel(palette.faint, size: 9, in: palette).lineLimit(1)
                     .frame(maxWidth: .infinity).frame(height: 26)
             } else {
                 if let bid = market.bids.first {
@@ -618,13 +630,14 @@ struct CandlesCompactFooter: View {
 
 /// One line: the tickers with their last price and a sparkline, the bids, the latest fill.
 struct CandlesStrip: View {
+    @Environment(\.modePalette) private var palette
     let market: CandlesLayout.Market
     let ctx: ModeContext
     private let slot: CGFloat = 128
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("CANDLES").dsLabel(DS.text, size: 10).lineLimit(1).fixedSize()
+            Text("CANDLES").dsLabel(palette.text, size: 10, in: palette).lineLimit(1).fixedSize()
                 .padding(.horizontal, DS.space(3))
             CandlesRule(vertical: true).padding(.vertical, DS.space(3))
             GeometryReader { geo in
@@ -635,7 +648,7 @@ struct CandlesStrip: View {
                         CandlesStripTicker(ticker: t, ctx: ctx).frame(width: slot)
                     }
                     if CL.showsMore(fit, space: Double(geo.size.width - DS.space(2)), item: Double(slot)) {
-                        Text("+\(fit.overflow) MORE").dsLabel(DS.textFaint, size: 9).lineLimit(1).fixedSize()
+                        Text("+\(fit.overflow) MORE").dsLabel(palette.faint, size: 9, in: palette).lineLimit(1).fixedSize()
                             .padding(.horizontal, DS.space(2))
                             .help(market.tickers.suffix(fit.overflow).map { "\($0.symbol) · \($0.name)" }
                                 .joined(separator: "\n"))
@@ -657,8 +670,8 @@ struct CandlesStrip: View {
         let w = market.waiting
         let first = market.bids.first
         return HStack(spacing: 6) {
-            if w > 0 { Circle().fill(DS.accent).frame(width: 6, height: 6) }
-            Text(w == 1 ? "1 BID" : "\(w) BIDS").dsLabel(w > 0 ? DS.accent : DS.textFaint, size: 10)
+            if w > 0 { Circle().fill(palette.accent).frame(width: 6, height: 6) }
+            Text(w == 1 ? "1 BID" : "\(w) BIDS").dsLabel(w > 0 ? palette.accent : palette.faint, size: 10, in: palette)
                 .monospacedDigit()
         }
         .lineLimit(1).fixedSize()
@@ -673,12 +686,12 @@ struct CandlesStrip: View {
     @ViewBuilder private var fill: some View {
         if let f = market.fills.first {
             HStack(spacing: 6) {
-                Text(CL.clock(f.at)).foregroundStyle(DS.textFaint)
-                Text(f.symbol).foregroundStyle(DS.text)
-                Text("FILLED").foregroundStyle(DS.textDim)
-                Text(CL.fillSize(f.volume, measure: f.measure)).foregroundStyle(DS.text)
+                Text(CL.clock(f.at)).foregroundStyle(palette.faint)
+                Text(f.symbol).foregroundStyle(palette.text)
+                Text("FILLED").foregroundStyle(palette.text2)
+                Text(CL.fillSize(f.volume, measure: f.measure)).foregroundStyle(palette.text)
             }
-            .font(DS.mono(10)).monospacedDigit()
+            .font(palette.mono(10)).monospacedDigit()
             .lineLimit(1).fixedSize()
             .padding(.horizontal, DS.space(3))
             .frame(maxHeight: .infinity)
@@ -686,28 +699,29 @@ struct CandlesStrip: View {
             .onTapGesture { ctx.open(f.droid.id) }
             .help(f.droid.candlesHelp)
         } else {
-            Text("NO FILLS").dsLabel(DS.textFaint, size: 9).lineLimit(1).fixedSize()
+            Text("NO FILLS").dsLabel(palette.faint, size: 9, in: palette).lineLimit(1).fixedSize()
                 .padding(.horizontal, DS.space(3))
         }
     }
 }
 
 struct CandlesStripTicker: View {
+    @Environment(\.modePalette) private var palette
     let ticker: CandlesLayout.Ticker
     let ctx: ModeContext
     @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(ticker.symbol).font(DS.mono(11)).foregroundStyle(DS.text)
+            Text(ticker.symbol).font(palette.mono(11)).foregroundStyle(palette.text)
                 .lineLimit(1).frame(width: 30, alignment: .leading)
-            Text(ticker.lastText).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
+            Text(ticker.lastText).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text2)
                 .lineLimit(1).frame(width: 38, alignment: .trailing)
             CandlesSparkline(ticker: ticker).frame(width: 32, height: 14)
         }
         .padding(.horizontal, DS.space(1))
         .frame(maxHeight: .infinity)
-        .background(hovered ? DS.surface2 : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+        .background(hovered ? palette.hover : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
         .padding(.vertical, DS.space(2))
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
@@ -720,20 +734,21 @@ struct CandlesStripTicker: View {
 
 /// No droids: the market is closed. One calm line of flat candles and a label.
 struct CandlesClosed: View {
+    @Environment(\.modePalette) private var palette
     let strip: Bool
 
     var body: some View {
         if strip {
             HStack(spacing: DS.space(3)) {
                 dashes(count: 5)
-                Text("MARKET CLOSED · NO DROIDS TRADING").dsLabel(DS.textFaint, size: 10).lineLimit(1)
+                Text("MARKET CLOSED · NO DROIDS TRADING").dsLabel(palette.faint, size: 10, in: palette).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: DS.space(3)) {
                 dashes(count: 9)
-                Text("MARKET CLOSED").dsLabel(DS.textDim, size: 11).lineLimit(1)
-                Text("NO DROIDS TRADING").dsLabel(DS.textFaint, size: 9).lineLimit(1)
+                Text("MARKET CLOSED").dsLabel(palette.text2, size: 11, in: palette).lineLimit(1)
+                Text("NO DROIDS TRADING").dsLabel(palette.faint, size: 9, in: palette).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -742,7 +757,7 @@ struct CandlesClosed: View {
     private func dashes(count: Int) -> some View {
         HStack(spacing: 5) {
             ForEach(0..<count, id: \.self) { _ in
-                Rectangle().fill(DS.textFaint).frame(width: 5, height: 1)
+                Rectangle().fill(palette.faint).frame(width: 5, height: 1)
             }
         }
         .accessibilityHidden(true)
