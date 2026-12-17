@@ -16,6 +16,11 @@ final class KanbanLayoutTests: XCTestCase {
         Set(b.slots.map(\.id)).union(b.lanes.flatMap(\.hidden))
     }
 
+    /// Explicit edge comparison: corelibs-foundation's CGRect.contains(CGRect) disagrees with Apple's on Linux.
+    func inside(_ r: CGRect, _ frame: CGRect, tolerance t: CGFloat = 0.5) -> Bool {
+        r.minX >= frame.minX - t && r.maxX <= frame.maxX + t && r.minY >= frame.minY - t && r.maxY <= frame.maxY + t
+    }
+
     func testSortOrderPerLane() {
         let w = [KanbanItem(id: "a", status: .waiting, lastActivity: ago(5)),
                  KanbanItem(id: "b", status: .waiting, lastActivity: ago(30)),
@@ -72,7 +77,7 @@ final class KanbanLayoutTests: XCTestCase {
                 for lane in b.lanes {
                     XCTAssertEqual(lane.cards.count + lane.hidden.count, lane.count)
                     for s in lane.cards {
-                        XCTAssertTrue(lane.frame.insetBy(dx: -0.5, dy: -0.5).contains(s.rect), "\(arrangement) \(n) \(lane.status)")
+                        XCTAssertTrue(inside(s.rect, lane.frame), "\(arrangement) \(n) \(lane.status)")
                     }
                 }
             }
