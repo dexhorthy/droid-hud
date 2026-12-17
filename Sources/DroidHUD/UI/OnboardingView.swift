@@ -218,6 +218,8 @@ struct OnboardingView: View {
             if result.saved {
                 keyDraft = ""
                 flow.go(to: .connection)
+            } else if result.checks.isEmpty {
+                keyNote = "That doesn't look like a Factory API key. Copy it again from Factory."
             } else if flow.verdict?.problem != .rejectedKey {
                 keyNote = "Couldn't write to the Keychain. Try again, or set FACTORY_API_KEY instead."
             }
