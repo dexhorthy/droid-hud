@@ -1,0 +1,191 @@
+import DroidHUDCore
+import SwiftUI
+
+enum TerminalMode {
+    static let descriptor = ModeDescriptor(
+        id: "terminal", name: "Terminal", blurb: "A live-tailing log of what every droid is doing.",
+        symbol: "terminal", category: .data, sizes: Set(HUDSizeClass.allCases),
+        make: { AnyView(TerminalModeView(ctx: $0)) })
+}
+
+struct TerminalModeView: View {
+    let ctx: ModeContext
+    /// When the view appeared; the log's clock runs from `ctx.now` by the time elapsed since.
+    @State private var appeared = Date()
+    @State private var hovered: TerminalLine?
+
+    private var isStrip: Bool { ctx.sizeClass == .strip }
+    private var isNarrow: Bool { ctx.sizeClass == .column || ctx.sizeClass == .compact }
+    private var lineHeight: CGFloat { isStrip ? 15 : 16 }
+    private var fontSize: CGFloat { isNarrow ? 10 : 11 }
+
+    var body: some View {
+        Group {
+            if ctx.reduceMotion {
+                content(now: ctx.now)
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { tl in
+                    content(now: ctx.now.addingTimeInterval(max(0, tl.date.timeIntervalSince(appeared))))
+                }
+            }
+        }
+        // Keeps columns aligned if Geist Mono is missing and text falls back to the system font.
+        .fontDesign(.monospaced)
+    }
+
+    @ViewBuilder private func content(now: Date) -> some View {
+        if isStrip {
+            HStack(spacing: DS.space(3)) {
+                header(now: now).fixedSize()
+                Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+                log(now: now)
+            }
+            .padding(.horizontal, DS.space(3))
+            .padding(.vertical, DS.space(1))
+        } else {
+            VStack(spacing: 0) {
+                HStack(spacing: DS.space(2)) { header(now: now) }
+                    .padding(.horizontal, DS.space(3))
+                    .frame(height: 28)
+                    .background(DS.surface)
+                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                log(now: now)
+                    .padding(.horizontal, DS.space(3))
+                    .padding(.vertical, DS.space(2))
+            }
+        }
+    }
+
+    // MARK: Header
+
+    @ViewBuilder private func header(now: Date) -> some View {
+        let waiting = ctx.droids.filter { $0.status == .waiting }.count
+        let working = ctx.droids.filter { $0.status == .working }.count
+        let errors = ctx.droids.filter { $0.status == .error }.count
+        if isStrip {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("$ tail -f droids.log").font(DS.mono(10)).foregroundStyle(DS.textDim).lineLimit(1)
+                counts(waiting: waiting, working: working, errors: errors)
+            }
+        } else {
+            Text(isNarrow ? "$ tail -f" : "$ tail -f droids.log").font(DS.mono(10)).foregroundStyle(DS.textDim).lineLimit(1)
+            Spacer(minLength: DS.space(1))
+            counts(waiting: waiting, working: working, errors: errors)
+            if ctx.sizeClass == .large {
+                Text(Self.clock.string(from: now)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
+            }
+        }
+    }
+
+    private func counts(waiting: Int, working: Int, errors: Int) -> some View {
+        HStack(spacing: DS.space(2)) {
+            if !isNarrow || waiting == 0 { Text("\(ctx.droids.count) droids").foregroundStyle(DS.textDim) }
+            if waiting > 0 { Text("\(waiting) need you").foregroundStyle(DS.accent) }
+            if !isNarrow { Text("\(working) working").foregroundStyle(DS.textDim) }
+            if errors > 0 && !isNarrow { Text("\(errors) err").foregroundStyle(DS.status(.error)) }
+        }
+        .font(DS.mono(10)).monospacedDigit().lineLimit(1)
+    }
+
+    // MARK: Log
+
+    private func log(now: Date) -> some View {
+        GeometryReader { geo in
+            let perEntry = ctx.sizeClass == .column ? 2 : 1
+            let rows = TerminalLayout.visibleCount(height: Double(geo.size.height), lineHeight: Double(lineHeight))
+            let promptRows = isStrip ? 0 : 1
+            let count = max(0, (rows - promptRows) / perEntry)
+            let lines = TerminalLayout.lines(ctx.droids, now: now, count: count)
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 0)
+                if ctx.droids.isEmpty {
+                    Text("no droids running").font(DS.mono(fontSize)).foregroundStyle(DS.textFaint)
+                        .frame(height: lineHeight)
+                }
+                ForEach(lines, id: \.self) { line in row(line) }
+                if promptRows > 0 { prompt }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
+            .clipped()
+        }
+    }
+
+    private var prompt: some View {
+        HStack(spacing: 4) {
+            Text("$").font(DS.mono(fontSize)).foregroundStyle(DS.textDim)
+            Rectangle().fill(DS.textDim).frame(width: 6, height: fontSize + 1)
+        }
+        .frame(height: lineHeight)
+    }
+
+    private func tagColor(_ s: ModeStatus) -> Color {
+        switch s {
+        case .waiting: return DS.accent
+        case .error: return DS.status(.error)
+        case .working: return DS.status(.working)
+        default: return DS.textFaint
+        }
+    }
+
+    @ViewBuilder private func row(_ line: TerminalLine) -> some View {
+        let f = DS.mono(fontSize)
+        let time = Text((isNarrow ? Self.shortClock : Self.clock).string(from: line.time))
+            .font(f).monospacedDigit().foregroundStyle(DS.textFaint)
+        let tag = Text(line.tag).font(f).foregroundStyle(tagColor(line.status))
+            .frame(width: fontSize * 3.2, alignment: .leading)
+        let message = Text(line.message).font(f)
+            .foregroundStyle(line.status == .waiting ? DS.accent : (line.status == .working ? DS.textDim : DS.text))
+        let title = Text(line.title).font(f).foregroundStyle(DS.text)
+        Button { ctx.open(line.droidId) } label: {
+            Group {
+                if ctx.sizeClass == .column {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: DS.space(1) + 2) { time; tag; title.lineLimit(1).truncationMode(.tail) }
+                            .frame(height: lineHeight)
+                        message.lineLimit(1).truncationMode(.tail).padding(.leading, 36).frame(height: lineHeight)
+                    }
+                } else {
+                    HStack(spacing: DS.space(2)) {
+                        if ctx.sizeClass != .compact { time.fixedSize() }
+                        tag
+                        title.lineLimit(1).truncationMode(.tail)
+                            .frame(width: titleWidth, alignment: .leading)
+                        message.lineLimit(1).truncationMode(.tail)
+                    }
+                    .frame(height: lineHeight)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(hovered == line ? DS.surface2 : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hovered = line } else if hovered == line { hovered = nil }
+        }
+        .help("\(line.title) · \(line.status.label)")
+    }
+
+    private var titleWidth: CGFloat {
+        switch ctx.sizeClass {
+        case .large: return 180
+        case .regular: return 120
+        case .strip: return 180
+        default: return 84
+        }
+    }
+
+    static let clock: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f
+    }()
+    static let shortClock: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "mm:ss"; return f
+    }()
+}
+
+#Preview("Terminal · strip") { TerminalModeView(ctx: .demo(.strip)).frame(width: 900, height: 60).background(DS.bg) }
+#Preview("Terminal · column") { TerminalModeView(ctx: .demo(.column)).frame(width: 220, height: 700).background(DS.bg) }
+#Preview("Terminal · compact") { TerminalModeView(ctx: .demo(.compact)).frame(width: 240, height: 240).background(DS.bg) }
+#Preview("Terminal · regular") { TerminalModeView(ctx: .demo(.regular)).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Terminal · large") { TerminalModeView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
+#Preview("Terminal · empty") { TerminalModeView(ctx: .demo(.regular, droids: [])).frame(width: 420, height: 520).background(DS.bg) }

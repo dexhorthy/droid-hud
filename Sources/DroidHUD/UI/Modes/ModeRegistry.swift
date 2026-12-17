@@ -38,6 +38,7 @@ enum ModeRegistry {
         SubwayMode.descriptor,
         SwimlanesMode.descriptor,
         TargetingMode.descriptor,
+        TerminalMode.descriptor,
         TickerMode.descriptor,
         TimingTowerMode.descriptor,
         TowerDefenseMode.descriptor,
