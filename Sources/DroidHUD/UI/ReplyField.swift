@@ -35,8 +35,10 @@ struct ReplyField: View {
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
                 .keyboardShortcut(.return, modifiers: .command)
             }
-            HStack(spacing: 4) {
-                ForEach(Self.quickReplies, id: \.self) { q in
+            // Scrolls instead of widening the window: four chips need ~560pt, wider than the detail pane.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(Self.quickReplies, id: \.self) { q in
                     Button(q) { text = q; send() }
                         .buttonStyle(.plain)
                         .font(colors.font(.caption2))
@@ -44,6 +46,7 @@ struct ReplyField: View {
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(colors.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: theme.isFlat ? 3 : 8))
                         .lineLimit(1)
+                    }
                 }
             }
         }

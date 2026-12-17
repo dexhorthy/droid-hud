@@ -52,8 +52,7 @@ struct CommandPaletteView: View {
             }
         }
         .frame(width: 560, height: 380)
-        .background(VisualEffectBackground(material: .hudWindow))
-        .background(colors.background.opacity(0.5))
+        .background { HUDBackdrop(theme: theme) }
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .hudTheme(theme)
         .hudVisuals()

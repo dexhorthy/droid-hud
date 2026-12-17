@@ -60,7 +60,7 @@ struct SessionDetailView: View {
                 Text(session.title).font(colors.font(.title2, weight: .bold)).foregroundStyle(colors.text).lineLimit(2)
                 StateBadge(state: session.state)
                 Spacer()
-                Toggle("Tool calls", isOn: $showToolCalls).toggleStyle(.switch).controlSize(.mini)
+                Toggle("Tool calls", isOn: $showToolCalls).toggleStyle(.switch).controlSize(.mini).fixedSize()
                 Button { store.togglePin(session.id) } label: { Image(systemName: store.isPinned(session.id) ? "pin.fill" : "pin") }
                     .help("Pin")
                 Button { store.toggleMute(session.id) } label: { Image(systemName: store.isMuted(session.id) ? "bell.slash.fill" : "bell") }

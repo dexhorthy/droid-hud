@@ -47,6 +47,8 @@ final class AppLogicTests: XCTestCase {
     func testConnectionBadgeAndMenuBarSymbol() {
         XCTAssertEqual(ConnectionState.live.badgeText(lastUpdated: now.addingTimeInterval(-30), now: now), "Live · 30s ago")
         XCTAssertEqual(ConnectionState.live.badgeText(lastUpdated: nil, now: now), "Live")
+        XCTAssertEqual(ConnectionState.demo.badgeText(lastUpdated: now.addingTimeInterval(-30), now: now), "Demo · 30s ago")
+        XCTAssertEqual(ConnectionState.demo.badgeText(lastUpdated: nil, now: now), "Demo mode")
         XCTAssertEqual(ConnectionState.degraded("x").badgeText(lastUpdated: now, now: now), "Degraded: x")
         XCTAssertEqual(ConnectionState.noKey.menuBarSymbol(needs: 3, running: 1), "key.slash")
         XCTAssertEqual(ConnectionState.offline("x", retryAt: now).menuBarSymbol(needs: 0, running: 0),

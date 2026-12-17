@@ -429,7 +429,7 @@ struct SessionsBrowser: View {
                     .padding(10)
                 }
             }
-            .frame(minWidth: 340, idealWidth: 420)
+            .frame(minWidth: 300, idealWidth: 380, maxWidth: 520)
             Group {
                 if let id = store.selectedSessionId, let s = store.snapshot.session(id) {
                     SessionDetailView(session: s)
@@ -441,7 +441,7 @@ struct SessionsBrowser: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .frame(minWidth: 400)
+            .frame(minWidth: 360, maxWidth: .infinity)
         }
     }
 }

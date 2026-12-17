@@ -67,10 +67,10 @@ extension HUDFormat {
 }
 
 extension ConnectionState {
-    /// Text for the connection badge: "Live · 12s ago" once data has arrived, else the label.
+    /// Text for the connection badge: "Live · 12s ago" (or "Demo · 12s ago") once data has arrived, else the label.
     public func badgeText(lastUpdated: Date?, now: Date = Date()) -> String {
         guard isHealthy, let lastUpdated else { return label }
-        return "Live · \(HUDFormat.relative(lastUpdated, now: now))"
+        return "\(self == .demo ? "Demo" : "Live") · \(HUDFormat.relative(lastUpdated, now: now))"
     }
 
     /// SF Symbol for the menu bar icon given the fleet's counts.
