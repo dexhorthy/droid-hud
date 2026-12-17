@@ -191,7 +191,7 @@ struct RhythmView: View {
                 let t = g.resolve(Text("+\(hiddenDone)").font(DS.Typeface.micro).foregroundColor(p.text3))
                 g.draw(t, at: CGPoint(x: cx, y: hw.bottomY - 4), anchor: .center)
             }
-            if let fresh = lane.notes.first(where: { $0.id == freshest }), sc != .compact,
+            if hiddenWaiting == 0, let fresh = lane.notes.first(where: { $0.id == freshest }), sc != .compact,
                let m = marks.first(where: { $0.id == fresh.id }) {
                 let t = g.resolve(Text("PERFECT").font(DS.Typeface.mono(8)).tracking(0.8).foregroundColor(p.text2))
                 let s = t.measure(in: CGSize(width: 80, height: 12))
