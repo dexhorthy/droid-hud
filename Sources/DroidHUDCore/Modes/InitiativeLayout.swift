@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// Tabletop-initiative maths for the Initiative HUD view: turn order by urgency,
