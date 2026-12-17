@@ -1,0 +1,30 @@
+{
+  "elicitations": [
+    {
+      "type": "permission",
+      "requestId": "perm-1",
+      "toolUses": [
+        {
+          "toolUse": {"type": "tool_use", "id": "toolu_1", "name": "Execute", "input": {"command": "git push origin main", "riskLevel": "medium"}},
+          "confirmationType": "exec",
+          "details": {"type": "exec", "fullCommand": "git push origin main", "command": "git push origin main", "extractedCommands": ["git"], "impactLevel": "medium"}
+        }
+      ],
+      "options": [
+        {"label": "Yes, allow once", "value": "proceed_once"},
+        {"label": "Yes, and allow similar commands", "value": "proceed_always"},
+        {"label": "No", "value": "cancel"}
+      ]
+    },
+    {
+      "type": "ask-user",
+      "requestId": "ask-1",
+      "toolCallId": "toolu_2",
+      "blocking": true,
+      "questions": [
+        {"index": 0, "topic": "Theme", "question": "Which default theme should ship?", "options": ["Midnight", "Phosphor"], "optionDescriptions": ["Clean", "Retro"], "multiSelect": false}
+      ]
+    },
+    {"type": "something-new", "requestId": "x-1"}
+  ]
+}

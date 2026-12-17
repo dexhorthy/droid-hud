@@ -1,0 +1,8 @@
+{
+  "computers": [
+    {"id": "c1", "name": "dex-mbp", "providerType": "byom", "status": "active", "providerStatus": "running", "lastSeenAt": 1797478000000,
+     "createdAt": 1790000000000, "disk": {"availBytes": 100000000000, "totalBytes": 500000000000, "availInodes": 1, "totalInodes": 2, "band": "ok", "sampledAt": 1797478000000},
+     "effectiveResources": {"cpuMillis": 8000, "memoryMiB": 16384, "diskGiB": 500}},
+    {"id": "c2", "name": "cloud-box", "providerType": "factory", "status": "error", "providerStatus": "failed", "createdAt": 1790000000000}
+  ]
+}

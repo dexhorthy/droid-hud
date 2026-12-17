@@ -1,0 +1,30 @@
+{
+  "workstreams": [
+    {
+      "sessionId": "00000004-0000-4000-8000-000000000004",
+      "title": "droid-hud",
+      "status": "idle",
+      "access": "owner",
+      "attention": null,
+      "needsActionCount": null,
+      "preview": null,
+      "createdAt": 1797477576337,
+      "updatedAt": 1797478044431
+    },
+    {
+      "sessionId": "00000009-0000-4000-8000-000000000009",
+      "title": "ai-that-works",
+      "status": "idle",
+      "access": "owner",
+      "attention": null,
+      "needsActionCount": null,
+      "preview": null,
+      "createdAt": 1795548940207,
+      "updatedAt": 1795551588363
+    }
+  ],
+  "pagination": {
+    "hasMore": false,
+    "nextCursor": null
+  }
+}

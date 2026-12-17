@@ -1,0 +1,42 @@
+{
+  "windowDays": 7,
+  "totalRuns": 12,
+  "completedRuns": 12,
+  "daily": [
+    {
+      "date": "2026-12-11",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-12",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-13",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-14",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-15",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-16",
+      "total": 2,
+      "completed": 2
+    },
+    {
+      "date": "2026-12-17",
+      "total": 0,
+      "completed": 0
+    }
+  ]
+}

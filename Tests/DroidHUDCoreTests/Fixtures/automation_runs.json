@@ -1,0 +1,9 @@
+{
+  "factoryStandardCreditsVisibility": "visible",
+  "runs": [
+    {"sessionId": "s-1", "runId": "r-1", "type": "run", "status": "idle", "outcome": "success", "startedAt": 1797470000000, "completedAt": 1797470600000, "factoryStandardCredits": 1200, "triggerSource": "scheduled"},
+    {"sessionId": "s-2", "runId": "r-2", "status": "idle", "outcome": "failure", "failureReason": "timeout", "errorMessage": "Run exceeded budget", "startedAt": 1797460000000, "completedAt": 1797461000000, "triggerSource": "manual"},
+    {"sessionId": "s-3", "runId": "r-3", "status": "running", "startedAt": 1797478000000, "triggerSource": "webhook"}
+  ],
+  "pagination": {"hasMore": false, "nextCursor": null}
+}

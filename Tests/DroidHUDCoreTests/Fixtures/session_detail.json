@@ -1,0 +1,43 @@
+{
+  "sessionId": "00000004-0000-4000-8000-000000000004",
+  "title": "droid-hud",
+  "status": "idle",
+  "createdAt": 1797477576337,
+  "updatedAt": 1797478044431,
+  "computerId": "00000002-0000-4000-8000-000000000002",
+  "messageCount": 124,
+  "tags": [
+    {
+      "name": "mission-v2",
+      "metadata": {
+        "kind": "orchestrator",
+        "symbol": "🖥️",
+        "persona": "engineering",
+        "spaceId": "00000003-0000-4000-8000-000000000003",
+        "evidence": "true",
+        "machines": "Redacted text for fixture.",
+        "cloudSync": "on",
+        "missionId": "00000004-0000-4000-8000-000000000004",
+        "showsPosts": "true",
+        "userMessaging": "post",
+        "startedFromModal": "true",
+        "defaultMachineLabel": "droid-environment",
+        "orchestratorMachineName": "droid-environment"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "web:docs.factory.ai/llms.txt",
+      "url": "https://docs.factory.ai/llms.txt",
+      "title": "https://docs.factory.com/llms.txt",
+      "provider": "web",
+      "kind": "link",
+      "action": "view",
+      "source": "tool",
+      "createdAt": "2026-12-17T03:20:05.247Z",
+      "toolCallId": "00000005-0000-4000-8000-000000000005-3"
+    }
+  ],
+  "factoryCredits": 416433
+}

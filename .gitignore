@@ -1,7 +1,14 @@
 .DS_Store
 .build/
+.swiftpm/
+dist/
 *.xcodeproj/xcuserdata/
 DerivedData/
+Package.resolved
 .env
+.env.*
 *.key
+*.p12
+*.mobileprovision
 secrets*
+config.json

@@ -1,0 +1,50 @@
+{
+  "automations": [
+    {
+      "id": "00000016-0000-4000-8000-000000000016",
+      "ownerId": "sa_FixtureUser0001",
+      "ownerPrincipalKind": "service",
+      "status": "active",
+      "triggerType": "schedule",
+      "privacyLevel": "private",
+      "createdAt": 1797478030574,
+      "updatedAt": 1797478031380,
+      "nextAutomationIds": [],
+      "watchdogDueAt": 1797480900000,
+      "name": "Droid HUD: make it better",
+      "tags": [],
+      "model": "",
+      "prompt": "Redacted text for fixture.",
+      "runCount": 0,
+      "schedule": "0 */2 * * *",
+      "machineId": "00000002-0000-4000-8000-000000000002",
+      "scheduler": {
+        "state": "active",
+        "startedAt": 1797478031380,
+        "updatedAt": 1797478031380,
+        "factoryMonoVersion": "redacted",
+        "replaceOperationId": "redacted",
+        "vercelWorkflowRunId": "redacted"
+      },
+      "computerId": "00000002-0000-4000-8000-000000000002",
+      "description": "",
+      "lastSyncedAt": 1797478030501,
+      "triggerConfig": {
+        "sessionPrivacy": "private"
+      },
+      "creationSource": "cli",
+      "activationEpoch": null,
+      "targetSessionId": "00000004-0000-4000-8000-000000000004",
+      "creationSessionId": "00000004-0000-4000-8000-000000000004",
+      "nextExpectedRunAt": 1797480000000,
+      "triggerChannelIds": [],
+      "creationWorkstreamId": "00000004-0000-4000-8000-000000000004",
+      "triggerChannelPatterns": [],
+      "createdBy": {
+        "name": "factory-delegations"
+      },
+      "computerName": "mission-00000004-0000-4000-8000-000000000004",
+      "canWrite": true
+    }
+  ]
+}

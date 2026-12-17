@@ -1,0 +1,93 @@
+{
+  "messages": [
+    {
+      "id": "00000012-0000-4000-8000-000000000012",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Redacted text for fixture."
+        }
+      ],
+      "createdAt": 1797478044038,
+      "updatedAt": 1797478044038,
+      "parentId": "00000013-0000-4000-8000-000000000013",
+      "seq": 123,
+      "userMessageSource": "desktop",
+      "modelId": "claude-opus-5-5",
+      "apiProvider": "azure_anthropic",
+      "reasoningEffort": "medium"
+    },
+    {
+      "id": "00000013-0000-4000-8000-000000000013",
+      "role": "tool",
+      "content": [
+        {
+          "type": "tool_result",
+          "toolUseId": "call_45ed08e16f77c1df_0",
+          "content": [
+            {
+              "type": "text",
+              "text": "Redacted text for fixture."
+            }
+          ],
+          "isError": false
+        }
+      ],
+      "createdAt": 1797478037923,
+      "updatedAt": 1797478037923,
+      "parentId": "repl-tool-result:00000014-0000-4000-8000-000000000014-1",
+      "seq": 122
+    },
+    {
+      "id": "repl-tool-result:00000014-0000-4000-8000-000000000014-1",
+      "role": "tool",
+      "content": [
+        {
+          "type": "tool_result",
+          "toolUseId": "00000014-0000-4000-8000-000000000014-1",
+          "content": "{\"messageId\":\"00000014-0000-4000-8000-000000000014-1\",\"text\":\"On it. The [Droid HUD lead engineer](agent://00000001-0000-4000-8000-000000000001) is building it now as `TASK-1`, aiming for 50+ features. An automation checks in every two hours to push it further.\\n\\n**One thing only you can fix:** I can't push to dexhorthy/droid-hud. GitHub returns a 403 because the Factory GitHub App isn't installed on that repo. When you're up, add the repo to the Factory app's installation. Until then, every commit stays in a local git repo, and after each batch a full-history backup goes to the shared folder (droid-hud/droid-hud.bundle.zip). Once access works, it all lands on main with its history.\\n\\nThis machine is Linux, so the API and logic layer gets built and unit-tested here. The SwiftUI layer can't be compiled until a macOS CI run happens after the push. Details are in [the plan](document://tasks/TASK-1/plan.md#choices-i-made). The feature list will be in [droid-hud/FEATURES.md](document://droid-hud/FEATURES.md). Sleep well.\"}"
+        }
+      ],
+      "createdAt": 1797478037906,
+      "updatedAt": 1797478037906,
+      "parentId": "repl-tool-call:00000014-0000-4000-8000-000000000014-1",
+      "seq": 121,
+      "visibility": "user_only"
+    },
+    {
+      "id": "repl-tool-call:00000014-0000-4000-8000-000000000014-1",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "00000014-0000-4000-8000-000000000014-1",
+          "input": {
+            "text": "Redacted text for fixture."
+          },
+          "name": "MessageUser",
+          "scriptExecution": {
+            "runId": "call_45ed08e16f77c1df_0",
+            "outerToolUseId": "call_45ed08e16f77c1df_0",
+            "site": 69,
+            "step": {
+              "offset": 0,
+              "text": "Redacted text for fixture."
+            },
+            "seen": 0
+          }
+        }
+      ],
+      "createdAt": 1797478037901,
+      "updatedAt": 1797478037901,
+      "parentId": "00000015-0000-4000-8000-000000000015",
+      "seq": 120,
+      "userMessageSource": "desktop",
+      "visibility": "user_only"
+    }
+  ],
+  "pagination": {
+    "hasMore": true,
+    "nextCursor": "repl-tool-call:00000014-0000-4000-8000-000000000014-1"
+  }
+}

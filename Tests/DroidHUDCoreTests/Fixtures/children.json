@@ -1,0 +1,41 @@
+{
+  "sessions": [
+    {
+      "sessionId": "00000001-0000-4000-8000-000000000001",
+      "title": "Droid HUD lead engineer",
+      "status": "running",
+      "createdAt": 1797478020996,
+      "updatedAt": 1797478725285,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "agent",
+            "spaceId": "00000003-0000-4000-8000-000000000003",
+            "evidence": "true",
+            "cloudSync": "on",
+            "missionId": "00000004-0000-4000-8000-000000000004",
+            "orchestratorComputerId": "00000002-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "attention": null,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheCreationTokens": 0,
+        "cacheReadTokens": 0,
+        "factoryCredits": 1174870,
+        "tokenCountsScope": "byok_only"
+      },
+      "computerId": "00000002-0000-4000-8000-000000000002",
+      "computer": {
+        "id": "00000002-0000-4000-8000-000000000002",
+        "name": "mission-00000004-0000-4000-8000-000000000004",
+        "status": "active",
+        "providerStatus": "running",
+        "templateId": "00000011-0000-4000-8000-000000000011"
+      }
+    }
+  ]
+}

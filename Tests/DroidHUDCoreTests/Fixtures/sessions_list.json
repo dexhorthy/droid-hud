@@ -1,0 +1,256 @@
+{
+  "sessions": [
+    {
+      "sessionId": "00000001-0000-4000-8000-000000000001",
+      "title": "Droid HUD lead engineer",
+      "status": "running",
+      "createdAt": 1797478020996,
+      "updatedAt": 1797478711848,
+      "computerId": "00000002-0000-4000-8000-000000000002",
+      "messageCount": 169,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "agent",
+            "spaceId": "00000003-0000-4000-8000-000000000003",
+            "evidence": "true",
+            "cloudSync": "on",
+            "missionId": "00000004-0000-4000-8000-000000000004",
+            "orchestratorComputerId": "00000002-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "factoryCredits": 1145121
+    },
+    {
+      "sessionId": "00000004-0000-4000-8000-000000000004",
+      "title": "droid-hud",
+      "status": "idle",
+      "createdAt": 1797477576337,
+      "updatedAt": 1797478044431,
+      "computerId": "00000002-0000-4000-8000-000000000002",
+      "messageCount": 124,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "orchestrator",
+            "symbol": "🖥️",
+            "persona": "engineering",
+            "spaceId": "00000003-0000-4000-8000-000000000003",
+            "evidence": "true",
+            "machines": "Redacted text for fixture.",
+            "cloudSync": "on",
+            "missionId": "00000004-0000-4000-8000-000000000004",
+            "showsPosts": "true",
+            "userMessaging": "post",
+            "startedFromModal": "true",
+            "defaultMachineLabel": "droid-environment",
+            "orchestratorMachineName": "droid-environment"
+          }
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "web:docs.factory.ai/llms.txt",
+          "url": "https://docs.factory.ai/llms.txt",
+          "title": "https://docs.factory.com/llms.txt",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-12-17T03:20:05.247Z",
+          "toolCallId": "00000005-0000-4000-8000-000000000005-3"
+        }
+      ],
+      "factoryCredits": 416433
+    },
+    {
+      "sessionId": "00000006-0000-4000-8000-000000000006",
+      "title": "Voice + Excalidraw: PRD",
+      "status": "idle",
+      "createdAt": 1795550929204,
+      "updatedAt": 1795551708046,
+      "computerId": "00000007-0000-4000-8000-000000000007",
+      "messageCount": 124,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "agent",
+            "spaceId": "00000008-0000-4000-8000-000000000008",
+            "cloudSync": "on",
+            "missionId": "00000009-0000-4000-8000-000000000009",
+            "orchestratorComputerId": "00000007-0000-4000-8000-000000000007"
+          }
+        }
+      ],
+      "factoryCredits": 556844
+    },
+    {
+      "sessionId": "0000000a-0000-4000-8000-00000000000a",
+      "title": "slopfiles plugins, environment and agent profile",
+      "status": "idle",
+      "createdAt": 1795549025854,
+      "updatedAt": 1795551611006,
+      "computerId": "00000007-0000-4000-8000-000000000007",
+      "messageCount": 308,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "agent",
+            "spaceId": "00000008-0000-4000-8000-000000000008",
+            "cloudSync": "on",
+            "missionId": "00000009-0000-4000-8000-000000000009",
+            "orchestratorComputerId": "00000007-0000-4000-8000-000000000007"
+          }
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "web:docs.factory.ai/llms.txt",
+          "url": "https://docs.factory.ai/llms.txt",
+          "title": "https://docs.factory.com/llms.txt",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:37:14.994Z",
+          "toolCallId": "0000000b-0000-4000-8000-00000000000b-1"
+        },
+        {
+          "id": "web:docs.factory.com/harness/plugin-troubleshooting.md",
+          "url": "https://docs.factory.com/harness/plugin-troubleshooting.md",
+          "title": "https://docs.factory.com/harness/plugin-troubleshooting.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:37:18.972Z",
+          "toolCallId": "0000000c-0000-4000-8000-00000000000c-2"
+        },
+        {
+          "id": "web:docs.factory.com/harness/plugins.md",
+          "url": "https://docs.factory.com/harness/plugins.md",
+          "title": "https://docs.factory.com/harness/plugins.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:37:18.991Z",
+          "toolCallId": "0000000c-0000-4000-8000-00000000000c-1"
+        },
+        {
+          "id": "web:docs.factory.com/environments/create.md",
+          "url": "https://docs.factory.com/environments/create.md",
+          "title": "https://docs.factory.com/environments/create.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:29.766Z",
+          "toolCallId": "0000000d-0000-4000-8000-00000000000d-1"
+        },
+        {
+          "id": "web:docs.factory.com/api-reference/environments.md",
+          "url": "https://docs.factory.com/api-reference/environments.md",
+          "title": "https://docs.factory.com/api-reference/environments.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:29.836Z",
+          "toolCallId": "0000000d-0000-4000-8000-00000000000d-3"
+        },
+        {
+          "id": "web:docs.factory.com/environments/run-droids.md",
+          "url": "https://docs.factory.com/environments/run-droids.md",
+          "title": "https://docs.factory.com/environments/run-droids.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:29.921Z",
+          "toolCallId": "0000000d-0000-4000-8000-00000000000d-4"
+        },
+        {
+          "id": "web:docs.factory.com/enterprise/agent-profiles.md",
+          "url": "https://docs.factory.com/enterprise/agent-profiles.md",
+          "title": "https://docs.factory.com/enterprise/agent-profiles.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:29.978Z",
+          "toolCallId": "0000000d-0000-4000-8000-00000000000d-2"
+        },
+        {
+          "id": "web:docs.factory.com/api-reference.md",
+          "url": "https://docs.factory.com/api-reference.md",
+          "title": "https://docs.factory.com/api-reference.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:40.827Z",
+          "toolCallId": "0000000e-0000-4000-8000-00000000000e-1"
+        },
+        {
+          "id": "web:docs.factory.com/api-reference/service-accounts.md",
+          "url": "https://docs.factory.com/api-reference/service-accounts.md",
+          "title": "https://docs.factory.com/api-reference/service-accounts.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:40:57.768Z",
+          "toolCallId": "0000000f-0000-4000-8000-00000000000f-3"
+        },
+        {
+          "id": "web:docs.factory.com/droid-exec/execute-api.md",
+          "url": "https://docs.factory.com/droid-exec/execute-api.md",
+          "title": "https://docs.factory.com/droid-exec/execute-api.md",
+          "provider": "web",
+          "kind": "link",
+          "action": "view",
+          "source": "tool",
+          "createdAt": "2026-11-24T19:45:04.420Z",
+          "toolCallId": "00000010-0000-4000-8000-000000000010-1"
+        }
+      ],
+      "factoryCredits": 981106
+    },
+    {
+      "sessionId": "00000009-0000-4000-8000-000000000009",
+      "title": "ai-that-works",
+      "status": "idle",
+      "createdAt": 1795548940207,
+      "updatedAt": 1795551588363,
+      "computerId": "00000007-0000-4000-8000-000000000007",
+      "messageCount": 111,
+      "tags": [
+        {
+          "name": "mission-v2",
+          "metadata": {
+            "kind": "orchestrator",
+            "setup": "{\"version\":1,\"starter\":{\"kind\":\"custom\",\"role\":\"engineering\"},\"name\":\"test-mp\",\"goal\":\"\",\"machine\":\"droid-environment\",\"runAs\":\"Org Default\"}",
+            "symbol": "flag",
+            "spaceId": "00000008-0000-4000-8000-000000000008",
+            "machines": "Redacted text for fixture.",
+            "cloudSync": "on",
+            "missionId": "00000009-0000-4000-8000-000000000009",
+            "defaultMachineLabel": "droid-environment",
+            "orchestratorMachineName": "droid-environment"
+          }
+        }
+      ],
+      "factoryCredits": 398642
+    }
+  ],
+  "pagination": {
+    "nextCursor": "00000009-0000-4000-8000-000000000009",
+    "hasMore": true
+  }
+}
