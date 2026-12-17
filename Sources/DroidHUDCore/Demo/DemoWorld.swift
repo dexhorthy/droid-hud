@@ -145,6 +145,7 @@ public final class DemoWorld: @unchecked Sendable {
                                                                             repoRoot: "/Users/dex/src/" + repo.split(separator: "/").last!)),
                         tags: tags, factoryCredits: Double(rng.next() % 400_000) + 8_000)
         if status == .idle { s.completedAt = updated }
+        s.usage = Self.seedUsage(rng: &rng)
         if chance(0.4) {
             let n = Int(rng.next() % 9000) + 100
             s.artifacts = [SessionArtifact(id: "pr-\(n)", url: "https://github.com/\(repo)/pull/\(n)", title: "PR #\(n)", provider: "github", kind: "pull_request")]
@@ -183,6 +184,23 @@ public final class DemoWorld: @unchecked Sendable {
 
     // MARK: Simulation
 
+    /// Starting token usage for a demo droid: a few hundred thousand input tokens, mostly cached.
+    static func seedUsage(rng: inout SplitMix64) -> TokenUsage {
+        let input = Double(rng.next() % 400_000) + 20_000
+        return TokenUsage(inputTokens: input, outputTokens: (input / 9).rounded(),
+                          cacheCreationTokens: (input / 6).rounded(), cacheReadTokens: (input * 2.5).rounded())
+    }
+
+    /// One tick of work for a running droid: every counter goes up.
+    static func grow(_ u: TokenUsage, rng: inout SplitMix64) -> TokenUsage {
+        var u = u
+        let input = Double(rng.next() % 18_000) + 2_000
+        u.inputTokens += input
+        u.outputTokens += (input / 9).rounded() + Double(rng.next() % 400) + 1
+        u.cacheCreationTokens += (input / 6).rounded()
+        u.cacheReadTokens += (input * 2.5).rounded()
+        return u
+    }
     /// Moves the world forward one tick.
     public func advance() {
         lock.lock(); defer { lock.unlock() }
@@ -201,6 +219,7 @@ public final class DemoWorld: @unchecked Sendable {
                 s.updatedAt = now
                 s.messageCount = (s.messageCount ?? 0) + Int(rng.next() % 3)
                 s.factoryCredits = (s.factoryCredits ?? 0) + Double(rng.next() % 4_000)
+                s.usage = Self.grow(s.usage ?? TokenUsage(), rng: &rng)
                 if !isOrchestrator && chance(0.08) {
                     s.status = .idle; s.completedAt = now
                     if s.artifacts == nil, let root = s.sessionSettings?.worktree?.repoRoot,
@@ -320,7 +339,9 @@ public final class DemoWorld: @unchecked Sendable {
             case ("GET", "children"):
                 let kids = order.filter { $0 != id && sessions[$0]?.missionId == id }.compactMap { kid -> Session? in
                     guard var k = sessions[kid] else { return nil }
-                    k.usage = TokenUsage(inputTokens: 0, outputTokens: 0, factoryCredits: k.factoryCredits)
+                    var usage = k.usage ?? TokenUsage()
+                    usage.factoryCredits = k.factoryCredits
+                    k.usage = usage
                     let comp = computers.first { $0.id == k.computerId }
                     k.computer = comp.map { SessionComputerRef(id: $0.id, name: $0.name, status: $0.status, providerStatus: $0.providerStatus, isOnline: true) }
                     return k
