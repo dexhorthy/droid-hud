@@ -212,8 +212,8 @@ struct PartyHPBar: View {
                 .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.hairline))
             }
             .frame(height: 6)
-            if showNumbers {
-                Text(hp.map { "\($0)/100" } ?? "??/100").font(DS.mono(8)).monospacedDigit()
+            if showNumbers, let hp {
+                Text("\(hp)/100").font(DS.mono(8)).monospacedDigit()
                     .foregroundStyle(DS.textFaint).fixedSize()
             }
         }
@@ -243,8 +243,10 @@ struct PartyMemberCard: View {
                 }
                 HStack(spacing: DS.space(2)) {
                     Text("Lv\(lv)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
-                    Text(PL.tokenLabel(droid.tokens) + " tok").font(DS.mono(9)).monospacedDigit()
-                        .foregroundStyle(DS.textFaint)
+                    if droid.tokens != nil {
+                        Text(PL.tokenLabel(droid.tokens) + " tok").font(DS.mono(9)).monospacedDigit()
+                            .foregroundStyle(DS.textFaint)
+                    }
                     Spacer(minLength: 0)
                 }
                 .lineLimit(1)
