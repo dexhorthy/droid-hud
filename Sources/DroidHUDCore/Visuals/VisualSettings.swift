@@ -49,7 +49,6 @@ public struct VisualSettings: Codable, Hashable, Sendable {
     /// Draw state shapes (diamond, circle, triangle, square) as well as colors.
     public var stateShapes = false
     public var celebrateFinishes = true
-    public var animateMenuBarIcon = true
     /// Backdrop effects (scanlines, grid, flicker). Off keeps the palette but drops the effects.
     public var backdropEffects = true
 
@@ -69,7 +68,6 @@ public struct VisualSettings: Codable, Hashable, Sendable {
         contrast = v(.contrast, d.contrast)
         stateShapes = v(.stateShapes, d.stateShapes)
         celebrateFinishes = v(.celebrateFinishes, d.celebrateFinishes)
-        animateMenuBarIcon = v(.animateMenuBarIcon, d.animateMenuBarIcon)
         backdropEffects = v(.backdropEffects, d.backdropEffects)
     }
 

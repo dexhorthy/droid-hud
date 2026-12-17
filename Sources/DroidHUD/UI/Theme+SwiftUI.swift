@@ -33,13 +33,15 @@ struct ThemeColors {
     func chartFill(_ tint: Color) -> Color { theme.isFlat ? text.opacity(0.72) : tint }
 
     func font(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        if theme.monospaced { return .system(style, design: .monospaced).weight(weight) }
-        if let family = theme.fontFamily { return .custom(family, size: Self.size(of: style), relativeTo: style).weight(weight) }
-        return .system(style, design: .rounded).weight(weight)
+        let size = Self.size(of: style) * HUDTextScale.current
+        if theme.monospaced { return .system(size: size, weight: weight, design: .monospaced) }
+        if let family = theme.fontFamily { return .custom(family, fixedSize: size).weight(weight) }
+        return .system(size: size, weight: weight, design: .rounded)
     }
 
-    /// A fixed-size font in the theme's family, for numbers and titles that don't scale with text styles.
+    /// A font at a fixed point size (times the user's text size) in the theme's family.
     func font(size: CGFloat, weight: Font.Weight = .regular, mono: Bool = false) -> Font {
+        let size = scaled(size)
         if mono || theme.monospaced {
             if let family = theme.monoFontFamily { return .custom(family, fixedSize: size).weight(weight) }
             return .system(size: size, weight: weight, design: .monospaced)
@@ -48,11 +50,15 @@ struct ThemeColors {
         return .system(size: size, weight: weight, design: .rounded)
     }
 
+    /// A fixed point size scaled by the user's text size (for the few places that use explicit sizes).
+    func scaled(_ points: CGFloat) -> CGFloat { points * HUDTextScale.current }
+
     /// Small label type: Geist Mono on the Factory themes, the caption style elsewhere.
     func labelFont(size: CGFloat = 10) -> Font {
         theme.usesUppercaseLabels ? font(size: size, mono: true) : font(.caption, weight: .medium)
     }
 
+    /// macOS default point sizes for each text style.
     static func size(of style: Font.TextStyle) -> CGFloat {
         switch style {
         case .largeTitle: return 26
@@ -124,8 +130,9 @@ extension View {
 /// CRT-style horizontal scanlines with a slow-moving refresh bar.
 struct ScanlineOverlay: View {
     var color: Color
+    var animated = true
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !animated)) { context in
             Canvas { ctx, size in
                 var y: CGFloat = 0
                 while y < size.height {

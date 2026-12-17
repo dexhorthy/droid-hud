@@ -20,6 +20,8 @@ final class HUDStore: ObservableObject {
     @Published var selectedSessionId: String?
     @Published var toast: Toast?
     @Published var allClearFlash = false
+    /// Droids celebrating right now (just finished or opened a pull request), by session id.
+    @Published var celebrations: [String: Celebration] = [:]
 
     /// Called with each batch of new events (notifications, sounds).
     var onEvents: (([HUDEvent]) -> Void)?
@@ -40,9 +42,15 @@ final class HUDStore: ObservableObject {
     init() {
         settings = AppSettings.load()
         if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
+        HUDTextScale.current = settings.visuals.textSize.scale
+        // Redraw when the user flips Increase Contrast or Reduce Motion in System Settings.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.objectWillChange.send() }
+        }
     }
 
-    var theme: HUDTheme { HUDTheme.named(settings.themeId) }
+    var theme: HUDTheme { HUDStore.resolvedTheme(settings) }
     var stats: HUDStats { HUDStats(snapshot: snapshot) }
     var activeProfile: APIProfile { settings.activeProfile }
 
@@ -132,6 +140,7 @@ final class HUDStore: ObservableObject {
         if !update.events.isEmpty {
             feed = Array((update.events.reversed() + feed).prefix(200))
             onEvents?(update.events)
+            celebrate(update.events)
         }
         let nowBusy = snapshot.sessions.contains { $0.isActive }
         if wasBusy && !nowBusy && settings.celebrateAllClear && lastUpdated != nil {
@@ -145,8 +154,22 @@ final class HUDStore: ObservableObject {
         if let id = selectedSessionId, snapshot.session(id) == nil, !snapshot.sessions.isEmpty { selectedSessionId = nil }
     }
 
+    private func celebrate(_ events: [HUDEvent]) {
+        let motion = effectiveMotion
+        for c in CelebrationPolicy.celebrations(for: events, enabled: settings.visuals.celebrateFinishes) {
+            guard let id = c.sessionId else { continue }
+            celebrations[id] = c
+            let seconds = CelebrationPolicy.duration(c.kind, level: motion)
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                if self?.celebrations[id]?.id == c.id { self?.celebrations[id] = nil }
+            }
+        }
+    }
+
     private func settingsChanged(from old: AppSettings) {
         settings.save()
+        HUDTextScale.current = settings.visuals.textSize.scale
         let needsRestart = old.demoMode != settings.demoMode || old.activeProfileId != settings.activeProfileId
             || old.includeSubagents != settings.includeSubagents || old.maxSessions != settings.maxSessions
             || old.profiles.first(where: { $0.id == settings.activeProfileId }) != settings.activeProfile

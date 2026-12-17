@@ -42,6 +42,11 @@ struct SessionCard: View {
                 .stroke(borderColor(colors), lineWidth: session.needsInput || isSelected ? 1.5 : 1)
         )
         .hudGlow(stateColor, enabled: theme.glow && session.needsInput, radius: 8)
+        .overlay {
+            if let c = store.celebrations[session.id] {
+                CardCelebration(celebration: c).id(c.id)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { store.openInFactory(session.id) }
@@ -74,6 +79,16 @@ struct SessionCard: View {
             Spacer(minLength: 4)
             trailing(colors)
         }
+        // VoiceOver reads the header as one sentence; prompts, chips and the reply field stay separate.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HUDAccessibility.sessionLabel(session, pinned: store.isPinned(session.id), muted: store.isMuted(session.id),
+                                                          workstream: workstreamTitle))
+        .accessibilityAddTraits(isSelected ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+        .accessibilityAction { store.selectedSessionId = session.id }
+        .accessibilityAction(named: "Reply") { replying = true }
+        .accessibilityAction(named: "Open in Factory") { store.openInFactory(session.id) }
+        .accessibilityAction(named: store.isPinned(session.id) ? "Unpin" : "Pin") { store.togglePin(session.id) }
+        .accessibilityAction(named: store.isMuted(session.id) ? "Unmute" : "Mute") { store.toggleMute(session.id) }
     }
 
     private func titleLine(_ colors: ThemeColors) -> some View {

@@ -54,8 +54,8 @@ final class VisualsTests: XCTestCase {
         XCTAssertEqual(HUDTheme.highContrast.style.glowStrength, 0)
         let families = HUDTheme.byFamily
         XCTAssertEqual(families.flatMap(\.themes).count, HUDTheme.all.count)
-        for (family, themes) in families where family == .light {
-            XCTAssertTrue(themes.allSatisfy { !$0.prefersDark })
+        for group in families where group.family == .light {
+            XCTAssertTrue(group.themes.allSatisfy { !$0.prefersDark })
         }
         // Mockup builder parses these declarations with a regex; keep each one on the `static let x = HUDTheme(` form.
         XCTAssertTrue(HUDTheme.all.allSatisfy { !$0.name.isEmpty })

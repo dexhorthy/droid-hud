@@ -62,6 +62,7 @@ struct AppSettings: Codable, Equatable {
     var hotkeyEnabled = true
     var compactRowsShowRepo = true
     var watch = WatchThresholds()
+    var visuals = VisualSettings()
 
     var activeProfile: APIProfile { profiles.first { $0.id == activeProfileId } ?? profiles.first ?? .default }
 
@@ -98,6 +99,7 @@ struct AppSettings: Codable, Equatable {
         profiles = v(.profiles, d.profiles); pinned = v(.pinned, d.pinned); muted = v(.muted, d.muted)
         savedFilters = v(.savedFilters, d.savedFilters); hotkeyEnabled = v(.hotkeyEnabled, d.hotkeyEnabled)
         compactRowsShowRepo = v(.compactRowsShowRepo, d.compactRowsShowRepo); watch = v(.watch, d.watch)
+        visuals = v(.visuals, d.visuals)
         if profiles.isEmpty { profiles = [.default] }
     }
 }

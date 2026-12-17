@@ -12,8 +12,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let item: NSStatusItem
     private let popover: NSPopover
     private var cancellables = Set<AnyCancellable>()
-    private var pulseTimer: Timer?
-    private var pulsePhase = false
+    private var animator: MenuBarIconAnimator!
     weak var actions: AppActions?
 
     init(store: HUDStore) {
@@ -35,6 +34,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             button.imagePosition = .imageLeading
             button.setAccessibilityLabel("Droid HUD")
         }
+        animator = MenuBarIconAnimator(button: item.button)
         store.objectWillChange
             .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] in self?.render() }
@@ -68,12 +68,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let snap = store.snapshot
         let needs = snap.count(.needsInput)
         let running = snap.count(.running)
-        let symbol = store.connection.menuBarSymbol(needs: needs, running: running)
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Droid HUD")?.withSymbolConfiguration(config)
-        image?.isTemplate = needs == 0
-        button.image = image
-        if needs > 0 { button.contentTintColor = NSColor(hex: store.theme.needsInput) } else { button.contentTintColor = nil }
+        let iconState = MenuBarIcon.state(connection: store.connection, needs: needs, running: running,
+                                          snoozed: store.isSnoozed, celebrating: store.isCelebrating)
+        let animate = store.settings.pulseMenuBar
+        animator.update(state: iconState, motion: animate ? store.effectiveMotion : .off, tint: NSColor(hex: store.theme.needsInput))
 
         var title = ""
         switch store.settings.menuBarStyle {
@@ -86,26 +84,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
         ])
         button.toolTip = "Droid HUD — \(HUDStats(snapshot: snap).summaryLine) · \(store.connection.label)"
-        updatePulse(needs > 0 && store.settings.pulseMenuBar)
-    }
-
-    private func updatePulse(_ on: Bool) {
-        if on, pulseTimer == nil {
-            pulseTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let button = self.item.button else { return }
-                    self.pulsePhase.toggle()
-                    NSAnimationContext.runAnimationGroup { ctx in
-                        ctx.duration = 0.6
-                        button.animator().alphaValue = self.pulsePhase ? 0.35 : 1
-                    }
-                }
-            }
-        } else if !on, let timer = pulseTimer {
-            timer.invalidate()
-            pulseTimer = nil
-            item.button?.alphaValue = 1
-        }
     }
 
     private func buildMenu() -> NSMenu {

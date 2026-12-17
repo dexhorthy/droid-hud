@@ -63,6 +63,7 @@ struct MenuPopoverView: View {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 44) }
         }
         .hudTheme(theme)
+        .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
     }
 }

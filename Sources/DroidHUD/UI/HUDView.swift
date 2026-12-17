@@ -8,6 +8,7 @@ struct HUDRootView: View {
     var onClose: () -> Void
     @FocusState private var focused: Bool
     @State private var showFilter = false
+    @Namespace private var cards
 
     var body: some View {
         let theme = store.theme
@@ -22,25 +23,24 @@ struct HUDRootView: View {
                         .padding(.horizontal, 10).padding(.bottom, 6)
                 }
                 if store.settings.hudMode == .compact {
-                    CompactHUDList()
+                    CompactHUDList(namespace: cards)
                 } else {
-                    ExpandedHUDList()
+                    ExpandedHUDList(namespace: cards)
                 }
             }
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 8) }
-            if store.allClearFlash { AllClearBanner().transition(.scale.combined(with: .opacity)) }
-        }
-        .background {
-            ZStack {
-                VisualEffectBackground(material: theme.prefersDark ? .hudWindow : .popover)
-                colors.background.opacity(theme.scanlines ? 0.92 : (theme.isFlat ? 0.96 : 0.55))
-                if theme.scanlines { ScanlineOverlay(color: colors.accent) }
+            if store.allClearFlash {
+                AllClearConfetti()
+                AllClearBanner().transition(.scale.combined(with: .opacity))
             }
         }
+        .background { HUDBackdrop(theme: theme) }
         .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4))
         .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius + 4)
-            .stroke(theme.isFlat ? colors.border : colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: 1))
+            .stroke(theme.isFlat ? colors.border : colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: theme.style.borderWidth))
+        .animation(.hud(store.effectiveMotion), value: store.settings.hudMode)
         .hudTheme(theme)
+        .hudVisuals()
         .preferredColorScheme(theme.prefersDark ? .dark : .light)
         .focusable()
         .focused($focused)
@@ -94,10 +94,11 @@ struct HUDHeader: View {
         let stats = store.stats
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text(theme.monospaced ? "◢◤ DROID HUD" : (theme.usesUppercaseLabels ? "DROID HUD" : "Droid HUD"))
+                Text(theme.style.brandTitle)
                     .font(theme.usesUppercaseLabels ? colors.font(size: 11, weight: .medium, mono: true)
-                          : .system(size: 12, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
-                    .tracking(theme.monospaced ? 2 : (theme.usesUppercaseLabels ? 1.2 : 0.5))
+                          : .system(size: colors.scaled(12), weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .tracking(theme.usesUppercaseLabels ? 1.2 : (theme.style.uppercaseLabels ? 2 : 0.5))
+                    .accessibilityAddTraits(.isHeader)
                     .foregroundStyle(colors.accent)
                     .hudGlow(colors.accent, enabled: theme.glow)
                 Spacer()
@@ -119,6 +120,8 @@ struct HUDHeader: View {
                     .help("Active droids, last 15 minutes")
             }
             StateMixBar(snapshot: store.snapshot)
+                .accessibilityElement()
+                .accessibilityLabel(HUDAccessibility.fleetSummary(store.snapshot))
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
@@ -161,7 +164,8 @@ struct HUDHeader: View {
         } label: {
             HStack(spacing: 3) {
                 Text("\(n)")
-                    .font(theme.isFlat ? colors.font(size: 16, weight: .medium) : .system(size: 15, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+                    .font(theme.isFlat ? colors.font(size: 16, weight: .medium)
+                          : .system(size: colors.scaled(15), weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
                     .foregroundStyle(n > 0 ? colors.state(state) : colors.secondary)
                     .hudGlow(colors.state(state), enabled: theme.glow && n > 0)
                     .contentTransition(.numericText())
@@ -170,11 +174,16 @@ struct HUDHeader: View {
         }
         .buttonStyle(.plain)
         .help("Filter to \(label)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HUDAccessibility.counterLabel(n, state: state))
+        .accessibilityHint(n > 0 ? "Shows only these droids" : "")
     }
 }
 
 struct ExpandedHUDList: View {
     @EnvironmentObject var store: HUDStore
+    var namespace: Namespace.ID
+    @Environment(\.hudVisuals) private var visuals
 
     var body: some View {
         let sessions = store.hudSessions
@@ -183,9 +192,14 @@ struct ExpandedHUDList: View {
                 LazyVStack(spacing: 6) {
                     if sessions.isEmpty { EmptyHUDState() }
                     ForEach(sessions.prefix(max(store.settings.hudMaxRows, 1) * 4)) { s in
-                        SessionCard(session: s, isSelected: store.selectedSessionId == s.id).id(s.id)
+                        SessionCard(session: s, isSelected: store.selectedSessionId == s.id)
+                            .matchedGeometryEffect(id: s.id, in: namespace)
+                            .transition(.asymmetric(insertion: visuals.motion == .off ? .opacity : .move(edge: .top).combined(with: .opacity),
+                                                    removal: .opacity))
+                            .id(s.id)
                     }
                 }
+                .animation(.hud(visuals.motion), value: sessions.map(\.id))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
             }
@@ -199,7 +213,9 @@ struct ExpandedHUDList: View {
 /// One line per droid, for a small always-visible strip.
 struct CompactHUDList: View {
     @EnvironmentObject var store: HUDStore
+    var namespace: Namespace.ID
     @Environment(\.hudTheme) private var theme
+    @Environment(\.hudVisuals) private var visuals
 
     var body: some View {
         let colors = ThemeColors(theme: theme)
@@ -223,8 +239,19 @@ struct CompactHUDList: View {
                     }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(store.selectedSessionId == s.id ? colors.selection : .clear, in: RoundedRectangle(cornerRadius: min(5, theme.cornerRadius)))
+                .background {
+                    if store.selectedSessionId == s.id {
+                        RoundedRectangle(cornerRadius: min(5, theme.cornerRadius)).fill(colors.selection)
+                            .matchedGeometryEffect(id: "selection", in: namespace)
+                    }
+                }
+                .matchedGeometryEffect(id: s.id, in: namespace)
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(HUDAccessibility.sessionLabel(s, pinned: store.isPinned(s.id), muted: store.isMuted(s.id)))
+                .accessibilityAddTraits(store.selectedSessionId == s.id ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+                .accessibilityAction { store.selectedSessionId = s.id }
+                .accessibilityAction(named: "Open in Factory") { store.openInFactory(s.id) }
                 .onTapGesture(count: 2) { store.openInFactory(s.id) }
                 .onTapGesture { store.selectedSessionId = s.id }
                 .contextMenu { SessionMenu(session: s) }
@@ -236,6 +263,8 @@ struct CompactHUDList: View {
         }
         .padding(.horizontal, 6)
         .padding(.bottom, 8)
+        .animation(.hud(visuals.motion), value: store.selectedSessionId)
+        .animation(.hud(visuals.motion), value: sessions.map(\.id))
     }
 }
 

@@ -26,6 +26,12 @@ public enum StatusRingStyle: String, Codable, Sendable, CaseIterable {
     case plain
 }
 
+public struct ThemeGroup: Hashable, Sendable, Identifiable {
+    public var family: ThemeFamily
+    public var themes: [HUDTheme]
+    public var id: String { family.rawValue }
+}
+
 public enum ThemeFamily: String, Sendable, CaseIterable {
     case standard, retro, accessible, light
 
@@ -93,10 +99,10 @@ extension HUDTheme {
     }
 
     /// Themes grouped for pickers, in `all` order within each family.
-    public static var byFamily: [(family: ThemeFamily, themes: [HUDTheme])] {
+    public static var byFamily: [ThemeGroup] {
         ThemeFamily.allCases.compactMap { f in
             let list = all.filter { $0.style.family == f }
-            return list.isEmpty ? nil : (f, list)
+            return list.isEmpty ? nil : ThemeGroup(family: f, themes: list)
         }
     }
 }
