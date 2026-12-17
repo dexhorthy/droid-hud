@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// The seven falling-block shapes. Each droid gets one, chosen from a stable hash of its id.
 public enum StackPieceKind: Int, CaseIterable, Sendable {
