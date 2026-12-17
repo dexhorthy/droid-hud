@@ -172,10 +172,33 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
     public static let empty = HUDSnapshot(fetchedAt: Date(timeIntervalSince1970: 0))
 
     public func session(_ id: String) -> DroidSession? { sessions.first { $0.id == id } }
-    public func agents(of ws: DroidWorkstream) -> [DroidSession] { ws.agentIds.compactMap { session($0) } }
+    /// One pass over the sessions rather than a search per agent, which took seconds for
+    /// hundreds of workstreams over a 10k-session fleet.
+    public func agents(of ws: DroidWorkstream) -> [DroidSession] {
+        let wanted = Set(ws.agentIds)
+        guard !wanted.isEmpty else { return [] }
+        let byId = Dictionary(sessions.lazy.filter { wanted.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ws.agentIds.compactMap { byId[$0] }
+    }
+
+    /// Agents of every workstream in one pass, keyed by workstream id. Views that list
+    /// many workstreams should use this instead of calling `agents(of:)` per row.
+    public func agentsByWorkstream() -> [String: [DroidSession]] {
+        let byId = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return Dictionary(workstreams.map { ws in (ws.id, ws.agentIds.compactMap { byId[$0] }) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// `progress(of:)` for every workstream in one pass, keyed by workstream id.
+    public func workstreamProgress() -> [String: WorkstreamProgress] {
+        agentsByWorkstream().mapValues(Self.progress(of:))
+    }
 
     public func progress(of ws: DroidWorkstream) -> WorkstreamProgress {
-        let agents = self.agents(of: ws).filter { $0.state != .archived }
+        Self.progress(of: agents(of: ws))
+    }
+
+    static func progress(of agents: [DroidSession]) -> WorkstreamProgress {
+        let agents = agents.filter { $0.state != .archived }
         return WorkstreamProgress(total: agents.count,
                                   finished: agents.filter { $0.state == .idle }.count,
                                   working: agents.filter { $0.state == .running || $0.state == .queued }.count,

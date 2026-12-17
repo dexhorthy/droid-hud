@@ -80,20 +80,26 @@ public enum SnapshotBuilder {
         for d in droids where d.role == .orchestrator && !knownWs.contains(d.id) {
             workstreams.append(DroidWorkstream(id: d.id, title: d.title, status: d.status, createdAt: d.createdAt, updatedAt: d.updatedAt))
         }
-        let wsIndex = Dictionary(uniqueKeysWithValues: workstreams.enumerated().map { ($1.id, $0) })
+        let wsIndex = Dictionary(workstreams.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        // Index lookups keep large fleets linear; linear scans here made 10k sessions take seconds.
+        let droidIndex = Dictionary(droids.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var agentSets = workstreams.map { Set($0.agentIds) }
+        func addAgent(_ id: String, to wi: Int) {
+            if agentSets[wi].insert(id).inserted { workstreams[wi].agentIds.append(id) }
+        }
         for (i, d) in droids.enumerated() where d.role == .agent || d.role == .subagent {
             if let wid = d.workstreamId, let wi = wsIndex[wid] {
-                if !workstreams[wi].agentIds.contains(d.id) { workstreams[wi].agentIds.append(d.id) }
+                addAgent(d.id, to: wi)
             } else if let pid = d.parentId, let wi = wsIndex[pid] {
                 droids[i].workstreamId = pid
-                if !workstreams[wi].agentIds.contains(d.id) { workstreams[wi].agentIds.append(d.id) }
+                addAgent(d.id, to: wi)
             }
         }
         for (parent, kids) in inputs.children {
             guard let wi = wsIndex[parent] else { continue }
-            for k in kids where !workstreams[wi].agentIds.contains(k.sessionId) {
-                workstreams[wi].agentIds.append(k.sessionId)
-                if let di = droids.firstIndex(where: { $0.id == k.sessionId }) {
+            for k in kids where !agentSets[wi].contains(k.sessionId) {
+                addAgent(k.sessionId, to: wi)
+                if let di = droidIndex[k.sessionId] {
                     droids[di].workstreamId = parent
                     if droids[di].role == .standalone { droids[di].role = .agent }
                 }
@@ -101,7 +107,7 @@ public enum SnapshotBuilder {
         }
         // Agents that need the user make their workstream need the user too.
         for wi in workstreams.indices {
-            let agentsNeeding = workstreams[wi].agentIds.compactMap { id in droids.first { $0.id == id } }.filter(\.needsInput)
+            let agentsNeeding = workstreams[wi].agentIds.compactMap { droidIndex[$0].map { droids[$0] } }.filter(\.needsInput)
             if !agentsNeeding.isEmpty && workstreams[wi].needsActionCount < agentsNeeding.count {
                 workstreams[wi].needsActionCount = agentsNeeding.count
             }

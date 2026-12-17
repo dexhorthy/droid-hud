@@ -15,6 +15,12 @@ public struct Automation: Codable, Hashable, Sendable, Identifiable {
     public var computerName: String?
     public var targetSessionId: String?
     public var canWrite: Bool?
+    public var prompt: String?
+    public var pausedReason: String?
+    public var lastRunAt: String?
+    public var lastRunStatus: String?
+    public var workstreamId: String?
+    public var reasoningEffort: String?
 
     public init(id: String, name: String, status: String?, triggerType: String?, schedule: String?,
                 runCount: Int? = nil, nextExpectedRunAt: EpochMillis? = nil, computerName: String? = nil) {

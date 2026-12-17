@@ -25,6 +25,10 @@ public struct Computer: Codable, Hashable, Sendable, Identifiable {
     public var disk: DiskUsage?
     public var effectiveResources: ComputerResources?
     public var remoteUser: String?
+    public var hostId: String?
+    public var ownerPrincipalKind: String?
+    public var viewerCanRestart: Bool?
+    public var clonedRepoDirectories: [String]?
 
     public init(id: String, name: String, providerType: String? = nil, status: String? = nil,
                 providerStatus: String? = nil, lastSeenAt: Double? = nil, disk: DiskUsage? = nil) {
@@ -64,8 +68,13 @@ public struct ComputerMetricSample: Codable, Hashable, Sendable {
 public struct Whoami: Codable, Hashable, Sendable {
     public var userId: String
     public var orgId: String?
-    public init(userId: String, orgId: String?) { self.userId = userId; self.orgId = orgId }
-    public var isServiceAccount: Bool { userId.hasPrefix("sa_") }
+    /// `human` or `service`. Older responses omit it.
+    public var principalKind: String?
+    public var region: String?
+    public init(userId: String, orgId: String?, principalKind: String? = nil) {
+        self.userId = userId; self.orgId = orgId; self.principalKind = principalKind
+    }
+    public var isServiceAccount: Bool { principalKind.map { $0 == "service" } ?? userId.hasPrefix("sa_") }
 }
 
 public struct HealthStatus: Codable, Hashable, Sendable {
@@ -83,8 +92,14 @@ public struct BillingLimits: Codable, Hashable, Sendable {
     public var usesTokenRateLimitsBilling: Bool?
     public var hasActiveSubscription: Bool?
     public var overagePreference: String?
-    public init(usesTokenRateLimitsBilling: Bool? = nil, hasActiveSubscription: Bool? = nil, overagePreference: String? = nil) {
+    /// Usage against the plan's rolling windows; only present on token-rate-limit billing.
+    public var limits: UsageLimits?
+    public var canManageOverage: Bool?
+    public var extraUsageBalanceCents: Int?
+    public var extraUsageAllowed: Bool?
+    public init(usesTokenRateLimitsBilling: Bool? = nil, hasActiveSubscription: Bool? = nil, overagePreference: String? = nil,
+                limits: UsageLimits? = nil) {
         self.usesTokenRateLimitsBilling = usesTokenRateLimitsBilling; self.hasActiveSubscription = hasActiveSubscription
-        self.overagePreference = overagePreference
+        self.overagePreference = overagePreference; self.limits = limits
     }
 }

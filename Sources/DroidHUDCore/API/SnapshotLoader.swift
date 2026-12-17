@@ -12,6 +12,8 @@ public struct LoaderOptions: Sendable, Hashable {
     public var automationRunsPerAutomation = 5
     /// Running standalone sessions checked for pending prompts each refresh.
     public var maxActiveProbes = 12
+    /// Upper bound on pending-prompt fetches per refresh, flagged sessions first.
+    public var maxPromptFetches = 32
     public init() {}
 }
 
@@ -48,10 +50,20 @@ public struct SnapshotLoader: Sendable {
             return out
         }
 
-        // Fetch pending prompts only for sessions that are flagged as waiting.
-        var waiting = Set(inputs.workstreams.filter { $0.attention != nil }.map(\.sessionId))
-        for kids in inputs.children.values { waiting.formUnion(kids.filter { $0.attention != nil }.map(\.sessionId)) }
-        waiting.formUnion(inputs.sessions.filter { $0.attention != nil }.map(\.sessionId))
+        // Fetch pending prompts for sessions flagged as waiting first, longest wait first,
+        // then for probes. The order is stable so a big fleet probes the same sessions on
+        // every refresh instead of a different random subset.
+        var flagged: [(id: String, since: EpochMillis)] = []
+        func flag(_ id: String, _ a: Attention?, _ updated: EpochMillis) {
+            if a != nil { flagged.append((id, a?.since ?? updated)) }
+        }
+        inputs.workstreams.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) }
+        for kids in inputs.children.values { kids.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) } }
+        inputs.sessions.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) }
+        flagged.sort { $0.since != $1.since ? $0.since < $1.since : $0.id < $1.id }
+        var waiting: [String] = []
+        var queued = Set<String>()
+        for f in flagged where queued.insert(f.id).inserted { waiting.append(f.id) }
         // The plain session list doesn't report attention, so standalone droids that are
         // mid-turn are probed directly; that is how a pending permission prompt surfaces.
         let childIds = Set(inputs.children.values.flatMap { $0.map(\.sessionId) })
@@ -60,11 +72,17 @@ public struct SnapshotLoader: Sendable {
             .sorted { $0.updatedAt > $1.updatedAt }
             .prefix(opts.maxActiveProbes)
             .map(\.sessionId)
-        waiting.formUnion(probe)
+        for id in probe where queued.insert(id).inserted { waiting.append(id) }
+        let previousPrompts = Dictionary((previous?.sessions ?? []).filter { !$0.elicitations.isEmpty }.map { ($0.id, $0.elicitations) },
+                                         uniquingKeysWith: { a, _ in a })
         inputs.elicitations = await withTaskGroup(of: (String, [Elicitation]?).self) { group in
-            for id in waiting.prefix(32) { group.addTask { (id, try? await client.elicitations(of: id)) } }
+            for id in waiting.prefix(opts.maxPromptFetches) { group.addTask { (id, try? await client.elicitations(of: id)) } }
             var out: [String: [Elicitation]] = [:]
-            for await (id, e) in group { if let e { out[id] = e } }
+            for await (id, e) in group {
+                // A failed fetch (a 429 on one probe, say) keeps the prompt from the last
+                // refresh, so a waiting droid doesn't flicker to idle and back.
+                if let e { out[id] = e } else if let old = previousPrompts[id] { out[id] = old }
+            }
             return out
         }
 
@@ -96,6 +114,7 @@ public struct SnapshotLoader: Sendable {
             inputs.identity = previous.identity
             inputs.health = previous.health
         }
+        ClockSkew.correct(&inputs, serverOffset: client.serverClock.offset)
         return SnapshotBuilder.build(inputs, now: now)
     }
 }
