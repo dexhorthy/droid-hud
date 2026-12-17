@@ -31,6 +31,7 @@ extension KanbanStatus {
 }
 
 struct KanbanView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -77,7 +78,7 @@ struct KanbanView: View {
                     }
                 }
                 if let r = lane.overflowRect, !lane.hidden.isEmpty {
-                    Text("+\(lane.hidden.count)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
+                    Text("+\(lane.hidden.count)").font(pal.mono(9)).foregroundStyle(pal.text2)
                         .lineLimit(1).fixedSize()
                         .frame(width: r.width, height: r.height, alignment: .leading)
                         .offset(x: r.minX, y: r.minY)
@@ -85,7 +86,7 @@ struct KanbanView: View {
                 }
             }
             if ctx.droids.isEmpty {
-                Text("No droids on the board").font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+                Text("No droids on the board").font(pal.sans(11)).foregroundStyle(pal.text2)
                     .frame(width: rect.width, height: rect.height)
                     .allowsHitTesting(false)
             }
@@ -93,7 +94,7 @@ struct KanbanView: View {
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         .padding(pad)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func item(_ d: ModeDroid) -> KanbanItem {
@@ -104,6 +105,7 @@ struct KanbanView: View {
 
 /// A flat lane panel with its header. Orange appears only on the "Needs you" header when it has droids.
 private struct KanbanLaneView: View {
+    @Environment(\.modePalette) private var pal
     let lane: KanbanLane
     let strip: Bool
 
@@ -111,12 +113,12 @@ private struct KanbanLaneView: View {
         let shape = RoundedRectangle(cornerRadius: strip ? DS.Radius.md : DS.Radius.lg)
         let hot = lane.status == .waiting && lane.count > 0
         ZStack(alignment: .topLeading) {
-            shape.fill(lane.collapsed ? DS.bg : DS.surface)
-            shape.strokeBorder(DS.line, lineWidth: DS.Stroke.line)
+            shape.fill(lane.collapsed ? pal.bg : pal.surface)
+            shape.strokeBorder(pal.line, lineWidth: DS.Stroke.line)
             header(hot: hot)
                 .frame(width: lane.header.width, height: lane.header.height)
             if !strip && !lane.collapsed {
-                Rectangle().fill(DS.line).frame(width: lane.frame.width, height: DS.Stroke.hairline)
+                Rectangle().fill(pal.line).frame(width: lane.frame.width, height: DS.Stroke.hairline)
                     .offset(y: lane.header.height - 1)
             }
         }
@@ -126,22 +128,22 @@ private struct KanbanLaneView: View {
     }
 
     @ViewBuilder private func header(hot: Bool) -> some View {
-        let color = hot ? DS.accent : DS.Palette.dark.text3
+        let color = hot ? pal.accent : pal.text3
         // Tracked mono labels need more room than the layout's width rule assumes.
         let style: KanbanHeaderStyle = lane.headerStyle == .short && lane.frame.width < 72 ? .glyph : lane.headerStyle
         switch style {
         case .glyph:
             HStack(spacing: 4) {
                 KanbanStatusMark(status: lane.status.mode)
-                if lane.count > 0 { Text("\(lane.count)").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(color) }
+                if lane.count > 0 { Text("\(lane.count)").font(pal.mono(9)).monospacedDigit().foregroundStyle(color) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .short, .full:
             HStack(spacing: 4) {
                 Text(style == .full ? lane.status.label : lane.status.shortLabel)
-                    .dsLabel(color, size: strip ? 9 : 10).lineLimit(1)
+                    .dsLabel(color, size: strip ? 9 : 10, in: pal).lineLimit(1)
                 Spacer(minLength: 2)
-                Text("\(lane.count)").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(color)
+                Text("\(lane.count)").font(pal.mono(9)).monospacedDigit().foregroundStyle(color)
             }
             .padding(.horizontal, strip ? 4 : 8)
             .frame(maxHeight: .infinity)
@@ -151,6 +153,7 @@ private struct KanbanLaneView: View {
 
 /// A droid at the density its slot allows: card, row, pill or chip.
 private struct KanbanCard: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid
     let slot: KanbanCardSlot
     let now: Date
@@ -162,8 +165,8 @@ private struct KanbanCard: View {
             KanbanItem(id: droid.id, status: KanbanStatus(droid.status), startedAt: droid.startedAt,
                        lastActivity: droid.lastActivity), now: now)
         ZStack(alignment: .topLeading) {
-            shape.fill(hovered ? DS.surface2 : DS.bg)
-            shape.strokeBorder(hovered ? DS.lineStrong : DS.line, lineWidth: DS.Stroke.line)
+            shape.fill(hovered ? pal.hover : pal.bg)
+            shape.strokeBorder(hovered ? pal.lineStrong : pal.line, lineWidth: DS.Stroke.line)
             switch slot.density {
             case .card: card(age)
             case .row, .pill: row(age)
@@ -177,23 +180,23 @@ private struct KanbanCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 KanbanStatusMark(status: droid.status)
-                Text(droid.title).font(DS.Typeface.sans(12, .medium)).foregroundStyle(DS.text)
+                Text(droid.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
             }
             HStack(spacing: 6) {
                 Text((droid.workstream ?? droid.machine ?? "—").uppercased())
-                    .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(DS.Palette.dark.text3)
+                    .font(pal.mono(9)).tracking(0.7).foregroundStyle(pal.text3)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 2)
                 AgingDots(level: KanbanLayout.agingLevel(age))
-                Text(KanbanLayout.ageLabel(age)).font(DS.Typeface.micro).monospacedDigit().foregroundStyle(DS.textDim)
+                Text(KanbanLayout.ageLabel(age)).font(pal.mono(9)).monospacedDigit().foregroundStyle(pal.text2)
             }
             Spacer(minLength: 0)
             if let p = droid.progress, droid.status == .working {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Rectangle().fill(DS.line)
-                        Rectangle().fill(DS.Palette.dark.text2).frame(width: g.size.width * CGFloat(min(max(p, 0), 1)))
+                        Rectangle().fill(pal.line)
+                        Rectangle().fill(pal.text2).frame(width: g.size.width * CGFloat(min(max(p, 0), 1)))
                     }
                 }
                 .frame(height: 2)
@@ -205,12 +208,12 @@ private struct KanbanCard: View {
     private func row(_ age: TimeInterval?) -> some View {
         HStack(spacing: 6) {
             KanbanStatusMark(status: droid.status, small: slot.density == .pill)
-            Text(droid.title).font(DS.Typeface.sans(slot.density == .pill ? 10 : 11)).foregroundStyle(DS.textDim)
+            Text(droid.title).font(pal.sans(slot.density == .pill ? 10 : 11)).foregroundStyle(pal.text2)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 2)
             if slot.rect.width >= 110 {
-                Text(KanbanLayout.ageLabel(age)).font(DS.Typeface.micro).monospacedDigit()
-                    .foregroundStyle(DS.Palette.dark.text3).fixedSize()
+                Text(KanbanLayout.ageLabel(age)).font(pal.mono(9)).monospacedDigit()
+                    .foregroundStyle(pal.text3).fixedSize()
             }
         }
         .padding(.horizontal, 6)
@@ -220,11 +223,12 @@ private struct KanbanCard: View {
 
 /// Kanban "aging" dots: how long the droid has sat in this column (4 steps, filled = older).
 private struct AgingDots: View {
+    @Environment(\.modePalette) private var pal
     let level: Int
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<4, id: \.self) { i in
-                Circle().fill(i < level ? DS.Palette.dark.text2 : DS.line).frame(width: 3, height: 3)
+                Circle().fill(i < level ? pal.text2 : pal.line).frame(width: 3, height: 3)
             }
         }
     }
@@ -232,21 +236,22 @@ private struct AgingDots: View {
 
 /// Status glyph that reads without colour.
 private struct KanbanStatusMark: View {
+    @Environment(\.modePalette) private var pal
     let status: ModeStatus
     var small = false
     var body: some View {
         let s: CGFloat = small ? 5 : 6
         ZStack {
             switch status {
-            case .working: Circle().fill(DS.status(.working)).frame(width: s, height: s)
+            case .working: Circle().fill(pal.status(.working)).frame(width: s, height: s)
             case .waiting:
-                Circle().fill(DS.status(.waiting)).frame(width: s, height: s)
-                if !small { Circle().strokeBorder(DS.status(.waiting), lineWidth: 1).frame(width: 10, height: 10) }
-            case .idle: Circle().strokeBorder(DS.status(.idle), lineWidth: 1).frame(width: s, height: s)
-            case .error: Rectangle().fill(DS.status(.error)).frame(width: s, height: s)
+                Circle().fill(pal.status(.waiting)).frame(width: s, height: s)
+                if !small { Circle().strokeBorder(pal.status(.waiting), lineWidth: 1).frame(width: 10, height: 10) }
+            case .idle: Circle().strokeBorder(pal.status(.idle), lineWidth: 1).frame(width: s, height: s)
+            case .error: Rectangle().fill(pal.status(.error)).frame(width: s, height: s)
             case .done:
                 Image(systemName: "checkmark").font(.system(size: small ? 6 : 7, weight: .light))
-                    .foregroundStyle(DS.status(.done))
+                    .foregroundStyle(pal.status(.done))
             }
         }
         .frame(width: small ? 8 : 10, height: small ? 8 : 10)

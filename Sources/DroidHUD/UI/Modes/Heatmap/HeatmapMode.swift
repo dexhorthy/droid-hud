@@ -70,8 +70,7 @@ struct HeatmapModel {
     }
 
     /// Five solid steps from empty to busiest. Neutral only: orange is reserved for "needs you".
-    static func shade(_ level: Int) -> Color {
-        let p = DS.Palette.dark
+    static func shade(_ level: Int, _ p: DS.Palette) -> Color {
         switch level {
         case 0: return p.hover
         case 1: return p.lineStrong
@@ -91,6 +90,7 @@ struct HeatmapModel {
 }
 
 struct HeatmapView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: HeatmapIndex?
 
@@ -105,7 +105,7 @@ struct HeatmapView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Size classes
@@ -119,7 +119,7 @@ struct HeatmapView: View {
         let grid = m.grid(columns: cols, rows: rows)
         return HStack(spacing: pad) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Activity").dsLabel(DS.Palette.dark.text3)
+                Text("Activity").dsLabel(pal.text3, in: pal)
                 busyLine(m, size: 13)
             }
             .frame(width: side, alignment: .leading)
@@ -127,7 +127,7 @@ struct HeatmapView: View {
                 .frame(width: gridW, height: gridH)
             VStack(alignment: .trailing, spacing: 4) {
                 Text(hoverText(m, grid) ?? "\(HeatmapModel.binLabel(grid.binSeconds)) cells · \(m.droidHours(grid)) droid-h")
-                    .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                    .font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
                 legend
             }
             .frame(width: trail, alignment: .trailing)
@@ -151,7 +151,7 @@ struct HeatmapView: View {
                 .frame(width: g.width, height: g.height)
                 .frame(maxWidth: .infinity)
             axis(grid).frame(width: g.width).frame(maxWidth: .infinity)
-            Rectangle().fill(DS.line).frame(height: DS.Stroke.line)
+            Rectangle().fill(pal.line).frame(height: DS.Stroke.line)
             lanes(m, grid: grid, compactRows: true)
         }
         .padding(pad)
@@ -175,7 +175,7 @@ struct HeatmapView: View {
             Spacer(minLength: 0)
             HStack {
                 Text(hoverText(m, grid) ?? "\(m.droidHours(grid)) droid-h")
-                    .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1)
+                    .font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1)
                 Spacer(minLength: 4)
                 legend
             }
@@ -208,11 +208,11 @@ struct HeatmapView: View {
             }
             HStack(spacing: DS.space(2)) {
                 Text(hoverText(m, grid) ?? "Each cell is \(HeatmapModel.binLabel(grid.binSeconds).lowercased()) · time runs down, then right")
-                    .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                    .font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 if !large { legend }
             }
-            Rectangle().fill(DS.line).frame(height: DS.Stroke.line)
+            Rectangle().fill(pal.line).frame(height: DS.Stroke.line)
             lanes(m, grid: grid, compactRows: false)
         }
         .padding(pad)
@@ -222,16 +222,16 @@ struct HeatmapView: View {
 
     private func busyLine(_ m: HeatmapModel, size: CGFloat) -> some View {
         HStack(spacing: 6) {
-            Text("\(m.busyNow) busy").font(DS.mono(size)).monospacedDigit().foregroundStyle(DS.text)
+            Text("\(m.busyNow) busy").font(pal.mono(size)).monospacedDigit().foregroundStyle(pal.text)
             if m.waiting > 0 {
-                Circle().fill(DS.accent).frame(width: 6, height: 6).help("\(m.waiting) need you")
+                Circle().fill(pal.accent).frame(width: 6, height: 6).help("\(m.waiting) need you")
             }
         }
     }
 
     private func header(_ m: HeatmapModel, _ grid: HeatmapGrid) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Activity").dsLabel(DS.Palette.dark.text3)
+            Text("Activity").dsLabel(pal.text3, in: pal)
             Spacer(minLength: 4)
             busyLine(m, size: 12)
         }
@@ -239,11 +239,11 @@ struct HeatmapView: View {
 
     private func stat(_ label: String, _ value: String, accent: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).dsLabel(DS.Palette.dark.text3).lineLimit(1).fixedSize()
+            Text(label).dsLabel(pal.text3, in: pal).lineLimit(1).fixedSize()
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value).font(DS.Typeface.headline).monospacedDigit().foregroundStyle(DS.text)
+                Text(value).font(pal.sans(22)).monospacedDigit().foregroundStyle(pal.text)
                 if let accent {
-                    Text(accent).font(DS.Typeface.micro).foregroundStyle(DS.accent).lineLimit(1).fixedSize()
+                    Text(accent).font(pal.mono(9)).foregroundStyle(pal.accent).lineLimit(1).fixedSize()
                 }
             }
         }
@@ -255,16 +255,16 @@ struct HeatmapView: View {
             Spacer()
             Text("Now \(HeatmapModel.clock.string(from: ctx.now))")
         }
-        .font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
+        .font(pal.mono(9)).foregroundStyle(pal.text3)
     }
 
     private var legend: some View {
         HStack(spacing: 3) {
-            Text("Less").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
+            Text("Less").font(pal.mono(9)).foregroundStyle(pal.text3)
             ForEach(0..<HeatmapLayout.levels, id: \.self) { l in
-                RoundedRectangle(cornerRadius: DS.Radius.xs).fill(HeatmapModel.shade(l)).frame(width: 8, height: 8)
+                RoundedRectangle(cornerRadius: DS.Radius.xs).fill(HeatmapModel.shade(l, pal)).frame(width: 8, height: 8)
             }
-            Text("More").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
+            Text("More").font(pal.mono(9)).foregroundStyle(pal.text3)
         }
         .fixedSize()
     }
@@ -280,7 +280,7 @@ struct HeatmapView: View {
             let shown = sorted.count > fit ? Array(sorted.prefix(max(fit - 1, 0))) : sorted
             VStack(alignment: .leading, spacing: 0) {
                 if sorted.isEmpty {
-                    Text("No droids yet").font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+                    Text("No droids yet").font(pal.sans(11)).foregroundStyle(pal.text2)
                 }
                 ForEach(shown) { d in
                     HeatmapLane(droid: d, span: m.spans.first { $0.id == d.id }, grid: grid, now: ctx.now,
@@ -290,8 +290,8 @@ struct HeatmapView: View {
                         .onTapGesture { ctx.open(d.id) }
                 }
                 if shown.count < sorted.count {
-                    Text("+\(sorted.count - shown.count) more").font(DS.Typeface.micro)
-                        .foregroundStyle(DS.Palette.dark.text3).frame(height: rowH)
+                    Text("+\(sorted.count - shown.count) more").font(pal.mono(9))
+                        .foregroundStyle(pal.text3).frame(height: rowH)
                 }
             }
         }
@@ -309,6 +309,7 @@ struct HeatmapView: View {
 
 /// A droid's own row of cells spanning the same time range as the main grid.
 struct HeatmapLane: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid
     let span: HeatmapSpan?
     let grid: HeatmapGrid
@@ -318,7 +319,7 @@ struct HeatmapLane: View {
     var body: some View {
         let title = HStack(spacing: 6) {
             StatusMark(status: droid.status)
-            Text(droid.title).font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+            Text(droid.title).font(pal.sans(11)).foregroundStyle(pal.text2)
                 .lineLimit(1).truncationMode(.tail)
         }
         Group {
@@ -340,10 +341,10 @@ struct HeatmapLane: View {
             let values = span.map { HeatmapLayout.bins([$0], from: from, binSeconds: bin, count: count) }
                 ?? [Double](repeating: 0, count: count)
             let pitch = size.width / CGFloat(count)
-            let ink: Color = droid.status == .waiting ? DS.accent : DS.Palette.dark.text2
+            let ink: Color = droid.status == .waiting ? pal.accent : pal.text2
             for (k, v) in values.enumerated() {
                 let r = CGRect(x: CGFloat(k) * pitch, y: 0, width: max(1, pitch - 1), height: size.height)
-                c.fill(Path(r), with: .color(v > 0 ? ink.opacity(v >= 0.5 ? 1 : 0.5) : DS.Palette.dark.hover))
+                c.fill(Path(r), with: .color(v > 0 ? ink.opacity(v >= 0.5 ? 1 : 0.5) : pal.hover))
             }
         }
     }
@@ -351,18 +352,19 @@ struct HeatmapLane: View {
 
 /// Status glyph that reads without colour: filled dot, ring for "needs you", square for error, check for done.
 private struct StatusMark: View {
+    @Environment(\.modePalette) private var pal
     let status: ModeStatus
     var body: some View {
         ZStack {
             switch status {
-            case .working: Circle().fill(DS.status(.working)).frame(width: 6, height: 6)
+            case .working: Circle().fill(pal.status(.working)).frame(width: 6, height: 6)
             case .waiting:
-                Circle().fill(DS.status(.waiting)).frame(width: 6, height: 6)
-                Circle().strokeBorder(DS.status(.waiting), lineWidth: 1).frame(width: 10, height: 10)
-            case .idle: Circle().strokeBorder(DS.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
-            case .error: Rectangle().fill(DS.status(.error)).frame(width: 6, height: 6)
+                Circle().fill(pal.status(.waiting)).frame(width: 6, height: 6)
+                Circle().strokeBorder(pal.status(.waiting), lineWidth: 1).frame(width: 10, height: 10)
+            case .idle: Circle().strokeBorder(pal.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
+            case .error: Rectangle().fill(pal.status(.error)).frame(width: 6, height: 6)
             case .done:
-                Image(systemName: "checkmark").font(.system(size: 7, weight: .light)).foregroundStyle(DS.status(.done))
+                Image(systemName: "checkmark").font(.system(size: 7, weight: .light)).foregroundStyle(pal.status(.done))
             }
         }
         .frame(width: 10, height: 10)
@@ -371,6 +373,7 @@ private struct StatusMark: View {
 
 /// The contribution grid itself. Hover shows a cell's time and droids; click opens its busiest droid.
 struct HeatmapGridView: View {
+    @Environment(\.modePalette) private var pal
     let grid: HeatmapGrid
     let maxCell: CGFloat
     @Binding var hovered: HeatmapIndex?
@@ -393,16 +396,16 @@ struct HeatmapGridView: View {
                         let i = HeatmapIndex(row: row, col: col)
                         let level = HeatmapLayout.level(grid.value(i), max: peak)
                         c.fill(Path(roundedRect: g.rect(row: row, col: col), cornerRadius: radius),
-                               with: .color(HeatmapModel.shade(level)))
+                               with: .color(HeatmapModel.shade(level, pal)))
                     }
                 }
                 if let n = grid.nowIndex {
                     let r = g.rect(row: n.row, col: n.col).insetBy(dx: -1.5, dy: -1.5)
-                    c.stroke(Path(roundedRect: r, cornerRadius: radius + 1), with: .color(DS.text), lineWidth: DS.Stroke.line)
+                    c.stroke(Path(roundedRect: r, cornerRadius: radius + 1), with: .color(pal.text), lineWidth: DS.Stroke.line)
                 }
                 if let h = hovered, h.row < grid.rows, h.col < grid.cols {
                     let r = g.rect(row: h.row, col: h.col).insetBy(dx: -1.5, dy: -1.5)
-                    c.stroke(Path(roundedRect: r, cornerRadius: radius + 1), with: .color(DS.textDim),
+                    c.stroke(Path(roundedRect: r, cornerRadius: radius + 1), with: .color(pal.text2),
                              lineWidth: DS.Stroke.emphasis)
                 }
             }

@@ -9,6 +9,7 @@ enum BigNumbersMode {
 }
 
 struct BigNumbersView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
 
     var body: some View {
@@ -40,7 +41,7 @@ struct BigNumbersView: View {
                         rules.addLine(to: CGPoint(x: t.rect.maxX - 6, y: t.rect.maxY.rounded() + 0.25))
                     }
                 }
-                c.stroke(rules, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+                c.stroke(rules, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
             }
             .frame(width: box.width, height: box.height)
             .allowsHitTesting(false)
@@ -48,11 +49,12 @@ struct BigNumbersView: View {
         .frame(width: box.width, height: box.height, alignment: .topLeading)
         .padding(outer)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 }
 
 private struct BigNumberTile: View {
+    private var pal: DS.Palette { ctx.palette }
     let tile: BigNumbersLayout.Tile
     let tally: BigNumbersLayout.Tally
     let entries: [BigNumbersLayout.Entry]
@@ -95,7 +97,7 @@ private struct BigNumberTile: View {
             }
         }
         .padding(pad)
-        .background(hovered ? DS.surface2 : .clear)
+        .background(hovered ? pal.hover : .clear)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { if let first = members.first { ctx.open(first.id) } }
@@ -104,28 +106,28 @@ private struct BigNumberTile: View {
 
     private var label: some View {
         Text(tile.isInline ? metric.shortLabel : metric.label)
-            .dsLabel(hot ? DS.accent : DS.Palette.dark.text3)
+            .dsLabel(hot ? pal.accent : pal.text3, in: pal)
             .lineLimit(1).truncationMode(.tail)
     }
 
     private var caption: some View {
         Text(BigNumbersLayout.caption(metric, entries: entries, now: ctx.now))
-            .font(DS.Typeface.micro).foregroundStyle(DS.textDim)
+            .font(pal.mono(9)).foregroundStyle(pal.text2)
             .lineLimit(1).truncationMode(.tail)
     }
 
     private var figure: some View {
         let text = BigNumbersLayout.figureText(metric, tally: tally)
-        let color: Color = hot ? DS.accent : (value == 0 ? DS.textFaint : DS.text)
+        let color: Color = hot ? pal.accent : (value == 0 ? pal.faint : pal.text)
         return HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(text.digits)
-                .font(DS.Typeface.sans(tile.numberSize, .light))
+                .font(pal.sans(tile.numberSize, weight: .light))
                 .tracking(-tile.numberSize * 0.03)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(ctx.reduceMotion ? nil : DS.Motion.base, value: text.digits)
             if !text.unit.isEmpty {
-                Text(text.unit).font(DS.Typeface.mono(max(10, tile.numberSize * 0.3))).foregroundStyle(DS.textDim)
+                Text(text.unit).font(pal.mono(max(10, tile.numberSize * 0.3))).foregroundStyle(pal.text2)
             }
         }
         .foregroundStyle(color)
@@ -140,7 +142,7 @@ private struct BigNumberTile: View {
                 let segs = BigNumbersLayout.tokenSegments(entries, width: g.size.width)
                 ZStack(alignment: .leading) {
                     ForEach(Array(segs.enumerated()), id: \.offset) { _, s in
-                        Rectangle().fill(s.id == nil ? DS.Palette.dark.faint : DS.Palette.dark.text2)
+                        Rectangle().fill(s.id == nil ? pal.faint : pal.text2)
                             .frame(width: max(1, s.width), height: 2)
                             .offset(x: s.x)
                             .help(s.id.flatMap { byId[$0] }.map { "\($0.title) · \($0.tokens ?? 0) tokens" } ?? "Others")
@@ -158,7 +160,7 @@ private struct BigNumberTile: View {
                             .onTapGesture { ctx.open(e.id) }
                     }
                     if row.overflow > 0 {
-                        Text("+\(row.overflow)").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3).fixedSize()
+                        Text("+\(row.overflow)").font(pal.mono(9)).foregroundStyle(pal.text3).fixedSize()
                     }
                 }
                 .frame(height: g.size.height)
@@ -175,16 +177,17 @@ private struct BigNumberTile: View {
 
 /// 6pt status glyph: filled dot, ring, square, hollow circle or check.
 private struct Pip: View {
+    @Environment(\.modePalette) private var pal
     let status: ModeStatus
     var body: some View {
         ZStack {
             switch status {
-            case .working: Circle().fill(DS.status(.working)).frame(width: 6, height: 6)
-            case .waiting: Circle().fill(DS.status(.waiting)).frame(width: 6, height: 6)
-            case .error: Rectangle().fill(DS.status(.error)).frame(width: 6, height: 6)
-            case .idle: Circle().strokeBorder(DS.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
+            case .working: Circle().fill(pal.status(.working)).frame(width: 6, height: 6)
+            case .waiting: Circle().fill(pal.status(.waiting)).frame(width: 6, height: 6)
+            case .error: Rectangle().fill(pal.status(.error)).frame(width: 6, height: 6)
+            case .idle: Circle().strokeBorder(pal.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
             case .done:
-                Image(systemName: "checkmark").font(.system(size: 6, weight: .light)).foregroundStyle(DS.status(.done))
+                Image(systemName: "checkmark").font(.system(size: 6, weight: .light)).foregroundStyle(pal.status(.done))
             }
         }
         .frame(width: 6, height: 6)
