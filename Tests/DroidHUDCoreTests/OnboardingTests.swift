@@ -147,7 +147,7 @@ final class OnboardingTests: XCTestCase {
     }
 
     func testDiagnosticsAgainstARejectingServerYieldARejectedKeyVerdict() async {
-        let client = FactoryClient(credentials: APICredentials(apiKey: "fk-test-0000000000000000", baseURL: URL(string: "https://example.invalid")!),
+        let client = FactoryClient(credentials: APICredentials(apiKey: "test-key-onboarding", baseURL: URL(string: "https://example.invalid")!),
                                    transport: StatusTransport(status: 401))
         let checks = await Diagnostics.run(client: client, source: .keychain)
         let verdict = ConnectionVerdict.from(checks)
@@ -259,6 +259,17 @@ final class EmptyStateTests: XCTestCase {
         XCTAssertEqual(EmptyState.resolve(.workstreams, connection: .demo, hasContent: false, filter: "repo:web")?.kind, .empty)
         // A broken key matters more than a filter that matches nothing.
         XCTAssertEqual(EmptyState.resolve(.droids, connection: .unauthorized("x"), hasContent: false, filter: "x")?.kind, .rejectedKey)
+    }
+
+    func testPollLessOftenDoublesIntervalsWithinSettingsRanges() {
+        let slower = PollScheduler().slowedDown()
+        XCTAssertEqual(slower.activeInterval, 10)
+        XCTAssertEqual(slower.idleInterval, 40)
+        XCTAssertEqual(slower.backgroundInterval, 120)
+        XCTAssertEqual(slower.fleetInterval, 120)
+        var s = PollScheduler()
+        for _ in 0..<10 { s = s.slowedDown() }
+        XCTAssertEqual([s.activeInterval, s.idleInterval, s.backgroundInterval, s.fleetInterval], [60, 300, 600, 600])
     }
 
     func testNoticeOnlyForProblemsAndSaysDataIsStale() {

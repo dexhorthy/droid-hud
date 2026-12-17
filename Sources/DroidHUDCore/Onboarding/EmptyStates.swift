@@ -174,6 +174,18 @@ public struct EmptyState: Equatable, Sendable {
     }
 }
 
+extension PollScheduler {
+    /// Doubles each polling interval, within the ranges Settings offers, for when Factory rate-limits the key.
+    public func slowedDown() -> PollScheduler {
+        var s = self
+        s.activeInterval = min(activeInterval * 2, 60)
+        s.idleInterval = min(idleInterval * 2, 300)
+        s.backgroundInterval = min(backgroundInterval * 2, 600)
+        s.fleetInterval = min(fleetInterval * 2, 600)
+        return s
+    }
+}
+
 extension HUDSurface {
     /// Surfaces whose content is narrowed by the HUD's filter box.
     public var usesFilter: Bool { self == .droids || self == .needsYou }
