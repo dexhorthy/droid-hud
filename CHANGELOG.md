@@ -28,7 +28,11 @@ The first release. Everything below is new.
 - `status`, `watch`, `needs`, `workstreams`, `show`, `search`, `automations`, `computers`, `stats`, `prs`, `repos`, `digest`, `export`, `whoami`, `doctor` and `open`.
 - `reply`, `approve`, `deny`, `answer` and `interrupt` through the same documented endpoints as the app.
 - `--json` output for scripting, the HUD query language for filters, and `--demo` for a simulated fleet.
+- `top`: a full-screen terminal dashboard with panes for needs you, droids, workstreams, activity, credits and events. Answer, reply and interrupt from the keyboard, with a confirmation that shows the endpoint before each write. Any app theme, truecolor or 256 colors.
+- `usage`, `readiness`, `wiki`, `environments`, `computer <id|name>` and `automation <id>`, each with `--json`.
 - `version` and `update` (checks GitHub for a newer release; needs no key).
+- Retries a 429, 5xx or network error up to twice, waiting out a `Retry-After` of up to 10 seconds, so one hiccup doesn't fail a command. A reply is never sent twice, and interrupt is never retried.
+- A full command reference with filters, JSON output and exit codes in `docs/CLI.md`.
 
 ### Project
 
