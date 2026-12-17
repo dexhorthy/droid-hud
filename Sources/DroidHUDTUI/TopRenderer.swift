@@ -356,7 +356,7 @@ public struct TopRenderer {
             let prog = model.snapshot.progress(of: ws)
             let ago = HUDFormat.shortAge(now.timeIntervalSince(ws.updatedAt))
             let badge = ws.needsInput ? "◆\(max(1, ws.needsActionCount)) " : ""
-            let x = buf.put("▣ ", x: inner.x, y: y, style: st(ink(ws.needsInput ? p.needs : (ws.status == .running ? p.running : p.idle), bold: true)))
+            let x = buf.put("▣ ", x: inner.x, y: y, style: st(ink(ws.needsInput ? p.needs : (ws.isActive(prog) ? p.running : p.idle), bold: true)))
             let rightText = badge + ago
             buf.put(TextWidth.truncate(ws.title, inner.width - 3 - TextWidth.of(rightText)), x: x, y: y, style: st(ink(p.text, bold: true)))
             buf.put(TextWidth.fitRight(rightText, TextWidth.of(rightText)), x: inner.maxX - TextWidth.of(rightText), y: y,

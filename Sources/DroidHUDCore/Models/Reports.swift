@@ -276,6 +276,8 @@ public struct TokenAnalyticsDay: Codable, Hashable, Sendable {
 public struct TokenAnalytics: Codable, Sendable {
     public var data: [TokenAnalyticsDay]
     public var totalBillable: Double { data.reduce(0) { $0 + ($1.billableTokens ?? 0) } }
+    /// Days oldest first. The API lists the newest day first, which draws charts backwards.
+    public var chronological: [TokenAnalyticsDay] { data.sorted { $0.date < $1.date } }
 }
 
 // MARK: Helpers

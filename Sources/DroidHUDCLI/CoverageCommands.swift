@@ -62,7 +62,7 @@ func runCoverageCommand(_ cmd: String, _ args: [String], client: FactoryClient, 
         switch analytics {
         case .success(let t) where !t.data.isEmpty:
             print(st.bold("Credits, last 7 days") + "  " + HUDFormat.credits(t.totalBillable) + "  "
-                  + st.green(Sparkline.render(t.data.map { $0.billableTokens ?? 0 })))
+                  + st.green(Sparkline.render(t.chronological.map { $0.billableTokens ?? 0 })))
         case .success: print(st.dim("No token usage in the last 7 days."))
         case .failure(let e as APIError):
             if case .forbidden = e { print(st.dim("Token analytics need an org admin's personal API key; this key can't read them.")) }

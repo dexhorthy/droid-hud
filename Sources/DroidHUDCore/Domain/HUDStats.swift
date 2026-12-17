@@ -40,7 +40,8 @@ public struct HUDStats: Hashable, Sendable {
         needsInput = snapshot.count(.needsInput)
         idle = snapshot.count(.idle)
         workstreams = snapshot.workstreams.count
-        activeWorkstreams = snapshot.workstreams.filter { $0.status == .running || $0.needsInput }.count
+        let progress = snapshot.workstreamProgress()
+        activeWorkstreams = snapshot.workstreams.filter { $0.isActive(progress[$0.id] ?? WorkstreamProgress()) }.count
         finishedLastHour = s.filter { $0.state == .idle && ($0.completedAt ?? $0.updatedAt) > now.addingTimeInterval(-3600) }.count
         let startOfDay = calendar.startOfDay(for: now)
         let today = s.filter { $0.updatedAt >= startOfDay }

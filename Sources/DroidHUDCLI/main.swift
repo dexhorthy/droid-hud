@@ -213,7 +213,7 @@ func renderStatus(_ snap: HUDSnapshot, _ st: Style, query: SessionQuery, now: Da
         let badge = ws.needsInput ? st.yellow(" ◆ \(ws.needsActionCount) waiting") : ""
         let progress = progressByWs[ws.id] ?? WorkstreamProgress()
         let bar = progress.total > 0 ? "  " + st.green(Sparkline.bar(progress.fraction, width: 10)) + st.dim(" " + progress.label) : ""
-        out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + bar + "\n"
+        out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.activityLabel(progress)) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + bar + "\n"
         for s in members.sorted(by: SessionSort.attention.areInIncreasingOrder) {
             out += "  " + row(s, st, width: width - 2, now: now) + "\n"
             shownInWs.insert(s.id)
@@ -422,7 +422,8 @@ func runMain() async {
             if snap.workstreams.isEmpty { print(st.dim("No workstreams.")); return }
             let agentsByWs = snap.agentsByWorkstream()
             for ws in snap.workstreams {
-                print(st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt)) · \(ws.id)"))
+                let label = ws.activityLabel(HUDSnapshot.progress(of: agentsByWs[ws.id] ?? []))
+                print(st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  \(label) · \(HUDFormat.relative(ws.updatedAt)) · \(ws.id)"))
                 if let p = ws.preview { print("  " + st.dim("“" + HUDFormat.truncate(p, 100) + "”")) }
                 for a in agentsByWs[ws.id] ?? [] { print("  " + row(a, st, width: terminalWidth() - 2, now: Date())) }
                 print("")
@@ -509,7 +510,8 @@ func runMain() async {
                     switch r.outcome { case .success?: return st.green("▮"); case .failure?: return st.red("▮"); default: return st.blue("▯") }
                 }.joined()
                 let next = auto.nextExpectedRunAt.map { " · next " + HUDFormat.relative(Date(epochMillis: $0)) } ?? ""
-                print("\(dot) \(st.bold(auto.name))  " + st.dim(CronDescriber.describe(auto.schedule) + next) + "  " + runs)
+                let paused = auto.isActive ? "" : st.yellow(auto.status ?? "paused") + "  "
+                print("\(dot) \(st.bold(auto.name))  " + paused + st.dim(CronDescriber.describe(auto.schedule) + next) + "  " + runs)
                 if let fail = a.recentRuns.first(where: { $0.outcome == .failure }), let msg = fail.errorMessage ?? fail.failureReason {
                     print("    " + st.red("last failure: ") + HUDFormat.truncate(msg, 90))
                 }

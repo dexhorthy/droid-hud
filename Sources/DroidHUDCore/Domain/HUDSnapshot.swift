@@ -114,6 +114,20 @@ public struct DroidWorkstream: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var needsInput: Bool { attention != nil || needsActionCount > 0 }
+
+    /// An orchestrator often sits idle while its agents work, so its own status alone
+    /// would report a busy workstream as idle.
+    public func isActive(_ progress: WorkstreamProgress) -> Bool {
+        status == .running || status == .pending || needsInput || progress.isBusy
+    }
+
+    /// The orchestrator's status, or what its agents are doing when it is idle but they aren't.
+    public func activityLabel(_ progress: WorkstreamProgress) -> String {
+        guard status != .running else { return status.rawValue }
+        if progress.working > 0 { return "agents working" }
+        if progress.waiting > 0 { return "agents waiting" }
+        return status.rawValue
+    }
 }
 
 /// How far a workstream's agents have got.
@@ -128,6 +142,8 @@ public struct WorkstreamProgress: Hashable, Sendable {
     }
 
     public var fraction: Double { total == 0 ? 0 : Double(finished) / Double(total) }
+    /// Agents still running, queued or waiting on someone.
+    public var isBusy: Bool { working > 0 || waiting > 0 }
     /// "3/5 done · 1 working · 1 waiting"
     public var label: String {
         var parts = ["\(finished)/\(total) done"]
@@ -223,7 +239,7 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
         Self.progress(of: agents(of: ws))
     }
 
-    static func progress(of agents: [DroidSession]) -> WorkstreamProgress {
+    public static func progress(of agents: [DroidSession]) -> WorkstreamProgress {
         let agents = agents.filter { $0.state != .archived }
         return WorkstreamProgress(total: agents.count,
                                   finished: agents.filter { $0.state == .idle }.count,

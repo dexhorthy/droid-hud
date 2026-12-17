@@ -175,7 +175,7 @@ private struct UsageSection: View {
                     Text("Credits, last 7 days").hudLabel(colors).foregroundStyle(colors.secondary)
                     Text(HUDFormat.credits(analytics.totalBillable)).font(colors.font(.callout, weight: .semibold))
                         .foregroundStyle(colors.text)
-                    SparklineView(values: analytics.data.map { $0.billableTokens ?? 0 }, color: colors.chartFill(colors.accent))
+                    SparklineView(values: analytics.chronological.map { $0.billableTokens ?? 0 }, color: colors.chartFill(colors.accent))
                         .frame(width: 120, height: 20)
                 }
             }
