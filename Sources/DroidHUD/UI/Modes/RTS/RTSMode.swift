@@ -10,8 +10,10 @@ import SwiftUI
 // Colour: units take their status colour; orange appears only on droids waiting for you. The base shows idle
 //   droids as a count, and done ones as "✓ n", only when there are any.
 // Motion: none of its own. Units step outward as their time working grows, on each refresh.
-// The control-group list is the legend: number, full workstream name, non-zero counts. Click a row or a territory
-// to highlight it; click a unit to open its droid.
+// Labels: on a big map (regular and large, when every territory has room) each territory carries its workstream's
+//   full name and there is no list. Otherwise territories carry a number and the control-group list below is the
+//   legend: number, full workstream name, non-zero counts. Click a row or a territory to highlight it; click a unit
+//   to open its droid.
 
 enum RTSMode {
     static let descriptor = ModeDescriptor(
@@ -30,6 +32,7 @@ struct RTSView: View {
 
     var body: some View {
         let names = RTSLayout.groups(units)
+        let named = namesFitOnMap
         Group {
             if ctx.droids.isEmpty {
                 Text("No droids").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,6 +40,11 @@ struct RTSView: View {
                 switch ctx.sizeClass {
                 case .strip:
                     roster(names, horizontal: true).padding(.horizontal, DS.space(3))
+                case .regular, .large where named:
+                    VStack(spacing: 0) {
+                        callout
+                        RTSField(ctx: ctx, units: units, named: true, selected: $selected, hoveredGroup: hoveredGroup)
+                    }
                 case .large:
                     HStack(spacing: 0) {
                         map
@@ -65,7 +73,16 @@ struct RTSView: View {
     }
 
     private var map: some View {
-        RTSField(ctx: ctx, units: units, selected: $selected, hoveredGroup: hoveredGroup)
+        RTSField(ctx: ctx, units: units, named: false, selected: $selected, hoveredGroup: hoveredGroup)
+    }
+
+    /// Whether every territory of a full-window map is big enough to carry its name, so the list can go.
+    private var namesFitOnMap: Bool {
+        guard ctx.sizeClass == .regular || ctx.sizeClass == .large else { return false }
+        let callout: CGFloat = ctx.droids.contains { $0.status == .waiting } ? 24 : 0
+        let m = RTSLayout.map(units, size: CGSize(width: ctx.size.width, height: ctx.size.height - callout),
+                              now: ctx.now, header: RTSField.nameHeader)
+        return m.territories.allSatisfy { $0.rect.width >= 150 && $0.rect.height >= 110 }
     }
 
     private func divider(vertical: Bool) -> some View {
@@ -134,6 +151,8 @@ struct RTSField: View {
     let ctx: ModeContext
     private var pal: DS.Palette { ctx.palette }
     let units: [RTSUnit]
+    /// Territories carry their workstream's name instead of a number badge.
+    let named: Bool
     @Binding var selected: Int?
     let hoveredGroup: Int?
     @State private var hoveredUnit: String?
@@ -141,20 +160,21 @@ struct RTSField: View {
 
     var body: some View {
         GeometryReader { geo in
-            let m = RTSLayout.map(units, size: geo.size, now: ctx.now)
+            let m = RTSLayout.map(units, size: geo.size, now: ctx.now,
+                                  header: named ? Self.nameHeader : RTSLayout.badgeHeader, pitch: 12 * glyphScale)
             Canvas { g, _ in draw(m, in: g) }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let p):
-                        hoveredUnit = RTSLayout.hitTest(m.units, at: p, tolerance: 8)
+                        hoveredUnit = RTSLayout.hitTest(m.units, at: p, tolerance: 8 * glyphScale)
                         hoveredTerritory = RTSLayout.territory(m, at: p)
                     case .ended:
                         hoveredUnit = nil; hoveredTerritory = nil
                     }
                 }
                 .onTapGesture { p in
-                    if let id = RTSLayout.hitTest(m.units, at: p, tolerance: 8) {
+                    if let id = RTSLayout.hitTest(m.units, at: p, tolerance: 8 * glyphScale) {
                         ctx.open(id)
                     } else if let n = RTSLayout.territory(m, at: p) {
                         selected = selected == n ? nil : n
@@ -165,8 +185,22 @@ struct RTSField: View {
         .clipped()
     }
 
+    /// Room at the top of a named territory: two lines of 15pt title.
+    static let nameHeader: CGFloat = 50
+
     /// Units read larger where the map has room.
-    private var glyphScale: CGFloat { ctx.sizeClass == .regular || ctx.sizeClass == .large ? 1.3 : 1 }
+    private var glyphScale: CGFloat {
+        switch ctx.sizeClass {
+        case .large: return 1.7
+        case .regular: return 1.4
+        default: return 1
+        }
+    }
+
+    /// Where a territory's label goes: its number badge, or its name across the top.
+    private func labelRect(_ t: RTSTerritory) -> CGRect {
+        named ? CGRect(x: t.rect.minX + 8, y: t.rect.minY + 6, width: t.rect.width - 16, height: Self.nameHeader - 10) : t.badge
+    }
 
     private func help(_ m: RTSMap) -> String {
         if let id = hoveredUnit, let d = ctx.droids.first(where: { $0.id == id }) {
@@ -206,11 +240,22 @@ struct RTSField: View {
         }
     }
 
+    /// A territory's full workstream name in the title size, dropping to body size if it needs more than two lines.
+    private func drawName(_ t: RTSTerritory, in g: GraphicsContext) {
+        let box = labelRect(t)
+        let color = t.name == nil ? pal.text2 : pal.text
+        var text = g.resolve(Text(t.name ?? "Unassigned").font(pal.sans(15, weight: .medium)).foregroundColor(color))
+        if text.measure(in: CGSize(width: box.width, height: .infinity)).height > box.height {
+            text = g.resolve(Text(t.name ?? "Unassigned").font(pal.sans(13, weight: .medium)).foregroundColor(color))
+        }
+        g.draw(text, in: box)
+    }
+
     /// Faint 15m / 1h / 4h rings around the biggest base, so distance reads as time. Each label goes at the first
     /// of its ring's top end, bottom end or middle that doesn't collide with a label already placed.
     private func drawRings(_ t: RTSTerritory, in g: GraphicsContext) {
         guard t.rect.width >= 150, t.rect.height >= 130 else { return }
-        var placed: [CGRect] = [t.badge.insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2)]
+        var placed: [CGRect] = [labelRect(t).insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2)]
         for r in RTSLayout.rings {
             let ring = RTSLayout.ring(territory: t, seconds: r.seconds)
             func at(_ a: Double) -> CGPoint {
@@ -243,19 +288,28 @@ struct RTSField: View {
         }
     }
 
+    /// The idle count grows with its base, on the HUD's type scale: label, body, title, numeral.
+    private func idleSize(_ side: CGFloat) -> CGFloat {
+        side >= 72 ? 28 : side >= 44 ? 15 : side >= 30 ? 13 : 10
+    }
+
     private func drawBase(_ t: RTSTerritory, in g: GraphicsContext) {
-        // Number badge, the key into the list.
-        let badge = Path(roundedRect: t.badge, cornerRadius: DS.Radius.xs)
-        g.stroke(badge, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
-        g.draw(Text("\(t.number)").font(pal.mono(10)).foregroundColor(pal.text),
-               at: CGPoint(x: t.badge.midX, y: t.badge.midY), anchor: .center)
+        if named {
+            drawName(t, in: g)
+        } else {
+            // Number badge, the key into the list.
+            let badge = Path(roundedRect: t.badge, cornerRadius: DS.Radius.xs)
+            g.stroke(badge, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
+            g.draw(Text("\(t.number)").font(pal.mono(10)).foregroundColor(pal.text),
+                   at: CGPoint(x: t.badge.midX, y: t.badge.midY), anchor: .center)
+        }
 
         // A base with nobody garrisoned is drawn quieter, so it reads as "none idle" rather than missing data.
         let base = Path(roundedRect: t.base, cornerRadius: DS.Radius.sm)
         g.fill(base, with: .color(t.idle > 0 ? pal.surface : pal.surface.opacity(0.4)))
         g.stroke(base, with: .color(t.idle > 0 ? pal.lineStrong : pal.line), lineWidth: DS.Stroke.line)
         if t.idle > 0 {
-            g.draw(Text("\(t.idle)").font(pal.mono(t.base.width >= 30 ? 13 : 10)).monospacedDigit().foregroundColor(pal.text2),
+            g.draw(Text("\(t.idle)").font(pal.mono(idleSize(t.base.width))).monospacedDigit().foregroundColor(pal.text2),
                    at: CGPoint(x: t.base.midX, y: t.base.midY), anchor: .center)
         }
         if t.done > 0, t.rect.maxY - t.base.maxY >= 16 {

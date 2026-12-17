@@ -147,14 +147,20 @@ public enum RTSLayout {
         return max(w2 * mx / s2, s2 / (w2 * mn))
     }
 
-    /// Side of a base square: grows with the workstream's droid count, capped by its territory.
+    /// Side of a base square: grows with the workstream's droid count, capped by its territory. Big territories
+    /// (over 140pt on their short side) scale it up to 1.8x so bases don't shrink to specks on a large map.
     public static func baseSide(count: Int, territory: CGRect) -> CGFloat {
-        let want = min(max(14 + 6 * CGFloat(Double(max(count, 1)).squareRoot()), 20), 52)
+        let scale = min(max(min(territory.width, territory.height) / 140, 1), 1.8)
+        let want = min(max(14 + 6 * CGFloat(Double(max(count, 1)).squareRoot()), 20), 52) * scale
         let room = max(min(territory.width * 0.4, territory.height - 30, territory.width - 30), 10)
         return min(want, room)
     }
 
-    public static func map(_ units: [RTSUnit], size: CGSize, now: Date) -> RTSMap {
+    /// Height kept clear at the top of each territory for its label: the number badge by default, or a name.
+    public static let badgeHeader: CGFloat = 22
+
+    public static func map(_ units: [RTSUnit], size: CGSize, now: Date, header: CGFloat = badgeHeader,
+                           pitch: CGFloat = 12) -> RTSMap {
         let names = groups(units)
         guard !names.isEmpty, size.width > 0, size.height > 0 else { return RTSMap(size: size, territories: [], units: []) }
         var members: [String?: [RTSUnit]] = [:]
@@ -168,9 +174,9 @@ public enum RTSLayout {
             let group = members[name] ?? []
             func n(_ s: ModeStatus) -> Int { group.filter { $0.status == s }.count }
             let side = baseSide(count: group.count, territory: rect)
-            // Below the badge when the territory is tall enough, beside it otherwise.
-            let tall = rect.height >= side + 34
-            let origin = tall ? CGPoint(x: rect.minX + 6, y: rect.minY + 22) : CGPoint(x: rect.minX + 24, y: rect.minY + 6)
+            // Below the label when the territory is tall enough, beside the badge otherwise.
+            let tall = rect.height >= side + header + 12
+            let origin = tall ? CGPoint(x: rect.minX + 6, y: rect.minY + header) : CGPoint(x: rect.minX + 24, y: rect.minY + 6)
             let base = CGRect(origin: origin, size: CGSize(width: side, height: side))
             let t = RTSTerritory(name: name, number: i + 1, rect: rect, base: base, total: group.count,
                                  working: n(.working), waiting: n(.waiting), idle: n(.idle), error: n(.error), done: n(.done))
@@ -189,9 +195,11 @@ public enum RTSLayout {
             }
             // Waiting units queue down the base's right side, then wrap to further columns.
             let waiting = group.filter { $0.status == .waiting }.sorted { $0.id < $1.id }
-            let perColumn = max(1, Int((base.height + 2) / 12))
+            // `pitch` is the spacing between queued units, so bigger glyphs don't overlap.
+            let perColumn = max(1, Int((base.height + pitch / 6) / pitch))
             for (k, u) in waiting.enumerated() {
-                let p = CGPoint(x: base.maxX + 9 + CGFloat(k / perColumn) * 12, y: base.minY + 6 + CGFloat(k % perColumn) * 12)
+                let p = CGPoint(x: base.maxX + pitch * 0.75 + CGFloat(k / perColumn) * pitch,
+                                y: base.minY + pitch / 2 + CGFloat(k % perColumn) * pitch)
                 placed.append(RTSPlacedUnit(id: u.id, status: u.status, number: i + 1, point: p, heading: 0, reach: 0))
             }
         }
