@@ -10,8 +10,9 @@ public struct LoaderOptions: Sendable, Hashable {
     public var maxWorkstreamsExpanded = 12
     public var fetchFleet = true
     public var automationRunsPerAutomation = 5
-    /// Running standalone sessions checked for pending prompts each refresh.
-    public var maxActiveProbes = 12
+    /// Running standalone sessions checked for pending prompts each refresh: half the
+    /// newest, half rotating through the rest.
+    public var maxActiveProbes = 20
     /// Upper bound on pending-prompt fetches per refresh, flagged sessions first.
     public var maxPromptFetches = 32
     public init() {}
@@ -21,6 +22,7 @@ public struct LoaderOptions: Sendable, Hashable {
 public struct SnapshotLoader: Sendable {
     public let client: FactoryClient
     public var options: LoaderOptions
+    let rotation = ProbeRotation()
 
     public init(client: FactoryClient, options: LoaderOptions = LoaderOptions()) {
         self.client = client; self.options = options
@@ -51,8 +53,8 @@ public struct SnapshotLoader: Sendable {
         }
 
         // Fetch pending prompts for sessions flagged as waiting first, longest wait first,
-        // then for probes. The order is stable so a big fleet probes the same sessions on
-        // every refresh instead of a different random subset.
+        // then for probes. Flagged sessions are ordered by wait so a big fleet spends the
+        // budget on the same droids every refresh instead of a different random subset.
         var flagged: [(id: String, since: EpochMillis)] = []
         func flag(_ id: String, _ a: Attention?, _ updated: EpochMillis) {
             if a != nil { flagged.append((id, a?.since ?? updated)) }
@@ -60,19 +62,27 @@ public struct SnapshotLoader: Sendable {
         inputs.workstreams.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) }
         for kids in inputs.children.values { kids.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) } }
         inputs.sessions.forEach { flag($0.sessionId, $0.attention, $0.updatedAt) }
+        // A standalone droid seen waiting last refresh stays queued until a probe shows it
+        // cleared; the session list never reports its attention, and it may have dropped
+        // out of the probe window.
+        let childIds = Set(inputs.children.values.flatMap { $0.map(\.sessionId) })
+        let listed = Set(inputs.sessions.map(\.sessionId))
+        for d in previous?.sessions ?? [] where (d.needsInput || !d.elicitations.isEmpty)
+            && listed.contains(d.id) && !childIds.contains(d.id) {
+            flagged.append((d.id, d.attention?.since ?? d.updatedAt.epochMillis))
+        }
         flagged.sort { $0.since != $1.since ? $0.since < $1.since : $0.id < $1.id }
         var waiting: [String] = []
         var queued = Set<String>()
         for f in flagged where queued.insert(f.id).inserted { waiting.append(f.id) }
         // The plain session list doesn't report attention, so standalone droids that are
         // mid-turn are probed directly; that is how a pending permission prompt surfaces.
-        let childIds = Set(inputs.children.values.flatMap { $0.map(\.sessionId) })
-        let probe = inputs.sessions
-            .filter { ($0.status == .running || $0.status == .pending) && !childIds.contains($0.sessionId) }
-            .sorted { $0.updatedAt > $1.updatedAt }
-            .prefix(opts.maxActiveProbes)
+        let candidates = inputs.sessions
+            .filter { ($0.status == .running || $0.status == .pending) && !childIds.contains($0.sessionId) && !queued.contains($0.sessionId) }
+            .sorted { $0.updatedAt != $1.updatedAt ? $0.updatedAt > $1.updatedAt : $0.sessionId < $1.sessionId }
             .map(\.sessionId)
-        for id in probe where queued.insert(id).inserted { waiting.append(id) }
+        let probeBudget = min(opts.maxActiveProbes, max(0, opts.maxPromptFetches - waiting.count))
+        for id in rotation.plan(candidates: candidates, cap: probeBudget) where queued.insert(id).inserted { waiting.append(id) }
         let previousPrompts = Dictionary((previous?.sessions ?? []).filter { !$0.elicitations.isEmpty }.map { ($0.id, $0.elicitations) },
                                          uniquingKeysWith: { a, _ in a })
         inputs.elicitations = await withTaskGroup(of: (String, [Elicitation]?).self) { group in

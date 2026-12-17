@@ -361,13 +361,14 @@ final class HugeFleetLoaderTests: XCTestCase {
         _ = try await loader.load(includeFleet: false, previous: nil, now: now)
         let second = Set(server.calls(to: "listSessionElicitations").compactMap { $0.pathParams["sessionId"] })
         XCTAssertEqual(first.count, opts.maxPromptFetches)
-        XCTAssertEqual(first, second, "the same droids are probed on every refresh")
+        XCTAssertEqual(second.count, opts.maxPromptFetches)
 
         let flagged = fleet.children.values.flatMap { $0 }.filter { $0.attention != nil }
             .sorted { ($0.attention?.since ?? 0, $0.sessionId) < ($1.attention?.since ?? 0, $1.sessionId) }
         let expected = Set(flagged.prefix(opts.maxPromptFetches).map(\.sessionId))
         XCTAssertFalse(expected.isEmpty)
         XCTAssertTrue(expected.isSubset(of: first), "droids flagged as waiting, longest wait first, use the budget before probes")
+        XCTAssertTrue(expected.isSubset(of: second), "the same flagged droids are fetched on every refresh; only leftover probe slots rotate")
         XCTAssertEqual(server.violations, [])
     }
 
