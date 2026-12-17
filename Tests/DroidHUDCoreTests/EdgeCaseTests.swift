@@ -372,3 +372,67 @@ final class Counter: @unchecked Sendable {
     private var n = 0
     func next() -> Int { lock.withLock { n += 1; return n } }
 }
+
+final class FleetFetchFailureTests: XCTestCase {
+    func server() -> MockFactoryServer {
+        let server = MockFactoryServer.live()
+        server.on("listAutomationRuns") { _, _ in
+            .json(["runs": [
+                ["sessionId": "run-s-1", "runId": "r-1", "status": "completed", "outcome": "failure",
+                 "errorMessage": "tests failed", "startedAt": 1_797_470_000_000, "completedAt": 1_797_470_060_000],
+                ["sessionId": "run-s-2", "runId": "r-2", "status": "completed", "outcome": "success",
+                 "startedAt": 1_797_460_000_000, "completedAt": 1_797_460_060_000],
+            ], "pagination": ["hasMore": false, "nextCursor": NSNull()]])
+        }
+        return server
+    }
+
+    /// One refresh that can't fetch runs must not make the next one announce every old run again.
+    func testFailedRunFetchDoesNotReplayOldRuns() async throws {
+        let server = server()
+        let loader = SnapshotLoader(client: server.client())
+        let first = try await loader.load(includeFleet: true, previous: nil)
+        XCTAssertEqual(first.automations.first?.recentRuns.count, 2)
+        server.inject([.status(503)], for: "listAutomationRuns")
+        let second = try await loader.load(includeFleet: true, previous: first)
+        XCTAssertEqual(second.automations.first?.recentRuns.map(\.id), ["r-1", "r-2"], "kept through the 503")
+        let third = try await loader.load(includeFleet: true, previous: second)
+        let kinds: Set<HUDEventKind> = [.automationFailed, .automationSucceeded]
+        XCTAssertEqual(EventDiffer.diff(from: first, to: second).filter { kinds.contains($0.kind) }, [])
+        XCTAssertEqual(EventDiffer.diff(from: second, to: third).filter { kinds.contains($0.kind) }, [])
+    }
+
+    func testFailedAutomationListKeepsTheLastOne() async throws {
+        let server = server()
+        let loader = SnapshotLoader(client: server.client())
+        let first = try await loader.load(includeFleet: true, previous: nil)
+        XCTAssertFalse(first.automations.isEmpty)
+        server.inject([.status(500)], for: "listAutomations")
+        let second = try await loader.load(includeFleet: true, previous: first)
+        XCTAssertEqual(second.automations.map(\.id), first.automations.map(\.id))
+        XCTAssertEqual(second.automations.first?.recentRuns.count, 2)
+    }
+
+    /// A workstream agent waiting on you must not drop out on a failed fetch and then
+    /// notify a second time when it comes back.
+    func testFailedWorkstreamFetchesDoNotRenotify() async throws {
+        let fleet = FleetGenerator.make(standalone: 0, workstreams: 3, agentsPerWorkstream: 6, waitingEvery: 4)
+        for op in ["listChildSessions", "listHomeWorkstreams"] {
+            let server = MockFactoryServer.fleet(fleet)
+            let loader = SnapshotLoader(client: server.client())
+            let first = try await loader.load(includeFleet: false, previous: nil)
+            let waiting = first.sessions.filter(\.needsInput).map(\.id)
+            XCTAssertFalse(waiting.isEmpty)
+            server.inject(Array(repeating: .status(503), count: 20), for: op)
+            let second = try await loader.load(includeFleet: false, previous: first)
+            server.inject([], for: op)
+            let third = try await loader.load(includeFleet: false, previous: second)
+            XCTAssertEqual(Set(second.sessions.filter(\.needsInput).map(\.id)), Set(waiting), "\(op) failed, agents kept")
+            XCTAssertEqual(Set(second.workstreams.map(\.id)), Set(first.workstreams.map(\.id)), op)
+            XCTAssertEqual(Set(second.sessions.map(\.id)), Set(first.sessions.map(\.id)), op)
+            let noisy: Set<HUDEventKind> = [.needsInput, .inputResolved, .newSession, .newWorkstream]
+            XCTAssertEqual(EventDiffer.diff(from: first, to: second).filter { noisy.contains($0.kind) }, [], op)
+            XCTAssertEqual(EventDiffer.diff(from: second, to: third).filter { noisy.contains($0.kind) }, [], op)
+        }
+    }
+}
