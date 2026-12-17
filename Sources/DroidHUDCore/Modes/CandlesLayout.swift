@@ -1,7 +1,7 @@
 import Foundation
 
-/// Pure maths behind the Candles HUD view: workstreams trade as tickers, their token spend is
-/// charted as 5-minute candles, waiting droids rest on an order book and finished droids print
+/// Pure maths behind the Candles HUD view: workstreams trade as tickers, their token spend (or,
+/// without token data, droid-minutes of activity) is charted as 5-minute candles, waiting droids rest on an order book and finished droids print
 /// on the tape. Everything here is deterministic: the same droids and clock give the same market.
 public enum CandlesLayout {
 
@@ -13,8 +13,30 @@ public enum CandlesLayout {
 
     // MARK: Model
 
-    /// One 5-minute candle. Prices are tokens spent per bucket: `close` is this bucket's spend,
-    /// `open` the previous bucket's, so a falling spend rate draws a down candle.
+    /// What a candle measures. Tokens when the fleet reports any usage; otherwise activity, so a
+    /// fleet without token data still trades.
+    public enum Measure: String, Equatable, Sendable {
+        /// Tokens spent in the bucket.
+        case tokens
+        /// Droid-minutes active in the bucket: each droid counts from its start to its last
+        /// activity, or to now while it is working or waiting.
+        case minutes
+
+        /// Unit after a total: "TOK" or "DROID-MIN".
+        public var unit: String { self == .tokens ? "TOK" : "DROID-MIN" }
+        /// Short unit for tight spots: "TOK" or "MIN".
+        public var shortUnit: String { self == .tokens ? "TOK" : "MIN" }
+        /// The chart's axis label.
+        public var axis: String { "\(shortUnit) / 5M" }
+
+        /// Tokens if any droid reports usage, otherwise minutes.
+        public static func of(_ droids: [ModeDroid]) -> Measure {
+            droids.contains { ($0.tokens ?? 0) > 0 } ? .tokens : .minutes
+        }
+    }
+
+    /// One 5-minute candle. Prices are the measure per bucket (tokens or droid-minutes): `close`
+    /// is this bucket's value, `open` the previous bucket's, so a falling rate draws a down candle.
     public struct Candle: Equatable, Sendable {
         public let start: Date
         public let open: Double
@@ -41,11 +63,13 @@ public enum CandlesLayout {
         /// Most urgent first, then most recently active.
         public let droids: [ModeDroid]
         public let candles: [Candle]
-        public let tokens: Int
+        /// Total tokens or droid-minutes, in `measure`.
+        public let volume: Double
+        public let measure: Measure
         public let waiting: Int
         public let errors: Int
 
-        /// Tokens spent in the latest bucket.
+        /// The latest bucket's value.
         public var last: Double { candles.last?.close ?? 0 }
         /// The latest candle's open (the bucket before).
         public var previous: Double { candles.last?.open ?? 0 }
@@ -70,7 +94,9 @@ public enum CandlesLayout {
         public let droid: ModeDroid
         public let symbol: String
         public let at: Date?
-        public let tokens: Int?
+        /// Tokens, or minutes active, in `measure`; nil when unknown.
+        public let volume: Double?
+        public let measure: Measure
         public var id: String { droid.id }
     }
 
@@ -80,18 +106,22 @@ public enum CandlesLayout {
         public let bids: [Bid]
         /// Newest first.
         public let fills: [Fill]
-        public let totalTokens: Int
+        public let measure: Measure
+        /// Total tokens or droid-minutes across the fleet.
+        public let totalVolume: Double
         public var waiting: Int { bids.count }
         public var isClosed: Bool { tickers.isEmpty }
     }
 
     // MARK: Market
 
-    /// The whole market for a fleet: tickers (largest spend first, unassigned last) with up to
+    /// The whole market for a fleet: tickers (largest volume first, unassigned last) with up to
     /// `count` candles each ending at `now`, the order book and the tape. Leading buckets where no
     /// ticker traded are dropped, keeping at least `minCandles`, so a young fleet fills its charts.
+    /// The measure is tokens when any droid reports usage, otherwise droid-minutes.
     public static func market(_ droids: [ModeDroid], now: Date, candles count: Int,
                               minCandles: Int = 12) -> Market {
+        let measure = Measure.of(droids)
         var groups: [String: [ModeDroid]] = [:]
         for d in droids { groups[groupKey(d), default: []].append(d) }
         let named = groups.keys.filter { $0 != unassignedName }
@@ -105,22 +135,23 @@ public enum CandlesLayout {
                 return ta != tb ? ta > tb : a.id < b.id
             }
             return Ticker(id: key, name: key, symbol: symbol(key), isUnassigned: key == unassignedName,
-                          droids: sorted, candles: candles(members, now: now, count: count),
-                          tokens: members.reduce(0) { $0 + max($1.tokens ?? 0, 0) },
+                          droids: sorted, candles: candles(members, now: now, count: count, measure: measure),
+                          volume: members.reduce(0) { $0 + volume($1, now: now, measure: measure) },
+                          measure: measure,
                           waiting: members.filter { $0.status == .waiting }.count,
                           errors: members.filter { $0.status == .error }.count)
         }
         tickers.sort { a, b in
             if a.isUnassigned != b.isUnassigned { return !a.isUnassigned }
-            return a.tokens != b.tokens ? a.tokens > b.tokens : a.name < b.name
+            return a.volume != b.volume ? a.volume > b.volume : a.name < b.name
         }
         let firstTrade = (0..<max(count, 0)).first { k in tickers.contains { !$0.candles[k].isEmpty } } ?? count
         let drop = max(0, min(firstTrade, count - minCandles))
         if drop > 0 {
             tickers = tickers.map { t in
                 Ticker(id: t.id, name: t.name, symbol: t.symbol, isUnassigned: t.isUnassigned, droids: t.droids,
-                       candles: Array(t.candles.dropFirst(drop)), tokens: t.tokens, waiting: t.waiting,
-                       errors: t.errors)
+                       candles: Array(t.candles.dropFirst(drop)), volume: t.volume, measure: t.measure,
+                       waiting: t.waiting, errors: t.errors)
             }
         }
 
@@ -128,14 +159,18 @@ public enum CandlesLayout {
             .map { Bid(droid: $0, symbol: symbol(groupKey($0)), waited: waited($0, now: now)) }
             .sorted { $0.waited != $1.waited ? $0.waited > $1.waited : $0.id < $1.id }
         let fills = droids.filter { $0.status == .done }
-            .map { Fill(droid: $0, symbol: symbol(groupKey($0)), at: $0.lastActivity ?? $0.startedAt,
-                        tokens: $0.tokens) }
+            .map { d in
+                Fill(droid: d, symbol: symbol(groupKey(d)), at: d.lastActivity ?? d.startedAt,
+                     volume: measure == .tokens ? d.tokens.map(Double.init)
+                         : (life(d, now: now, measure: .minutes) == nil ? nil : volume(d, now: now, measure: .minutes)),
+                     measure: measure)
+            }
             .sorted { a, b in
                 let ta = a.at ?? .distantPast, tb = b.at ?? .distantPast
                 return ta != tb ? ta > tb : a.id < b.id
             }
-        return Market(tickers: tickers, bids: bids, fills: fills,
-                      totalTokens: droids.reduce(0) { $0 + max($1.tokens ?? 0, 0) })
+        return Market(tickers: tickers, bids: bids, fills: fills, measure: measure,
+                      totalVolume: droids.reduce(0) { $0 + volume($1, now: now, measure: measure) })
     }
 
     /// The workstream a droid trades under; blank names count as unassigned.
@@ -151,32 +186,58 @@ public enum CandlesLayout {
 
     // MARK: Candles
 
-    /// The stretch of time a droid's tokens are spread over: start to last activity, or to `now`
-    /// while it is still active. Nil when it has no token usage.
-    public static func life(_ d: ModeDroid, now: Date) -> (start: Date, end: Date)? {
-        guard let t = d.tokens, t > 0 else { return nil }
+    /// The stretch of time a droid's volume is spread over: start to last activity, or to `now`
+    /// while it is working or waiting. Nil for tokens when it has no usage, and for minutes when
+    /// it has no dates.
+    public static func life(_ d: ModeDroid, now: Date, measure: Measure = .tokens) -> (start: Date, end: Date)? {
+        switch measure {
+        case .tokens: guard let t = d.tokens, t > 0 else { return nil }
+        case .minutes: guard d.startedAt != nil || d.lastActivity != nil else { return nil }
+        }
         let active = d.status == .working || d.status == .waiting
         let end = min(active ? now : (d.lastActivity ?? d.startedAt ?? now), now)
         let start = min(d.startedAt ?? end, end)
         return (start, end)
     }
 
-    /// Tokens a droid spent in the bucket (from, to], spreading its usage evenly over its life.
-    /// A droid with no measurable life spends everything at its end.
-    public static func spend(_ d: ModeDroid, from: Date, to: Date, now: Date) -> Double {
-        guard let span = life(d, now: now), let tokens = d.tokens else { return 0 }
-        let total = Double(tokens)
-        let length = span.end.timeIntervalSince(span.start)
-        if length <= 0 { return span.end > from && span.end <= to ? total : 0 }
-        let lo = max(from, span.start), hi = min(to, span.end)
-        guard hi > lo else { return 0 }
-        return total * hi.timeIntervalSince(lo) / length
+    /// A droid's whole volume: its tokens, or the minutes of its life.
+    public static func volume(_ d: ModeDroid, now: Date, measure: Measure = .tokens) -> Double {
+        switch measure {
+        case .tokens: return Double(max(d.tokens ?? 0, 0))
+        case .minutes:
+            guard let span = life(d, now: now, measure: .minutes) else { return 0 }
+            return span.end.timeIntervalSince(span.start) / 60
+        }
     }
 
-    /// `count` candles of tokens per bucket, the last one ending at `now`. High and low add a
-    /// small wiggle to each bucket from a stable hash of the droids trading in it.
+    /// A droid's volume in the bucket (from, to]. Tokens are spread evenly over its life, and a
+    /// droid with no measurable life spends everything at its end. Minutes are the overlap of its
+    /// life with the bucket.
+    public static func spend(_ d: ModeDroid, from: Date, to: Date, now: Date, measure: Measure = .tokens) -> Double {
+        guard let span = life(d, now: now, measure: measure) else { return 0 }
+        let length = span.end.timeIntervalSince(span.start)
+        let lo = max(from, span.start), hi = min(to, span.end)
+        switch measure {
+        case .minutes:
+            return hi > lo ? hi.timeIntervalSince(lo) / 60 : 0
+        case .tokens:
+            let total = Double(d.tokens ?? 0)
+            if length <= 0 { return span.end > from && span.end <= to ? total : 0 }
+            guard hi > lo else { return 0 }
+            return total * hi.timeIntervalSince(lo) / length
+        }
+    }
+
+    /// High and low wicks reach at most this share of the bucket's value...
+    public static let wickShare = 0.15
+    /// ...and at most this share of the chart's range, so steady trading keeps short wicks.
+    public static let wickRangeShare = 0.25
+
+    /// `count` candles of volume per bucket, the last one ending at `now`. High and low add a
+    /// small wiggle to each bucket from a stable hash of the droids trading in it, capped by
+    /// `wickShare` and `wickRangeShare`.
     public static func candles(_ droids: [ModeDroid], now: Date, count: Int,
-                               bucket: TimeInterval = bucket) -> [Candle] {
+                               bucket: TimeInterval = bucket, measure: Measure = .tokens) -> [Candle] {
         guard count > 0, bucket > 0 else { return [] }
         let ordered = droids.sorted { $0.id < $1.id }
         func volume(_ k: Int) -> (total: Double, up: Double, down: Double) {
@@ -184,23 +245,25 @@ public enum CandlesLayout {
             let to = from.addingTimeInterval(bucket)
             var total = 0.0, up = 0.0, down = 0.0
             for d in ordered {
-                let c = spend(d, from: from, to: to, now: now)
+                let c = spend(d, from: from, to: to, now: now, measure: measure)
                 guard c > 0 else { continue }
                 total += c
-                up += c * 0.3 * unit(hash(d.id, k, salt: 1))
-                down += c * 0.3 * unit(hash(d.id, k, salt: 2))
+                up += c * wickShare * unit(hash(d.id, k, salt: 1))
+                down += c * wickShare * unit(hash(d.id, k, salt: 2))
             }
             return (total, up, down)
         }
-        var open = volume(-1).total
+        let v = (-1..<count).map(volume)
+        let bodies = (0..<count).map { k in (open: v[k].total, close: v[k + 1].total) }
+        let traded = bodies.filter { max($0.open, $0.close) > 0 }
+        let top = traded.map { max($0.open, $0.close) }.max() ?? 0
+        let bottom = traded.map { min($0.open, $0.close) }.min() ?? 0
+        let cap = (top - bottom) * wickRangeShare
         return (0..<count).map { k in
-            let v = volume(k)
-            let close = v.total
-            let candle = Candle(start: now.addingTimeInterval(-Double(count - k) * bucket),
-                                open: open, high: max(open, close) + v.up,
-                                low: max(0, min(open, close) - v.down), close: close)
-            open = close
-            return candle
+            let b = bodies[k]
+            return Candle(start: now.addingTimeInterval(-Double(count - k) * bucket),
+                          open: b.open, high: max(b.open, b.close) + min(v[k + 1].up, cap),
+                          low: max(0, min(b.open, b.close) - min(v[k + 1].down, cap)), close: b.close)
         }
     }
 
@@ -313,6 +376,21 @@ public enum CandlesLayout {
         return price(Double(tokens))
     }
 
+    /// A value in `measure` as a price. Minutes under 10 keep a decimal ("4.6"); larger values
+    /// read like tokens ("312", "2.9K").
+    public static func price(_ v: Double, measure: Measure) -> String {
+        guard measure == .minutes else { return price(v) }
+        let t = max(0, v.isFinite ? v : 0)
+        if t == 0 { return "0" }
+        if t < 9.95 { return String(format: "%.1f", t) }
+        return price(t)
+    }
+
+    /// A fill's size on the tape: tokens as a price, minutes as a duration ("42m", "3h").
+    public static func fillSize(_ v: Double?, measure: Measure) -> String {
+        guard let v else { return "--" }
+        return measure == .tokens ? price(v) : age(v * 60)
+    }
     /// Change from `open` to `close` as a percentage: "+12.5%", "-40.0%", "NEW" from nothing.
     public static func change(open: Double, close: Double) -> String {
         if open <= 0 { return close > 0 ? "NEW" : "0.0%" }
@@ -349,18 +427,45 @@ public enum CandlesLayout {
     }
 
     /// How many `item`-sized rows (or slots) fit in `space`; when some don't, one slot is kept
-    /// for "+N more".
+    /// for "+N more". A single slot shows a row rather than only a count.
     public static func fit(count: Int, space: Double, item: Double) -> Fit {
         let n = max(count, 0)
         guard item > 0, space > 0 else { return Fit(visible: 0, overflow: n) }
         let slots = Int((space / item).rounded(.down))
         if n <= slots { return Fit(visible: n, overflow: 0) }
-        let visible = max(slots - 1, 0)
+        let visible = slots == 1 ? 1 : max(slots - 1, 0)
         return Fit(visible: visible, overflow: n - visible)
     }
 
-    public struct Grid: Equatable, Sendable {
-        public let columns: Int
+    /// Whether a "+N more" row fits after the visible rows.
+    public static func showsMore(_ fit: Fit, space: Double, item: Double) -> Bool {
+        fit.overflow > 0 && Double(fit.visible + 1) * item <= space + 1e-9
+    }
+
+    /// How the tickers are drawn: chart cards in a grid, or one row each with a mini chart.
+    public enum TickerPlan: Equatable, Sendable {
+        case cards(Grid)
+        case rows(Fit)
+    }
+
+    /// Cards when every ticker fits as a card at least `minCard` in size (cells are `gap` apart),
+    /// otherwise rows `rowHeight` tall, with one row kept for "+N more" if some don't fit.
+    /// A card is never spent on "+N more".
+    public static func tickerPlan(count: Int, width: Double, height: Double, minCard: (width: Double, height: Double),
+                                  gap: Double, maxColumns: Int, rowHeight: Double) -> TickerPlan {
+        let g = grid(count: count, width: width + gap, height: height + gap, minCellWidth: minCard.width + gap,
+                     minCellHeight: minCard.height + gap, maxColumns: maxColumns)
+        if count > 0 && g.overflow == 0 { return .cards(g) }
+        return .rows(fit(count: count, space: height, item: rowHeight))
+    }
+
+    /// Whether the book and tape sit beside the charts rather than below them: a wide space that
+    /// is tall enough for cards.
+    public static func sideBySide(width: Double, height: Double) -> Bool {
+        width >= 640 && height >= 260 && width / max(height, 1) >= 1.25
+    }
+
+    public struct Grid: Equatable, Sendable {        public let columns: Int
         public let rows: Int
         public let visible: Int
         public let overflow: Int

@@ -3,9 +3,9 @@ import SwiftUI
 
 private typealias CL = CandlesLayout
 
-/// A trading terminal. Each workstream is a ticker whose token spend is charted as 5-minute
-/// candles; droids that need you rest on the order book as orange bids, and finished droids
-/// print on the tape as fills.
+/// A trading terminal. Each workstream is a ticker whose token spend (or droid-minutes of
+/// activity, when the fleet reports no tokens) is charted as 5-minute candles; droids that need
+/// you rest on the order book as orange bids, and finished droids print on the tape as fills.
 enum CandlesMode {
     static let descriptor = ModeDescriptor(
         id: "candles", name: "Candles",
@@ -26,6 +26,7 @@ private extension CandlesLayout.Ticker {
         return "\(symbol) · \(name) · \(n)\(lead)"
     }
     var changeText: String { CL.change(open: previous, close: last) }
+    var lastText: String { CL.price(last, measure: measure) }
     var changeColor: Color { isRising ? DS.status(.working) : DS.textDim }
 }
 
@@ -43,90 +44,72 @@ struct CandlesView: View {
 
     var body: some View {
         let market = CL.market(ctx.droids, now: ctx.now, candles: candleCount)
-        Group {
-            if market.isClosed {
-                CandlesClosed(strip: ctx.sizeClass == .strip)
-            } else {
-                switch ctx.sizeClass {
-                case .strip: CandlesStrip(market: market, ctx: ctx)
-                case .compact: compact(market)
-                case .column: column(market)
-                case .regular: regular(market)
-                case .large: large(market)
+        GeometryReader { geo in
+            let size = geo.size
+            Group {
+                if market.isClosed {
+                    CandlesClosed(strip: ctx.sizeClass == .strip)
+                } else if ctx.sizeClass == .strip {
+                    CandlesStrip(market: market, ctx: ctx)
+                } else if CL.sideBySide(width: Double(size.width), height: Double(size.height)) {
+                    side(market, size: size)
+                } else {
+                    stacked(market, size: size)
                 }
             }
+            .frame(width: size.width, height: size.height)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DS.bg)
         .clipped()
     }
 
-    private func large(_ m: CL.Market) -> some View {
+    /// Charts on the left, the book and tape in a column on the right.
+    private func side(_ m: CL.Market, size: CGSize) -> some View {
         VStack(spacing: 0) {
             CandlesHeader(market: m)
             CandlesRule()
             HStack(spacing: 0) {
-                CandlesChartGrid(tickers: m.tickers, ctx: ctx, minCell: CGSize(width: 220, height: 130),
-                                 maxColumns: 3)
-                    .padding(DS.space(3))
+                CandlesTickers(tickers: m.tickers, ctx: ctx, pad: DS.space(3))
                 CandlesRule(vertical: true)
                 CandlesBookTape(market: m, ctx: ctx, rowHeight: 26, showTitles: true)
-                    .frame(width: min(300, max(220, ctx.size.width * 0.36)))
+                    .frame(width: min(300, max(220, size.width * 0.36)))
             }
         }
     }
 
-    private func regular(_ m: CL.Market) -> some View {
-        GeometryReader { geo in
-            let chartH = min(max(geo.size.height * 0.5, 150), 300)
-            VStack(spacing: 0) {
-                CandlesHeader(market: m)
-                CandlesRule()
-                CandlesChartGrid(tickers: m.tickers, ctx: ctx, minCell: CGSize(width: 170, height: 104),
-                                 maxColumns: 2)
-                    .padding(DS.space(2))
-                    .frame(height: chartH)
-                CandlesRule()
-                CandlesBookTape(market: m, ctx: ctx, rowHeight: 24, showTitles: true)
-            }
+    /// Charts above the book and tape. The charts are cards when every ticker fits as one,
+    /// otherwise rows that take only what they need. When even rows leave too little room for
+    /// the book and tape, a two-line footer shows the oldest bid and the latest fill instead.
+    private func stacked(_ m: CL.Market, size: CGSize) -> some View {
+        let n = CGFloat(m.tickers.count)
+        let avail = max(0, size.height - CandlesHeader.height - DS.hairline)
+        let rowsMin = min(n, 3) * CandlesTickers.rowHeight + CandlesTickers.basePad * 2
+        let useBook = avail - rowsMin - DS.hairline >= CandlesBookTape.minHeight
+        let bottomMin = useBook ? CandlesBookTape.minHeight : CandlesCompactFooter.height
+        let room = max(0, avail - bottomMin - DS.hairline)
+        let cardsH = useBook ? min(min(max(avail * 0.55, 150), 340), room) : room
+        let cardsFit = if case .cards = CandlesTickers.plan(count: m.tickers.count,
+                                                            size: CGSize(width: size.width, height: cardsH)) {
+            true
+        } else {
+            false
         }
-    }
-
-    private func column(_ m: CL.Market) -> some View {
-        GeometryReader { geo in
-            let want = CGFloat(m.tickers.count) * 100 + DS.space(2) * 2
-            let chartH = min(max(want, geo.size.height * 0.38), geo.size.height * 0.6)
-            VStack(spacing: 0) {
-                CandlesHeader(market: m)
-                CandlesRule()
-                CandlesChartGrid(tickers: m.tickers, ctx: ctx, minCell: CGSize(width: 150, height: 76),
-                                 maxColumns: 1)
-                    .padding(DS.space(2))
-                    .frame(height: chartH)
-                CandlesRule()
-                CandlesBookTape(market: m, ctx: ctx, rowHeight: 24, showTitles: false)
-            }
-        }
-    }
-
-    private func compact(_ m: CL.Market) -> some View {
-        VStack(spacing: 0) {
+        let rowsNeed = n * CandlesTickers.maxRowHeight + CandlesTickers.basePad * 2
+        let tickersH = cardsFit ? cardsH : (useBook ? min(rowsNeed, room) : room)
+        return VStack(spacing: 0) {
             CandlesHeader(market: m)
             CandlesRule()
-            if m.tickers.count <= 2 {
-                CandlesChartGrid(tickers: m.tickers, ctx: ctx, minCell: CGSize(width: 150, height: 60),
-                                 maxColumns: 1)
-                    .padding(DS.space(2))
-            } else {
-                CandlesTickerList(tickers: m.tickers, ctx: ctx, rowHeight: 26)
-                    .padding(.vertical, DS.space(1))
-            }
+            CandlesTickers(tickers: m.tickers, ctx: ctx).frame(height: tickersH)
             CandlesRule()
-            CandlesCompactFooter(market: m, ctx: ctx)
+            if useBook {
+                CandlesBookTape(market: m, ctx: ctx, rowHeight: 24, showTitles: size.width >= 300)
+            } else {
+                Spacer(minLength: 0)
+                CandlesCompactFooter(market: m, ctx: ctx)
+            }
         }
     }
 }
-
 struct CandlesRule: View {
     var vertical = false
     var body: some View {
@@ -141,6 +124,7 @@ struct CandlesRule: View {
 // MARK: - Header
 
 struct CandlesHeader: View {
+    static let height: CGFloat = 30
     let market: CandlesLayout.Market
 
     var body: some View {
@@ -159,17 +143,19 @@ struct CandlesHeader: View {
         }
         .lineLimit(1)
         .padding(.horizontal, DS.space(3))
-        .frame(height: 30)
+        .frame(height: Self.height)
     }
 
     private func stats(full: Bool) -> some View {
         let n = market.tickers.count
+        let m = market.measure
         let tickers = full ? (n == 1 ? "1 TICKER" : "\(n) TICKERS") : "\(n) TKR"
-        let tokens = CL.price(Double(market.totalTokens)) + (full ? " TOK" : "")
+        let volume = CL.price(market.totalVolume, measure: m) + " " + (full ? m.unit : m.shortUnit)
         return HStack(spacing: 6) {
             Text(tickers).dsLabel(DS.textDim, size: 9)
             dot
-            Text(tokens).dsLabel(DS.textDim, size: 9)
+            Text(volume).dsLabel(DS.textDim, size: 9)
+                .help(m == .tokens ? "Tokens spent" : "No token usage reported: candles show droid-minutes of activity")
             dot
             bids
         }
@@ -196,10 +182,13 @@ struct CandlesHeader: View {
 struct CandlesChart: View {
     let candles: [CandlesLayout.Candle]
     var grid = true
+    /// Narrower than this per candle, the oldest candles are left out.
+    var minPitch: CGFloat = 3
 
     var body: some View {
         Canvas { gc, size in
             guard !candles.isEmpty, size.width > 2, size.height > 2 else { return }
+            let candles = Array(candles.suffix(max(1, Int(size.width / minPitch))))
             let range = CL.range(candles)
             let h = Double(size.height)
             if grid {
@@ -266,54 +255,80 @@ struct CandlesSparkline: View {
     }
 }
 
-// MARK: - Ticker grid and cards
+// MARK: - Tickers, cards and rows
 
-struct CandlesChartGrid: View {
+/// The tickers as chart cards when every one fits at a readable size, otherwise one row each
+/// with a mini chart and a one-line "+N MORE" when some don't fit.
+struct CandlesTickers: View {
     let tickers: [CandlesLayout.Ticker]
     let ctx: ModeContext
-    let minCell: CGSize
-    let maxColumns: Int
-    private let gap: CGFloat = DS.space(2)
+    var pad: CGFloat = CandlesTickers.basePad
+
+    static let rowHeight: CGFloat = 26
+    static let maxRowHeight: CGFloat = 36
+    static let basePad: CGFloat = DS.space(2)
+    static let gap: CGFloat = DS.space(2)
+    static let minCard = CGSize(width: 170, height: 116)
+
+    static func plan(count: Int, size: CGSize, pad: CGFloat = basePad) -> CandlesLayout.TickerPlan {
+        let w = Double(max(0, size.width - pad * 2)), h = Double(max(0, size.height - pad * 2))
+        return CL.tickerPlan(count: count, width: w, height: h,
+                             minCard: (Double(minCard.width), Double(minCard.height)), gap: Double(gap),
+                             maxColumns: max(1, min(4, Int(w / 190))), rowHeight: Double(rowHeight))
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let g = CL.grid(count: tickers.count, width: Double(geo.size.width + gap),
-                            height: Double(geo.size.height + gap),
-                            minCellWidth: Double(minCell.width + gap), minCellHeight: Double(minCell.height + gap),
-                            maxColumns: maxColumns)
-            let cols = CGFloat(max(g.columns, 1)), rows = CGFloat(max(g.rows, 1))
-            let cw = max(0, (geo.size.width - gap * (cols - 1)) / cols)
-            let ch = max(0, (geo.size.height - gap * (rows - 1)) / rows)
-            VStack(spacing: gap) {
-                ForEach(0..<g.rows, id: \.self) { r in
-                    HStack(spacing: gap) {
-                        ForEach(0..<g.columns, id: \.self) { c in
-                            cell(r * g.columns + c, grid: g)
-                                .frame(width: cw, height: ch)
-                        }
-                    }
+            let inner = CGSize(width: max(0, geo.size.width - pad * 2), height: max(0, geo.size.height - pad * 2))
+            Group {
+                switch Self.plan(count: tickers.count, size: geo.size, pad: pad) {
+                case .cards(let g): cards(g, inner: inner).padding(pad)
+                case .rows(let fit): rows(fit, inner: inner).padding(.vertical, pad)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
+        .clipped()
     }
 
-    @ViewBuilder private func cell(_ i: Int, grid g: CandlesLayout.Grid) -> some View {
-        if i < g.visible {
-            CandlesTickerCard(ticker: tickers[i], ctx: ctx)
-        } else if i == g.visible && g.overflow > 0 {
-            Text("+\(g.overflow) MORE").dsLabel(DS.textFaint, size: 9)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.lg)
-                    .strokeBorder(DS.line, lineWidth: DS.hairline))
-                .help(tickers.suffix(g.overflow).map { "\($0.symbol) · \($0.name)" }.joined(separator: "\n"))
-        } else {
-            Color.clear
+    private func cards(_ g: CandlesLayout.Grid, inner: CGSize) -> some View {
+        let gap = Self.gap
+        let cols = CGFloat(max(g.columns, 1)), rows = CGFloat(max(g.rows, 1))
+        let cw = max(0, (inner.width - gap * (cols - 1)) / cols)
+        let ch = max(0, (inner.height - gap * (rows - 1)) / rows)
+        return VStack(spacing: gap) {
+            ForEach(0..<g.rows, id: \.self) { r in
+                HStack(spacing: gap) {
+                    ForEach(0..<g.columns, id: \.self) { c in
+                        let i = r * g.columns + c
+                        if i < g.visible {
+                            CandlesTickerCard(ticker: tickers[i], ctx: ctx).frame(width: cw, height: ch)
+                        } else {
+                            Color.clear.frame(width: cw, height: ch)
+                        }
+                    }
+                }
+            }
         }
+        .frame(width: inner.width, height: inner.height, alignment: .topLeading)
+    }
+
+    private func rows(_ fit: CandlesLayout.Fit, inner: CGSize) -> some View {
+        let rowH = fit.overflow > 0 ? Self.rowHeight
+            : min(Self.maxRowHeight, inner.height / CGFloat(max(tickers.count, 1)))
+        return VStack(spacing: 0) {
+            ForEach(tickers.prefix(fit.visible)) { t in
+                CandlesTickerRow(ticker: t, ctx: ctx).frame(height: rowH)
+            }
+            if CL.showsMore(fit, space: Double(inner.height), item: Double(Self.rowHeight)) {
+                CandlesMore(count: fit.overflow,
+                            help: tickers.suffix(fit.overflow).map { "\($0.symbol) · \($0.name)" })
+                    .frame(height: Self.rowHeight)
+            }
+        }
+        .frame(width: inner.width + pad * 2, height: inner.height, alignment: .top)
     }
 }
-
 struct CandlesTickerCard: View {
     let ticker: CandlesLayout.Ticker
     let ctx: ModeContext
@@ -348,7 +363,7 @@ struct CandlesTickerCard: View {
                     .lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 4)
-            Text(CL.price(ticker.last)).font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text)
+            Text(ticker.lastText).font(DS.mono(12)).monospacedDigit().foregroundStyle(DS.text)
                 .fixedSize()
             Text(ticker.changeText).font(DS.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor)
                 .fixedSize()
@@ -361,7 +376,8 @@ struct CandlesTickerCard: View {
         return HStack(spacing: 6) {
             let droids = n == 1 ? "1 DROID" : "\(n) DROIDS"
             ViewThatFits(in: .horizontal) {
-                Text("\(droids) · \(CL.price(Double(ticker.tokens))) TOK").fixedSize()
+                Text("\(droids) · \(CL.price(ticker.volume, measure: ticker.measure)) \(ticker.measure.shortUnit)")
+                    .fixedSize()
                 Text(droids).fixedSize()
             }
             .dsLabel(DS.textFaint, size: 8)
@@ -386,39 +402,12 @@ struct CandlesTickerCard: View {
         HStack {
             Text("-" + CL.age(Double(ticker.candles.count) * CL.bucket).uppercased())
             Spacer(minLength: 4)
-            Text("TOK / 5M")
+            Text(ticker.measure.axis)
             Spacer(minLength: 4)
             Text("NOW")
         }
         .font(DS.mono(8)).foregroundStyle(DS.textFaint)
         .lineLimit(1)
-    }
-}
-
-/// Compact: one row per ticker with a mini candle chart.
-struct CandlesTickerList: View {
-    let tickers: [CandlesLayout.Ticker]
-    let ctx: ModeContext
-    let rowHeight: CGFloat
-
-    var body: some View {
-        GeometryReader { geo in
-            let fit = CL.fit(count: tickers.count, space: Double(geo.size.height), item: Double(rowHeight))
-            let rowH = fit.overflow > 0 ? rowHeight
-                : min(rowHeight * 1.4, geo.size.height / CGFloat(max(tickers.count, 1)))
-            VStack(spacing: 0) {
-                ForEach(tickers.prefix(fit.visible)) { t in
-                    CandlesTickerRow(ticker: t, ctx: ctx).frame(height: rowH)
-                }
-                if fit.overflow > 0 && geo.size.height >= rowHeight {
-                    CandlesMore(count: fit.overflow,
-                                help: tickers.suffix(fit.overflow).map { "\($0.symbol) · \($0.name)" })
-                        .frame(height: rowHeight)
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-        }
-        .clipped()
     }
 }
 
@@ -431,9 +420,9 @@ struct CandlesTickerRow: View {
         HStack(spacing: 6) {
             Text(ticker.symbol).font(DS.mono(11)).foregroundStyle(DS.text)
                 .lineLimit(1).frame(width: 34, alignment: .leading)
-            CandlesChart(candles: ticker.candles, grid: false)
+            CandlesChart(candles: ticker.candles, grid: false, minPitch: 4)
                 .padding(.vertical, 4)
-            Text(CL.price(ticker.last)).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
+            Text(ticker.lastText).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
                 .lineLimit(1).frame(width: 40, alignment: .trailing)
             Text(ticker.changeText).font(DS.mono(9)).monospacedDigit().foregroundStyle(ticker.changeColor)
                 .lineLimit(1).frame(width: 42, alignment: .trailing)
@@ -452,6 +441,8 @@ struct CandlesTickerRow: View {
 
 /// The order book above the tape. The book takes what its bids need, up to a little over half.
 struct CandlesBookTape: View {
+    /// Room for both panels' headers and two rows each; with less, "+N MORE" crowds out the rows.
+    static let minHeight: CGFloat = (candlesPanelHeader + 24 * 2) * 2 + DS.hairline
     let market: CandlesLayout.Market
     let ctx: ModeContext
     let rowHeight: CGFloat
@@ -517,7 +508,7 @@ struct CandlesPanel<Row: View>: View {
                     ForEach(0..<fit.visible, id: \.self) { i in
                         row(i).frame(height: rowHeight)
                     }
-                    if fit.overflow > 0 && geo.size.height >= rowHeight {
+                    if CL.showsMore(fit, space: Double(geo.size.height), item: Double(rowHeight)) {
                         CandlesMore(count: fit.overflow, help: overflowHelp(fit.overflow))
                             .frame(height: rowHeight)
                     }
@@ -568,7 +559,7 @@ struct CandlesBidRow: View {
     }
 }
 
-/// A finished droid printed on the tape: "<HH:MM> <SYM> FILLED <tokens>".
+/// A finished droid printed on the tape: "<HH:MM> <SYM> FILLED <tokens or minutes>".
 struct CandlesFillRow: View {
     let fill: CandlesLayout.Fill
     let ctx: ModeContext
@@ -581,7 +572,7 @@ struct CandlesFillRow: View {
             Text(fill.symbol).font(DS.mono(10)).foregroundStyle(DS.text)
                 .lineLimit(1).frame(width: 30, alignment: .leading)
             Text("FILLED").font(DS.mono(10)).foregroundStyle(DS.textDim).fixedSize()
-            Text(CL.price(fill.tokens)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.text).fixedSize()
+            Text(CL.fillSize(fill.volume, measure: fill.measure)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.text).fixedSize()
             if showTitle {
                 Text(fill.droid.title).font(DS.sans(11)).foregroundStyle(DS.textFaint)
                     .lineLimit(1).truncationMode(.tail)
@@ -601,6 +592,7 @@ struct CandlesFillRow: View {
 
 /// Compact: the longest-resting bid and the latest fill, one line each.
 struct CandlesCompactFooter: View {
+    static let height: CGFloat = 52
     let market: CandlesLayout.Market
     let ctx: ModeContext
 
@@ -642,7 +634,7 @@ struct CandlesStrip: View {
                     ForEach(market.tickers.prefix(fit.visible)) { t in
                         CandlesStripTicker(ticker: t, ctx: ctx).frame(width: slot)
                     }
-                    if fit.overflow > 0 && geo.size.width >= slot {
+                    if CL.showsMore(fit, space: Double(geo.size.width - DS.space(2)), item: Double(slot)) {
                         Text("+\(fit.overflow) MORE").dsLabel(DS.textFaint, size: 9).lineLimit(1).fixedSize()
                             .padding(.horizontal, DS.space(2))
                             .help(market.tickers.suffix(fit.overflow).map { "\($0.symbol) · \($0.name)" }
@@ -684,7 +676,7 @@ struct CandlesStrip: View {
                 Text(CL.clock(f.at)).foregroundStyle(DS.textFaint)
                 Text(f.symbol).foregroundStyle(DS.text)
                 Text("FILLED").foregroundStyle(DS.textDim)
-                Text(CL.price(f.tokens)).foregroundStyle(DS.text)
+                Text(CL.fillSize(f.volume, measure: f.measure)).foregroundStyle(DS.text)
             }
             .font(DS.mono(10)).monospacedDigit()
             .lineLimit(1).fixedSize()
@@ -709,7 +701,7 @@ struct CandlesStripTicker: View {
         HStack(spacing: 6) {
             Text(ticker.symbol).font(DS.mono(11)).foregroundStyle(DS.text)
                 .lineLimit(1).frame(width: 30, alignment: .leading)
-            Text(CL.price(ticker.last)).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
+            Text(ticker.lastText).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textDim)
                 .lineLimit(1).frame(width: 38, alignment: .trailing)
             CandlesSparkline(ticker: ticker).frame(width: 32, height: 14)
         }
@@ -759,8 +751,16 @@ struct CandlesClosed: View {
 
 // MARK: - Previews
 
-private func candlesPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
-    let ctx = ModeContext.demo(size, droids: ModeDroid.demo(count: count))
+private func candlesPreview(_ size: HUDSizeClass, count: Int = 12, tokens: Bool = true,
+                            frame: CGSize? = nil) -> some View {
+    let droids = ModeDroid.demo(count: count).map { d in
+        tokens ? d : ModeDroid(id: d.id, title: d.title, status: d.status, workstream: d.workstream,
+                               machine: d.machine, startedAt: d.startedAt, lastActivity: d.lastActivity,
+                               progress: d.progress, tokens: nil)
+    }
+    let demo = ModeContext.demo(size, droids: droids)
+    let ctx = ModeContext(droids: droids, sizeClass: size, size: frame ?? demo.size, now: demo.now,
+                          reduceMotion: false, open: { _ in }, focus: { _ in })
     return CandlesView(ctx: ctx).frame(width: ctx.size.width, height: ctx.size.height)
 }
 
@@ -771,3 +771,6 @@ private func candlesPreview(_ size: HUDSizeClass, count: Int = 12) -> some View 
 #Preview("Large") { candlesPreview(.large) }
 #Preview("Large · 60") { candlesPreview(.large, count: 60) }
 #Preview("Regular · closed") { candlesPreview(.regular, count: 0) }
+#Preview("No tokens") { candlesPreview(.regular, count: 24, tokens: false) }
+#Preview("Regular · under HUD chrome") { candlesPreview(.regular, frame: CGSize(width: 420, height: 370)) }
+#Preview("Large · under HUD chrome") { candlesPreview(.large, frame: CGSize(width: 800, height: 450)) }

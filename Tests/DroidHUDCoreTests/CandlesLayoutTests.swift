@@ -127,7 +127,8 @@ final class CandlesLayoutTests: XCTestCase {
         ]
         let m = L.market(fleet, now: now, candles: 6)
         XCTAssertEqual(m.tickers.map(\.symbol), ["WEB", "BLNG", "OTC"])
-        XCTAssertEqual(m.tickers.map(\.tokens), [50_170, 5_000, 10])
+        XCTAssertEqual(m.measure, .tokens)
+        XCTAssertEqual(m.tickers.map(\.volume), [50_170, 5_000, 10])
         XCTAssertEqual(m.tickers.last?.name, L.unassignedName)
         XCTAssertEqual(m.tickers[0].errors, 1)
         XCTAssertEqual(m.tickers[0].lead?.id, "6", "error outranks working and done")
@@ -138,7 +139,8 @@ final class CandlesLayoutTests: XCTestCase {
         XCTAssertEqual(m.waiting, 2)
         XCTAssertEqual(m.fills.map(\.id), ["5", "4"])
         XCTAssertEqual(m.fills.map(\.symbol), ["OTC", "WEB"])
-        XCTAssertEqual(m.totalTokens, 55_180)
+        XCTAssertEqual(m.totalVolume, 55_180)
+        XCTAssertEqual(m.fills.map(\.volume), [nil, 70])
         XCTAssertFalse(m.isClosed)
     }
 
@@ -149,8 +151,8 @@ final class CandlesLayoutTests: XCTestCase {
         XCTAssertEqual(young.tickers[0].candles.first?.start, now.addingTimeInterval(-2_400))
         let old = L.market([d("a", tokens: 3_000, startedAgo: 7_000)], now: now, candles: 24, minCandles: 8)
         XCTAssertEqual(old.tickers[0].candles.count, 24)
-        // No usage at all keeps the minimum.
-        let quiet = L.market([d("a", tokens: nil)], now: now, candles: 24, minCandles: 8)
+        // Nothing measurable at all (no tokens, no dates) keeps the minimum.
+        let quiet = L.market([d("a", tokens: nil, startedAgo: nil, lastAgo: nil)], now: now, candles: 24, minCandles: 8)
         XCTAssertEqual(quiet.tickers[0].candles.count, 8)
         XCTAssertTrue(quiet.tickers[0].candles.allSatisfy(\.isEmpty))
         XCTAssertFalse(quiet.tickers[0].isRising)
@@ -159,7 +161,7 @@ final class CandlesLayoutTests: XCTestCase {
     func testEmptyAndLargeFleets() {
         let empty = L.market([], now: now, candles: 24)
         XCTAssertTrue(empty.isClosed)
-        XCTAssertEqual(empty.totalTokens, 0)
+        XCTAssertEqual(empty.totalVolume, 0)
         XCTAssertTrue(empty.bids.isEmpty && empty.fills.isEmpty)
 
         let one = L.market(ModeDroid.demo(count: 1), now: ModeDroid.demoNow, candles: 24)
@@ -172,6 +174,149 @@ final class CandlesLayoutTests: XCTestCase {
         XCTAssertEqual(big.tickers.reduce(0) { $0 + $1.droids.count }, 60)
         XCTAssertEqual(big.waiting, ModeDroid.demo(count: 60).filter { $0.status == .waiting }.count)
         XCTAssertEqual(L.market(ModeDroid.demo(count: 60), now: ModeDroid.demoNow, candles: 24), big)
+    }
+
+    // MARK: Activity fallback
+
+    func testMeasureIsTokensOnlyWhenSomeoneReportsUsage() {
+        XCTAssertEqual(L.Measure.of([d("a", tokens: nil), d("b", tokens: 0)]), .minutes)
+        XCTAssertEqual(L.Measure.of([d("a", tokens: nil), d("b", tokens: 10)]), .tokens)
+        XCTAssertEqual(L.Measure.of([]), .minutes)
+        XCTAssertEqual(L.Measure.minutes.axis, "MIN / 5M")
+        XCTAssertEqual(L.Measure.minutes.unit, "DROID-MIN")
+        XCTAssertEqual(L.Measure.tokens.axis, "TOK / 5M")
+    }
+
+    func testMinutesCountActiveTimePerBucket() {
+        let working = d("w", tokens: nil, startedAgo: 3 * 3_600, lastAgo: 3_000)
+        XCTAssertEqual(L.spend(working, from: now.addingTimeInterval(-300), to: now, now: now, measure: .minutes), 5)
+        XCTAssertEqual(L.volume(working, now: now, measure: .minutes), 180, accuracy: 1e-9)
+        // A finished droid counts from start to last activity only.
+        let done = d("x", .done, tokens: nil, startedAgo: 900, lastAgo: 720)
+        XCTAssertEqual(L.spend(done, from: now.addingTimeInterval(-900), to: now.addingTimeInterval(-600),
+                               now: now, measure: .minutes), 3, accuracy: 1e-9)
+        XCTAssertEqual(L.spend(done, from: now.addingTimeInterval(-600), to: now, now: now, measure: .minutes), 0)
+        // No dates, no minutes.
+        let undated = d("u", tokens: nil, startedAgo: nil, lastAgo: nil)
+        XCTAssertNil(L.life(undated, now: now, measure: .minutes))
+        XCTAssertEqual(L.volume(undated, now: now, measure: .minutes), 0)
+    }
+
+    func testFleetWithoutTokensTradesDroidMinutes() {
+        // The shape of a real account: tokens are nil everywhere, droids started hours ago.
+        let fleet = [
+            d("1", tokens: nil, startedAgo: 4 * 3_600, lastAgo: 60),
+            d("2", tokens: nil, startedAgo: 3 * 3_600, lastAgo: 30),
+            d("3", .waiting, ws: "beta", tokens: nil, startedAgo: 2 * 3_600, lastAgo: 600),
+            d("4", .done, ws: "beta", tokens: nil, startedAgo: 7_200, lastAgo: 3_600),
+        ]
+        let m = L.market(fleet, now: now, candles: 24)
+        XCTAssertEqual(m.measure, .minutes)
+        XCTAssertEqual(m.tickers.map(\.symbol), ["ALPH", "BETA"])
+        XCTAssertEqual(m.tickers[0].volume, 420, accuracy: 1e-6)
+        XCTAssertEqual(m.tickers[1].volume, 180, accuracy: 1e-6)
+        XCTAssertEqual(m.totalVolume, 600, accuracy: 1e-6)
+        XCTAssertTrue(m.tickers.allSatisfy { $0.measure == .minutes })
+        // Two droids working through every bucket: 10 droid-minutes, flat.
+        XCTAssertEqual(m.tickers[0].candles.count, 24)
+        XCTAssertTrue(m.tickers[0].candles.allSatisfy { abs($0.close - 10) < 1e-6 && !$0.isEmpty })
+        XCTAssertEqual(L.change(open: m.tickers[0].previous, close: m.tickers[0].last), "+0.0%")
+        XCTAssertEqual(L.price(m.tickers[0].last, measure: m.measure), "10")
+        // beta: the waiting droid all the way, plus the finished one until an hour ago.
+        XCTAssertEqual(m.tickers[1].last, 5, accuracy: 1e-6)
+        XCTAssertEqual(m.tickers[1].candles.first?.close ?? 0, 10, accuracy: 1e-6)
+        XCTAssertEqual(m.fills.first?.volume ?? 0, 60, accuracy: 1e-6)
+        XCTAssertEqual(L.fillSize(m.fills.first?.volume, measure: m.measure), "1h")
+
+        // The demo fleet with tokens stripped still charts something on every ticker.
+        let stripped = ModeDroid.demo(count: 24).map {
+            ModeDroid(id: $0.id, title: $0.title, status: $0.status, workstream: $0.workstream,
+                      startedAt: $0.startedAt, lastActivity: $0.lastActivity, tokens: nil)
+        }
+        let dm = L.market(stripped, now: ModeDroid.demoNow, candles: 24)
+        XCTAssertEqual(dm.measure, .minutes)
+        XCTAssertGreaterThan(dm.totalVolume, 0)
+        XCTAssertTrue(dm.tickers.allSatisfy { $0.volume > 0 && $0.candles.contains { !$0.isEmpty } })
+    }
+
+    func testMinutesPrice() {
+        XCTAssertEqual(L.price(0, measure: .minutes), "0")
+        XCTAssertEqual(L.price(4.62, measure: .minutes), "4.6")
+        XCTAssertEqual(L.price(10, measure: .minutes), "10")
+        XCTAssertEqual(L.price(2_880, measure: .minutes), "2.9K")
+        XCTAssertEqual(L.price(4.62, measure: .tokens), "5")
+        XCTAssertEqual(L.fillSize(nil, measure: .minutes), "--")
+        XCTAssertEqual(L.fillSize(42, measure: .minutes), "42m")
+        XCTAssertEqual(L.fillSize(1_500, measure: .tokens), "1.5K")
+    }
+
+    // MARK: Wicks
+
+    func testSteadyTradingHasNoWicks() {
+        let steady = L.candles([d("a", tokens: 24_000, startedAgo: 7_200)], now: now, count: 12)
+        for c in steady {
+            XCTAssertEqual(c.high, max(c.open, c.close), accuracy: 1e-9)
+            XCTAssertEqual(c.low, min(c.open, c.close), accuracy: 1e-9)
+        }
+    }
+
+    func testWicksAreCappedByValueAndRange() {
+        for fleet in [ModeDroid.demo(count: 12), ModeDroid.demo(count: 60)] {
+            for ws in Set(fleet.map(L.groupKey)) {
+                let c = L.candles(fleet.filter { L.groupKey($0) == ws }, now: ModeDroid.demoNow, count: 24)
+                let traded = c.filter { max($0.open, $0.close) > 0 }
+                let range = (traded.map { max($0.open, $0.close) }.max() ?? 0)
+                    - (traded.map { min($0.open, $0.close) }.min() ?? 0)
+                for k in c {
+                    let up = k.high - max(k.open, k.close), down = min(k.open, k.close) - k.low
+                    XCTAssertLessThanOrEqual(up, k.close * L.wickShare + 1e-6, ws)
+                    XCTAssertLessThanOrEqual(down, k.close * L.wickShare + 1e-6, ws)
+                    XCTAssertLessThanOrEqual(up, range * L.wickRangeShare + 1e-6, ws)
+                    XCTAssertLessThanOrEqual(down, range * L.wickRangeShare + 1e-6, ws)
+                    XCTAssertGreaterThanOrEqual(k.low, 0)
+                }
+            }
+        }
+    }
+
+    // MARK: Ticker plan
+
+    func testTickerPlanUsesCardsOnlyWhenAllFit() {
+        let card = (width: 170.0, height: 116.0)
+        // The regular preset (420x520) has room for a 2x2 grid of cards.
+        XCTAssertEqual(L.tickerPlan(count: 4, width: 404, height: 253, minCard: card, gap: 8, maxColumns: 2, rowHeight: 26),
+                       .cards(L.Grid(columns: 2, rows: 2, visible: 4, overflow: 0)))
+        // Under the HUD's chrome (420x370) the same four go to rows, never a "+N MORE" card.
+        XCTAssertEqual(L.tickerPlan(count: 4, width: 404, height: 170, minCard: card, gap: 8, maxColumns: 2, rowHeight: 26),
+                       .rows(L.Fit(visible: 4, overflow: 0)))
+        // A wide, short space lines the cards up in one row.
+        XCTAssertEqual(L.tickerPlan(count: 4, width: 784, height: 200, minCard: card, gap: 8, maxColumns: 4, rowHeight: 26),
+                       .cards(L.Grid(columns: 4, rows: 1, visible: 4, overflow: 0)))
+        // Rows that don't all fit keep one line for "+N more".
+        XCTAssertEqual(L.tickerPlan(count: 10, width: 200, height: 100, minCard: card, gap: 8, maxColumns: 1, rowHeight: 26),
+                       .rows(L.Fit(visible: 2, overflow: 8)))
+        XCTAssertEqual(L.tickerPlan(count: 0, width: 400, height: 400, minCard: card, gap: 8, maxColumns: 2, rowHeight: 26),
+                       .rows(L.Fit(visible: 0, overflow: 0)))
+        for n in [1, 4, 12, 60] {
+            for h in stride(from: 0.0, through: 600, by: 37) {
+                switch L.tickerPlan(count: n, width: 400, height: h, minCard: card, gap: 8, maxColumns: 2, rowHeight: 26) {
+                case .cards(let g):
+                    XCTAssertEqual(g.overflow, 0)
+                    XCTAssertGreaterThanOrEqual((h - Double(g.rows - 1) * 8) / Double(g.rows), card.height - 1e-9)
+                case .rows(let f):
+                    XCTAssertEqual(f.visible + f.overflow, n)
+                }
+            }
+        }
+    }
+
+    func testSideBySide() {
+        XCTAssertTrue(L.sideBySide(width: 800, height: 600))
+        XCTAssertTrue(L.sideBySide(width: 800, height: 450))
+        XCTAssertFalse(L.sideBySide(width: 420, height: 520))
+        XCTAssertFalse(L.sideBySide(width: 420, height: 370))
+        XCTAssertFalse(L.sideBySide(width: 700, height: 700))
+        XCTAssertFalse(L.sideBySide(width: 900, height: 200))
     }
 
     // MARK: Formatting
@@ -234,12 +379,16 @@ final class CandlesLayoutTests: XCTestCase {
         XCTAssertEqual(L.fit(count: 0, space: 100, item: 20), L.Fit(visible: 0, overflow: 0))
         XCTAssertEqual(L.fit(count: 4, space: 10, item: 20), L.Fit(visible: 0, overflow: 4))
         XCTAssertEqual(L.fit(count: 4, space: 0, item: 20), L.Fit(visible: 0, overflow: 4))
+        // One slot shows a row, not just a count.
+        XCTAssertEqual(L.fit(count: 3, space: 30, item: 20), L.Fit(visible: 1, overflow: 2))
+        XCTAssertFalse(L.showsMore(L.fit(count: 3, space: 30, item: 20), space: 30, item: 20))
+        XCTAssertTrue(L.showsMore(L.fit(count: 6, space: 100, item: 20), space: 100, item: 20))
         for n in [0, 1, 12, 60] {
             for h in stride(from: 0.0, through: 400, by: 23) {
                 let f = L.fit(count: n, space: h, item: 22)
                 XCTAssertEqual(f.visible + f.overflow, n)
-                // The "+N more" row is only drawn when at least one row fits.
-                let used = Double(f.visible + (f.overflow > 0 && h >= 22 ? 1 : 0)) * 22
+                let used = Double(f.visible + (L.showsMore(f, space: h, item: 22) ? 1 : 0)) * 22
+                if n > 0 && h >= 22 { XCTAssertGreaterThan(f.visible, 0, "n=\(n) h=\(h)") }
                 XCTAssertLessThanOrEqual(used, h + 1e-9, "n=\(n) h=\(h)")
             }
         }
