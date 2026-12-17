@@ -148,6 +148,7 @@ struct ConstellationView: View {
                 g.draw(r, in: CGRect(x: x, y: max(c.top.y - s.height - 6, field.minY - 14), width: s.width, height: s.height))
             }
         }
+        var labelRects: [CGRect] = []
         let pinnedIDs = sim.pinnedIDs
         for (i, n) in sim.nodes.enumerated() where i < pos.count {
             guard let d = byId[n.id] else { continue }
@@ -176,7 +177,12 @@ struct ConstellationView: View {
                 let r = g.resolve(t)
                 let s = r.measure(in: CGSize(width: 220, height: 12))
                 let x = side == .trailing ? pt.x + n.radius + 8 : pt.x - n.radius - 8 - s.width
-                g.draw(r, in: CGRect(x: x, y: pt.y - s.height / 2, width: s.width, height: s.height))
+                let rect = CGRect(x: x, y: pt.y - s.height / 2, width: s.width, height: s.height)
+                // Drop a label rather than overprint another one; hover still names the star.
+                if !labelRects.contains(where: { $0.insetBy(dx: -4, dy: -2).intersects(rect) }) {
+                    labelRects.append(rect)
+                    g.draw(r, in: rect)
+                }
             }
         }
     }
@@ -200,7 +206,7 @@ struct ConstellationView: View {
                 .buttonStyle(.plain)
                 .help("Let pinned stars drift back")
             } else if ctx.sizeClass != .column {
-                Text("\(ctx.droids.count) STARS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("\(ctx.droids.count) \(ctx.droids.count == 1 ? "STAR" : "STARS")").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
                     .monospacedDigit().lineLimit(1)
             }
         }
