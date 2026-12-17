@@ -44,6 +44,8 @@ struct ThemeColors {
     var tertiary: Color { secondary.opacity(0.8) }
     /// Fill for a hovered or selected row: a faint wash of the text color.
     var selection: Color { text.opacity(0.06) }
+    /// Wells and input fields: one step darker than the panel in dark themes, a light grey in light ones.
+    var sunken: Color { theme.prefersDark ? background.mix(with: panel, by: 0.5) : Color(hex: "#EBEBEB") }
     /// Chart and bar fill. Data is drawn in neutral ink; color is kept for state.
     func chartFill(_ tint: Color) -> Color { text.opacity(0.72) }
 
@@ -123,6 +125,75 @@ struct HUDButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .contentShape(Rectangle())
+    }
+}
+
+/// Text-only button: an uppercase mono label that brightens on hover. Used for footers and toolbars.
+struct HUDTextButtonStyle: ButtonStyle {
+    var colors: ThemeColors
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverLabel(configuration: configuration, colors: colors)
+    }
+
+    private struct HoverLabel: View {
+        let configuration: Configuration
+        let colors: ThemeColors
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .hudLabel(colors, size: 10)
+                .lineLimit(1)
+                .foregroundStyle(hovering || configuration.isPressed ? colors.text : colors.secondary)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+    }
+}
+
+/// Factory-style tabs: uppercase mono labels over a hairline, with a 1pt ink underline on the selected tab.
+struct HUDTabBar<Tab: Hashable>: View {
+    @Binding var selection: Tab
+    var tabs: [Tab]
+    var title: (Tab) -> String
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        HStack(spacing: 20) {
+            ForEach(tabs, id: \.self) { tab in
+                let selected = tab == selection
+                Button { selection = tab } label: {
+                    Text(title(tab))
+                        .hudLabel(colors, size: 10)
+                        .foregroundStyle(selected ? colors.text : colors.tertiary)
+                        .padding(.vertical, 6)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(selected ? colors.text : .clear).frame(height: 1)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.border).frame(height: 1) }
+        .animation(.easeOut(duration: 0.15), value: selection)
+    }
+}
+
+extension View {
+    /// Flat text field: sunken fill, 1pt hairline, 4pt radius, no focus glow.
+    func hudField(_ colors: ThemeColors, mono: Bool = false) -> some View {
+        textFieldStyle(.plain)
+            .font(colors.font(size: 11, mono: mono))
+            .foregroundStyle(colors.text)
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .background(colors.sunken, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.border, lineWidth: 1))
     }
 }
 

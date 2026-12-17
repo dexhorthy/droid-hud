@@ -32,17 +32,20 @@ struct SessionCard: View {
                 ReplyField(sessionId: session.id, placeholder: "Message \(session.title)…") { replying = false }
             }
         }
-        .padding(compact ? 8 : 10)
-        .background(
-            RoundedRectangle(cornerRadius: theme.cornerRadius)
-                .fill(colors.panel.opacity(theme.isFlat ? 1 : panelOpacity))
-        )
+        .padding(compact ? 8 : 12)
+        .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+        .overlay(alignment: .leading) {
+            // "Waiting on you" is marked by a 2pt orange edge, not an orange outline.
+            if session.needsInput {
+                UnevenRoundedRectangle(topLeadingRadius: theme.cornerRadius, bottomLeadingRadius: theme.cornerRadius)
+                    .fill(stateColor)
+                    .frame(width: 2)
+            }
+        }
         .overlay(
             RoundedRectangle(cornerRadius: theme.cornerRadius)
-                .stroke(borderColor(colors), lineWidth: session.needsInput || isSelected ? 1.5 : 1)
-        )
-        .hudGlow(stateColor, enabled: theme.glow && session.needsInput, radius: 8)
-        .overlay {
+                .strokeBorder(borderColor(colors), lineWidth: isSelected ? 1.5 : 1)
+        )        .overlay {
             if let c = store.celebrations[session.id] {
                 CardCelebration(celebration: c).id(c.id)
             }
@@ -55,18 +58,10 @@ struct SessionCard: View {
         .animation(.snappy(duration: 0.2), value: session.state)
     }
 
-    private var panelOpacity: Double {
-        if isSelected { return 1 }
-        return hovering ? 0.9 : 0.7
-    }
-
     private func borderColor(_ colors: ThemeColors) -> Color {
-        let stateColor = colors.state(session.state)
-        if session.needsInput { return stateColor.opacity(0.8) }
-        if isSelected { return colors.accent }
-        return theme.isFlat ? colors.border : stateColor.opacity(0.18)
+        if isSelected { return colors.text.opacity(0.6) }
+        return hovering ? colors.borderStrong : colors.border
     }
-
     private func headerRow(_ colors: ThemeColors) -> some View {
         HStack(spacing: 8) {
             PulsingDot(state: session.state)
@@ -94,18 +89,18 @@ struct SessionCard: View {
     private func titleLine(_ colors: ThemeColors) -> some View {
         HStack(spacing: 4) {
             if session.role == .orchestrator {
-                Image(systemName: "square.stack.3d.up.fill").foregroundStyle(colors.accent).imageScale(.small)
+                Image(systemName: "square.stack.3d.up").foregroundStyle(colors.secondary).imageScale(.small)
                     .help("Workstream orchestrator")
             }
             Text(session.title)
-                .font(colors.font(compact ? .callout : .body, weight: .semibold))
+                .font(colors.font(size: 13, weight: .medium))
                 .foregroundStyle(colors.text)
                 .lineLimit(1)
             if store.isPinned(session.id) {
-                Image(systemName: "pin.fill").imageScale(.small).foregroundStyle(colors.accent)
+                Image(systemName: "pin").imageScale(.small).foregroundStyle(colors.secondary)
             }
             if store.isMuted(session.id) {
-                Image(systemName: "bell.slash.fill").imageScale(.small).foregroundStyle(colors.secondary)
+                Image(systemName: "bell.slash").imageScale(.small).foregroundStyle(colors.secondary)
             }
         }
     }
@@ -113,64 +108,57 @@ struct SessionCard: View {
     @ViewBuilder private func subtitle(_ colors: ThemeColors) -> some View {
         if let text = HUDFormat.sessionSubtitle(session) {
             Text(text)
-                .font(colors.font(.caption2))
-                .foregroundStyle(colors.secondary)
+                .font(colors.font(size: 11))
+                .foregroundStyle(colors.tertiary)
                 .lineLimit(1)
         }
     }
 
     @ViewBuilder private func trailing(_ colors: ThemeColors) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            ActivityText(session: session)
-            .font(colors.font(.caption, weight: .medium))
-            .help(session.waitingSince.map { "Waiting since \(HUDFormat.timeOfDay($0))" } ?? "")
-            .foregroundStyle(session.isActive ? colors.state(session.state) : colors.secondary)
+        VStack(alignment: .trailing, spacing: 4) {
+            ActivityText(session: session, short: !session.needsInput)
+                .hudLabel(colors, size: 10)
+                .help(session.waitingSince.map { "Waiting since \(HUDFormat.timeOfDay($0))" } ?? "")
+                .foregroundStyle(session.needsInput ? colors.state(.needsInput) : colors.tertiary)
             if hovering && !compact {
-                HStack(spacing: 6) {
-                    iconButton("arrowshape.turn.up.left.fill", "Reply") { replying.toggle() }
-                    iconButton("safari", "Open in Factory") { store.openInFactory(session.id) }
+                HStack(spacing: 8) {
+                    iconButton("arrowshape.turn.up.left", "Reply") { replying.toggle() }
+                    iconButton("arrow.up.right", "Open in Factory") { store.openInFactory(session.id) }
                     iconButton(store.isPinned(session.id) ? "pin.slash" : "pin", "Pin") { store.togglePin(session.id) }
                 }
                 .transition(.opacity)
-            } else if let credits = session.credits, !compact {
-                Text(HUDFormat.credits(credits)).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
             }
         }
     }
 
     private func iconButton(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
+        Button(action: action) { Image(systemName: symbol).fontWeight(.light) }
             .buttonStyle(.plain)
-            .foregroundStyle(ThemeColors(theme: theme).accent)
+            .foregroundStyle(ThemeColors(theme: theme).secondary)
             .help(help)
     }
 
+    /// Only chips that carry a signal: linked PRs, an offline computer, or a droid gone quiet.
     @ViewBuilder private func chips(_ colors: ThemeColors) -> some View {
-        let hasChips = !session.pullRequests.isEmpty || session.messageCount > 0 || session.computerOnline == false
-            || isStalled || workstreamTitle != nil
+        let hasChips = !session.pullRequests.isEmpty || session.computerOnline == false || isStalled
         if hasChips {
             HStack(spacing: 4) {
                 ForEach(session.pullRequests.prefix(2), id: \.self) { pr in
                     Button { if let u = URL(string: pr) { NSWorkspace.shared.open(u) } } label: {
-                        Chip(text: HUDFormat.pullRequestLabel(pr), systemImage: "arrow.triangle.pull", tint: colors.accent)
+                        Chip(text: HUDFormat.pullRequestLabel(pr))
                     }
                     .buttonStyle(.plain)
                     .help(pr)
                 }
-                if session.messageCount > 0 { Chip(text: "\(session.messageCount) msgs", systemImage: "bubble.left.and.bubble.right") }
-                if session.computerOnline == false { Chip(text: "computer offline", systemImage: "wifi.slash", tint: colors.danger) }
+                if session.computerOnline == false { Chip(text: "computer offline", tint: colors.danger) }
                 if isStalled {
-                    Chip(text: quietLabel, systemImage: "hourglass", tint: colors.danger)
+                    Chip(text: quietLabel, tint: colors.danger)
                         .help("No activity since \(HUDFormat.timeOfDay(session.updatedAt)). It may be stuck.")
-                }
-                if let title = workstreamTitle {
-                    Chip(text: title, systemImage: "square.stack.3d.up")
                 }
             }
         }
     }
 }
-
 extension SessionCard {
     private var isStalled: Bool {
         guard let stall = store.settings.watch.stallAfter else { return false }

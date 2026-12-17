@@ -184,8 +184,7 @@ struct HUDHeader: View {
                           : .system(size: colors.scaled(12), weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
                     .tracking(theme.usesUppercaseLabels ? 1.2 : (theme.style.uppercaseLabels ? 2 : 0.5))
                     .accessibilityAddTraits(.isHeader)
-                    .foregroundStyle(colors.accent)
-                    .hudGlow(colors.accent, enabled: theme.glow)
+                    .foregroundStyle(colors.secondary)
                 Spacer()
                 ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
                 ModeSwitcherMenu(tint: colors.secondary)
@@ -195,15 +194,12 @@ struct HUDHeader: View {
                     .foregroundStyle(colors.secondary)
                     .help("Hide HUD (\(store.settings.hudHotkey.display))")
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 counter(stats.needsInput, "need you", .needsInput, colors)
                 counter(stats.running, "running", .running, colors)
                 counter(stats.queued, "queued", .queued, colors)
                 counter(stats.idle, "idle", .idle, colors)
                 Spacer()
-                SparklineView(values: store.history.buckets(30, window: 900) { Double($0.active) }, color: colors.state(.running))
-                    .frame(width: 70, height: 18)
-                    .help("Active droids, last 15 minutes")
             }
             StateMixBar(snapshot: store.snapshot)
                 .accessibilityElement()
@@ -245,14 +241,14 @@ struct HUDHeader: View {
         Button {
             store.filterText = n > 0 && store.filterText.isEmpty ? state.filterQuery : ""
         } label: {
-            HStack(spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                // Only "need you" takes the accent; the other counts stay ink so orange keeps one meaning.
                 Text("\(n)")
-                    .font(theme.isFlat ? colors.font(size: 16, weight: .medium)
-                          : .system(size: colors.scaled(15), weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
-                    .foregroundStyle(n > 0 ? colors.state(state) : colors.secondary)
-                    .hudGlow(colors.state(state), enabled: theme.glow && n > 0)
+                    .font(colors.font(size: 20, weight: .light))
+                    .monospacedDigit()
+                    .foregroundStyle(state == .needsInput && n > 0 ? colors.state(state) : (n > 0 ? colors.text : colors.tertiary))
                     .contentTransition(.numericText())
-                Text(label).hudLabel(colors, size: 9).foregroundStyle(colors.secondary)
+                Text(label).hudLabel(colors, size: 9).foregroundStyle(colors.tertiary).fixedSize()
             }
         }
         .buttonStyle(.plain)
