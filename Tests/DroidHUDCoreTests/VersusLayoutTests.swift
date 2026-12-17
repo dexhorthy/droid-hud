@@ -52,7 +52,7 @@ final class VersusLayoutTests: XCTestCase {
     }
 
     func testRosterFitsEveryFleetSize() {
-        for size in HUDSizeClass.allCases.map(\.presetSize) {
+        for size in HUDSizePreset.allCases.compactMap(\.size).map({ CGSize(width: $0.width, height: $0.height) }) {
             for n in [0, 1, 12, 60] {
                 let g = L.roster(count: n, in: size, gap: 4, minTile: 18, maxTile: 64)
                 if n == 0 { XCTAssertEqual(g, .empty); continue }

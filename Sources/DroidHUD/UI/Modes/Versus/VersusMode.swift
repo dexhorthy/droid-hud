@@ -255,8 +255,16 @@ struct VersusPortrait: View {
                     .frame(width: size, height: size)
             }
             if let status {
-                VersusStatusMark(status: status).frame(width: max(4, size * 0.14), height: max(4, size * 0.14))
-                    .padding(max(2, size * 0.08))
+                if size >= 30 {
+                    VersusStatusMark(status: status).frame(width: size * 0.14, height: size * 0.14)
+                        .padding(size * 0.08)
+                } else {
+                    // Too small for a corner glyph next to the monogram: a 2pt status bar along the bottom instead.
+                    Rectangle().fill(status == .waiting ? DS.accent : DS.status(status))
+                        .frame(width: size - 6, height: 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, 3)
+                }
             }
         }
         .frame(width: size, height: size)
