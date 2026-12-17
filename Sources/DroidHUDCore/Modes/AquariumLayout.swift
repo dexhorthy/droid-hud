@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Status as the aquarium simulation sees it; mirrors the HUD's `ModeStatus` raw values.
 public enum AquariumStatus: String, CaseIterable {
