@@ -34,6 +34,23 @@ final class DroidTitlesTests: XCTestCase {
         XCTAssertEqual(droids.map(titles.short), ["Sentry alerts", "flaky tests"])
     }
 
+    func testStripsALeadLabelThatOnlySomeDroidsShare() {
+        let ws = "Droid HUD"
+        let droids = [ModeDroid(id: "1", title: "Mac views: Radar, RTS skirmish and Fog of War", status: .working, workstream: ws),
+                      ModeDroid(id: "2", title: "Mac views: Subway, Departures and the stock Ticker", status: .working, workstream: ws),
+                      ModeDroid(id: "3", title: "Mac: HUD view framework", status: .idle, workstream: ws),
+                      ModeDroid(id: "4", title: "Droid HUD PR reviewer", status: .idle, workstream: ws)]
+        let titles = DroidTitles(droids)
+        XCTAssertEqual(droids.map(titles.short), ["Radar, RTS skirmish and Fog of War", "Subway, Departures and the stock Ticker",
+                                                  "Mac: HUD view framework", "Droid HUD PR reviewer"],
+                       "only the label two droids share goes; a label one droid has stays")
+        let other = ModeDroid(id: "5", title: "Mac views: Kitchen", status: .working, workstream: "Elsewhere")
+        XCTAssertEqual(DroidTitles(droids + [other]).short(other), "Mac views: Kitchen", "sharing counts within a workstream only")
+        let split = [ModeDroid(id: "a", title: "Review PR #4821: rate limiter", status: .working, workstream: ws),
+                     ModeDroid(id: "b", title: "Review PR #4822: cache", status: .working, workstream: ws)]
+        XCTAssertEqual(split.map(DroidTitles(split).short), split.map(\.title), "different labels are not shared")
+    }
+
     func testMiddleTruncationKeepsBothEnds() {
         XCTAssertEqual(DroidTitles.middleTruncate("Radar, RTS skirmish and Fog of War", maxCharacters: 15), "Radar,…of War",
                        "no space next to the ellipsis")
@@ -55,10 +72,15 @@ final class DroidTitlesTests: XCTestCase {
         let fleet = ModeDroid.realFleet()
         XCTAssertEqual(fleet.count, 26)
         XCTAssertEqual(fleet.filter { $0.status == .working }.count, 12)
-        XCTAssertEqual(fleet.filter { $0.status == .idle }.count, 14)
+        XCTAssertEqual(fleet.filter { $0.status == .idle }.count, 12)
+        XCTAssertEqual(fleet.filter { $0.status == .done }.count, 2)
         XCTAssertEqual(fleet.filter { $0.status == .waiting }.count, 0)
         XCTAssertEqual(Set(fleet.compactMap(\.workstream)).count, 6)
-        XCTAssertEqual(ModeDroid.realFleet(waiting: true).filter { $0.status == .waiting }.count, 1)
+        let waiting = ModeDroid.realFleet(waiting: true)
+        XCTAssertEqual(waiting.filter { $0.status == .waiting }.count, 1)
+        XCTAssertEqual(waiting.filter { $0.status == .error }.map(\.title), [RealFleet.errorTitle])
+        XCTAssertEqual(waiting.filter { $0.status == .working }.count, 10)
+        XCTAssertEqual(fleet.filter { $0.status == .error }.count, 0)
         XCTAssertEqual(ModeDroid.realFleet(), fleet, "identical on every run")
     }
 
@@ -70,12 +92,16 @@ final class DroidTitlesTests: XCTestCase {
         XCTAssertEqual(snap.workstreams.count, 6)
         XCTAssertEqual(snap.sessions.filter { $0.state == .running }.count, 12)
         XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
+        let statuses = snap.sessions.map(ModeStatus.init(session:))
+        XCTAssertEqual(statuses.filter { $0 == .idle }.count, 12, "non-working droids read as idle, like the live fleet")
+        XCTAssertEqual(statuses.filter { $0 == .done }.count, 2)
         var running: [Int] = []
         for _ in 0..<150 {
             snap = try await loader.load(includeFleet: false, previous: snap)
             XCTAssertEqual(snap.sessions.count, 26, "no droids are added")
             XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
             running.append(snap.sessions.filter(\.isActive).count)
+            XCTAssertLessThanOrEqual(snap.sessions.map(ModeStatus.init(session:)).filter { $0 == .done }.count, 2, "finishing a turn leaves a droid idle")
         }
         let mean = Double(running.reduce(0, +)) / Double(running.count)
         XCTAssertEqual(mean, 12, accuracy: 4, "about 12 stay working")
@@ -86,7 +112,10 @@ final class DroidTitlesTests: XCTestCase {
         let loader = SnapshotLoader(client: DemoTransport.client(world: world))
         var snap = try await loader.load(includeFleet: false, previous: nil)
         XCTAssertEqual(snap.sessions.filter(\.needsInput).map(\.title), [RealFleet.waitingTitle])
+        func errored() -> [String] { snap.sessions.filter { ModeStatus(session: $0) == .error }.map(\.title) }
+        XCTAssertEqual(errored(), [RealFleet.errorTitle])
         for _ in 0..<40 { snap = try await loader.load(includeFleet: false, previous: snap) }
         XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 1)
+        XCTAssertEqual(errored(), [RealFleet.errorTitle], "the offline droid stays errored")
     }
 }

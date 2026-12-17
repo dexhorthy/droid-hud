@@ -7,20 +7,34 @@ public struct DroidTitles: Sendable {
     /// Prefix (separator included) stripped from each workstream's droid titles, keyed by workstream title;
     /// the empty key is droids outside a workstream.
     public let prefixes: [String: String]
+    /// Leading "Label: " segments that at least two titles in a group start with, keyed like `prefixes`.
+    /// Real workstreams mix prefixes ("Mac views: Radar", "Mac: framework", "Droid HUD PR reviewer"), so no
+    /// prefix covers the whole group, yet the droids that do share one should still lose it.
+    public let leadPrefixes: [String: Set<String>]
 
     public init(_ droids: [ModeDroid]) {
         var groups: [String: [String]] = [:]
         for d in droids { groups[d.workstream ?? "", default: []].append(d.title) }
         var prefixes: [String: String] = [:]
+        var leads: [String: Set<String>] = [:]
         for (ws, titles) in groups {
             if let p = Self.sharedPrefix(titles) ?? Self.workstreamPrefix(ws, titles) { prefixes[ws] = p }
+            let shared = Self.sharedLeadSegments(titles)
+            if !shared.isEmpty { leads[ws] = shared }
         }
         self.prefixes = prefixes
+        self.leadPrefixes = leads
     }
 
-    /// The title to show for `droid`: its group's shared prefix removed, never empty.
+    /// The title to show for `droid`: its group's shared prefix removed, or failing that a leading
+    /// "Label: " it shares with another droid in its group; never empty.
     public func short(_ droid: ModeDroid) -> String {
-        Self.strip(prefixes[droid.workstream ?? ""], from: droid.title)
+        let ws = droid.workstream ?? ""
+        if let p = prefixes[ws], Self.isStrippable(p, from: droid.title) { return Self.strip(p, from: droid.title) }
+        if let lead = Self.leadSegment(droid.title), leadPrefixes[ws]?.contains(lead) == true {
+            return Self.strip(lead, from: droid.title)
+        }
+        return droid.title
     }
 
     /// `short(_:)`, cut in the middle to at most `maxCharacters` for views that draw text themselves.
@@ -44,6 +58,20 @@ public struct DroidTitles: Sendable {
         guard let cut = lastSeparatorEnd(in: common) else { return nil }
         let prefix = String(common[..<cut])
         return titles.allSatisfy { isStrippable(prefix, from: $0) } ? prefix : nil
+    }
+
+    /// The text up to and including the first ": " ("Mac views: "), when it is at least two characters long.
+    static func leadSegment(_ title: String) -> String? {
+        guard let r = title.range(of: ": "), title.distance(from: title.startIndex, to: r.lowerBound) >= 2 else { return nil }
+        let prefix = String(title[..<r.upperBound])
+        return isStrippable(prefix, from: title) ? prefix : nil
+    }
+
+    /// Lead segments at least two of `titles` start with.
+    static func sharedLeadSegments(_ titles: [String]) -> Set<String> {
+        var counts: [String: Int] = [:]
+        for t in titles { if let lead = leadSegment(t) { counts[lead, default: 0] += 1 } }
+        return Set(counts.filter { $0.value >= 2 }.keys)
     }
 
     /// A lone droid whose title starts with its workstream's name and a separator ("Payments: QA").
@@ -89,10 +117,10 @@ public struct DroidTitles: Sendable {
 public enum DemoProfile: String, CaseIterable, Sendable {
     /// The original demo: a busy mix with prompts and an error.
     case story
-    /// Shaped like Dexter's real fleet on a calm day: 26 droids, 12 working, 14 idle, nobody waiting,
+    /// Shaped like Dexter's real fleet on a calm day: 26 droids, 12 working, 12 idle, 2 done, nobody waiting,
     /// 6 workstreams whose droid titles share a long prefix.
     case real
-    /// `real` with one droid waiting on you.
+    /// `real` with one droid waiting on you and one stuck on an offline computer.
     case realWaiting = "real-waiting"
 
     /// From `--demo-profile=<id>` or `--demo-profile <id>`; nil when absent or unknown.
@@ -151,8 +179,17 @@ public enum RealFleet {
     public static let standalone: [(title: String, working: Bool)] = [
         ("Investigate the p99 latency spike on /search", false),
     ]
+    /// The only finished droids. Every other non-working droid is idle (no completion time), as in the live fleet.
+    public static let doneTitles: Set<String> = [
+        "Mobile 4.2: release notes and store screenshots",
+        "Investigate the p99 latency spike on /search",
+    ]
     /// The droid that waits on you in `DemoProfile.realWaiting`.
     public static let waitingTitle = "Payments v3: ledger backfill for EU accounts"
+    /// The working droid that errors in `DemoProfile.realWaiting`: its computer is offline.
+    public static let errorTitle = "Mac views: Isometric Colony and Hive cleanup"
+    /// The offline computer `errorTitle` runs on.
+    public static let offlineMachine = "gpu-box"
 }
 
 extension ModeDroid {
@@ -161,13 +198,16 @@ extension ModeDroid {
         var out: [ModeDroid] = []
         func add(_ title: String, working: Bool, workstream: String?) {
             let i = out.count
-            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting : (working ? .working : .idle)
+            let done = !working && RealFleet.doneTitles.contains(title)
+            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting
+                : waiting && title == RealFleet.errorTitle ? .error
+                : (working ? .working : (done ? .done : .idle))
             out.append(ModeDroid(
                 id: String(format: "real-%02d", i + 1), title: title, status: status, workstream: workstream,
-                machine: i % 3 == 0 ? "factory-cloud-1" : "dex-macbook-pro",
+                machine: status == .error ? RealFleet.offlineMachine : (i % 3 == 0 ? "factory-cloud-1" : "dex-macbook-pro"),
                 startedAt: demoNow.addingTimeInterval(-Double(1_800 + (i * 1_291) % 10_800)),
                 lastActivity: demoNow.addingTimeInterval(-Double(working ? (i * 37) % 120 : 900 + (i * 613) % 7_200)),
-                progress: working ? Double(20 + (i * 29) % 70) / 100 : nil,
+                progress: working ? Double(20 + (i * 29) % 70) / 100 : (done ? 1 : nil),
                 tokens: 40_000 + (i * 7_919) % 900_000))
         }
         for ws in RealFleet.workstreams {
