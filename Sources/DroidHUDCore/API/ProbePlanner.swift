@@ -16,7 +16,9 @@ public enum ProbePlanner {
     public static func plan(candidates: [String], cap: Int, cursor: Int) -> (ids: [String], nextCursor: Int) {
         guard cap > 0, !candidates.isEmpty else { return ([], cursor) }
         if candidates.count <= cap { return (candidates, 0) }
-        let headCount = (cap + 1) / 2
+        // Rounding the head down keeps at least one rotating slot, so a budget of 1 still
+        // walks the whole fleet instead of re-probing the newest droid forever.
+        let headCount = cap / 2
         let head = Array(candidates.prefix(headCount))
         let tail = Array(candidates.dropFirst(headCount))
         let take = min(cap - headCount, tail.count)
