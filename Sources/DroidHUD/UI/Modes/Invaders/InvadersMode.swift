@@ -26,10 +26,10 @@ struct InvadersView: View {
     private var maxCell: CGFloat {
         switch ctx.sizeClass {
         case .strip: return 12
-        case .compact: return 14
-        case .column: return 16
-        case .regular: return 20
-        case .large: return 24
+        case .compact: return 18
+        case .column: return 20
+        case .regular: return 28
+        case .large: return 40
         }
     }
     /// Left gutter for workstream names.
@@ -115,33 +115,50 @@ struct InvadersView: View {
 
     // MARK: Field
 
-    private func layout(_ droids: [ModeDroid], in size: CGSize) -> InvadersLayout.Layout {
+    private func groups(_ droids: [ModeDroid]) -> [InvadersLayout.Group] {
+        let base = isStrip
+            ? [InvadersLayout.Group(name: "all", members: Array(droids.indices))]
+            : InvadersLayout.groups(workstreams: droids.map(\.workstream), maxGroups: narrow ? 4 : 6)
+        return InvadersLayout.formation(base, done: { droids[$0].status == .done },
+                                        lastActivity: { droids[$0].lastActivity })
+    }
+
+    private struct Scene {
         let groups: [InvadersLayout.Group]
-        if isStrip {
-            groups = [InvadersLayout.Group(name: "all", members: Array(droids.indices))]
-        } else {
-            groups = InvadersLayout.groups(workstreams: droids.map(\.workstream), maxGroups: narrow ? 4 : 6)
-        }
-        return InvadersLayout.layout(groups: groups, in: size, gutter: gutter, bottom: cannonZone, maxCell: maxCell,
-                                     centered: isStrip)
+        let layout: InvadersLayout.Layout
+        /// Centre y of each droid that needs you, by droid index.
+        let drops: [Int: CGFloat]
+        /// The droid the cannon tracks: the one that has waited longest.
+        let target: Int?
+    }
+
+    private func scene(_ droids: [ModeDroid], in size: CGSize) -> Scene {
+        let groups = groups(droids)
+        let layout = InvadersLayout.layout(groups: groups, in: size, gutter: gutter, bottom: cannonZone,
+                                           maxCell: maxCell, share: isStrip ? 1 : 0.5, centered: isStrip)
+        let waiting = layout.slots.map(\.index).filter { droids[$0].status == .waiting }
+            .map { (index: $0, wait: ctx.now.timeIntervalSince(droids[$0].lastActivity ?? ctx.now)) }
+        let target = waiting.max { a, b in a.wait < b.wait || (a.wait == b.wait && a.index > b.index) }?.index
+        return Scene(groups: groups, layout: layout, drops: InvadersLayout.descents(layout, waiting: waiting), target: target)
     }
 
     private func field(_ droids: [ModeDroid]) -> some View {
         GeometryReader { geo in
-            let layout = layout(droids, in: geo.size)
+            let scene = scene(droids, in: geo.size)
+            let layout = scene.layout
             let animate = !ctx.reduceMotion && !droids.isEmpty
             TimelineView(.periodic(from: .distantPast, by: InvadersLayout.stepPeriod)) { tl in
                 let step = animate ? InvadersLayout.step(at: tl.date.timeIntervalSinceReferenceDate) : 0
                 ZStack(alignment: .topLeading) {
                     Canvas { g, size in
-                        draw(in: &g, size: size, layout: layout, droids: droids, step: step)
+                        draw(in: &g, size: size, scene: scene, droids: droids, step: step)
                     }
                     ForEach(layout.slots, id: \.index) { s in
                         let d = droids[s.index]
                         Color.clear
                             .frame(width: layout.pitchX, height: layout.pitchY)
                             .contentShape(Rectangle())
-                            .position(position(s, d, layout, step))
+                            .position(position(s, scene, step))
                             .onTapGesture { ctx.open(d.id) }
                             .onHover { inside in
                                 if inside { hovered = d.id; ctx.focus(d.id) } else if hovered == d.id { hovered = nil }
@@ -157,42 +174,46 @@ struct InvadersView: View {
         }
     }
 
-    /// Where an invader is drawn: its slot moved by the formation's step, and down one cell if it needs you.
-    private func position(_ s: InvadersLayout.Slot, _ d: ModeDroid, _ l: InvadersLayout.Layout, _ step: Int) -> CGPoint {
-        CGPoint(x: s.center.x + CGFloat(step) * l.stepSize,
-                y: s.center.y + (d.status == .waiting ? l.cell : 0))
+    /// Where an invader is drawn: its slot moved by the formation's step, or its descent if it needs you.
+    private func position(_ s: InvadersLayout.Slot, _ scene: Scene, _ step: Int) -> CGPoint {
+        CGPoint(x: s.center.x + CGFloat(step) * scene.layout.stepSize, y: scene.drops[s.index] ?? s.center.y)
     }
 
-    private func draw(in g: inout GraphicsContext, size: CGSize, layout: InvadersLayout.Layout,
-                      droids: [ModeDroid], step: Int) {
+    private func draw(in g: inout GraphicsContext, size: CGSize, scene: Scene, droids: [ModeDroid], step: Int) {
+        let layout = scene.layout
         let c = layout.cell
+        let shift = CGFloat(step) * layout.stepSize
         // Workstream names in the gutter.
         if gutter > 0 && !isStrip {
-            let groups = InvadersLayout.groups(workstreams: droids.map(\.workstream), maxGroups: narrow ? 4 : 6)
-            for (i, y) in layout.groupY.enumerated() where i < groups.count {
-                let name = Text(Self.short(groups[i].name.uppercased(), max: 12)).font(DS.mono(9)).foregroundColor(DS.textFaint)
+            for (i, y) in layout.groupY.enumerated() where i < scene.groups.count && scene.groups[i].slotCount > 0 {
+                let name = Text(Self.short(scene.groups[i].name.uppercased(), max: 12)).font(DS.mono(9)).foregroundColor(DS.textFaint)
                 g.draw(name, at: CGPoint(x: 0, y: y), anchor: .leading)
             }
         }
-        // Invaders, and a small burst with a score where a finished one was.
-        var target: CGPoint?
+        // Invaders; a finished one leaves a small burst with its score.
         for s in layout.slots {
             let d = droids[s.index]
-            let p = position(s, d, layout, step)
-            if d.status == .waiting && target == nil { target = p }
+            let p = position(s, scene, step)
             if d.status == .done {
                 Self.burst(in: &g, at: p, size: c)
                 if c >= 16 {
-                    g.draw(Text("100").font(DS.mono(8)).foregroundColor(DS.textFaint),
+                    g.draw(Text(verbatim: "100").font(DS.mono(8)).foregroundColor(DS.textFaint),
                            at: CGPoint(x: p.x, y: p.y + c * 0.75), anchor: .center)
                 }
                 continue
             }
-            let isHovered = d.id == hovered
+            if d.status == .waiting, scene.drops[s.index] != nil, c >= 8 {
+                // A hairline marks the empty slot it left in the formation.
+                let home = CGPoint(x: s.center.x + shift, y: s.center.y)
+                var trail = Path()
+                trail.move(to: CGPoint(x: home.x, y: home.y + c * 0.5))
+                trail.addLine(to: CGPoint(x: p.x, y: p.y - c * 0.6))
+                g.stroke(trail, with: .color(DS.line), style: StrokeStyle(lineWidth: 0.5, dash: [1, 3]))
+            }
             let legsOut = (d.status == .working || d.status == .waiting) && step % 2 == 1
             Self.sprite(in: &g, center: p, width: c, color: Self.color(d.status),
                         legsOut: legsOut, flipped: d.status == .error)
-            if isHovered {
+            if d.id == hovered {
                 let r = CGRect(x: p.x - c * 0.75, y: p.y - c * 0.65, width: c * 1.5, height: c * 1.3)
                 g.stroke(Path(roundedRect: r, cornerRadius: 2), with: .color(DS.text), lineWidth: 1)
             }
@@ -203,19 +224,26 @@ struct InvadersView: View {
                        with: .color(DS.status(.working)))
             }
         }
+        // Older finished droids fold into "+N" at the end of their row.
+        for (gi, p) in layout.more where gi < scene.groups.count {
+            let n = scene.groups[gi].collapsed
+            g.draw(Text(verbatim: "+\(n)").font(DS.mono(c >= 12 ? 9 : 8)).foregroundColor(DS.textFaint),
+                   at: CGPoint(x: p.x + shift, y: p.y), anchor: .center)
+        }
         guard !isStrip else { return }
-        // Cannon line: the cannon sits under the first droid that needs you and aims at it.
+        // Cannon line: the cannon tracks the droid that has waited longest and aims at it.
         let baseY = size.height - 3
         var base = Path()
         base.move(to: CGPoint(x: 0, y: baseY)); base.addLine(to: CGPoint(x: size.width, y: baseY))
         g.stroke(base, with: .color(DS.lineStrong), lineWidth: 1)
+        let target = scene.target.flatMap { i in layout.slots.first { $0.index == i } }.map { position($0, scene, step) }
         let cx = min(max(target?.x ?? size.width / 2, 9), size.width - 9)
         let body = CGRect(x: cx - 8, y: baseY - 7, width: 16, height: 6)
         let barrel = CGRect(x: cx - 1.5, y: baseY - 11, width: 3, height: 4)
         g.fill(Path(body), with: .color(DS.surface))
         g.stroke(Path(body), with: .color(DS.textDim), lineWidth: 1)
         g.fill(Path(barrel), with: .color(DS.textDim))
-        if let t = target {
+        if let t = target, t.y + c * 0.6 < baseY - 13 {
             var aim = Path()
             aim.move(to: CGPoint(x: cx, y: baseY - 13))
             aim.addLine(to: CGPoint(x: t.x, y: t.y + c * 0.6))
@@ -229,7 +257,6 @@ struct InvadersView: View {
             g.draw(label, at: CGPoint(x: 0, y: baseY - 8), anchor: .leading)
         }
     }
-
     static func short(_ s: String, max n: Int) -> String { s.count <= n ? s : String(s.prefix(max(n - 1, 1))) + "…" }
 
     static func color(_ s: ModeStatus) -> Color {

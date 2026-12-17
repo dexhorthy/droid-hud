@@ -47,6 +47,44 @@ final class InvadersLayoutTests: XCTestCase {
         XCTAssertEqual(l.slots[0].center.y + l.cell / 2, 26, accuracy: 0.001)
     }
 
+    func testNeedsYouDescendWithWaitAndNeverOverlapInAColumn() {
+        let groups = [InvadersLayout.Group(name: "a", members: [0, 1, 2]), InvadersLayout.Group(name: "b", members: [3, 4])]
+        let l = InvadersLayout.layout(groups: groups, in: CGSize(width: 776, height: 500), bottom: 22, maxCell: 40, share: 0.5)
+        // 0 and 3 share a column; 3 has waited longer, so it sits lower.
+        let d = InvadersLayout.descents(l, waiting: [(0, 60), (3, 600), (1, 10_000)])
+        XCTAssertGreaterThan(d[3]!, d[0]!)
+        XCTAssertGreaterThanOrEqual(d[3]! - d[0]!, l.cell * 1.4 - 0.001)
+        // Waited past the full descent: right above the cannon zone.
+        XCTAssertEqual(d[1]!, l.descent.upperBound - l.cell * 0.4, accuracy: 0.001)
+        for y in d.values {
+            XCTAssertGreaterThanOrEqual(y - l.cell * 0.4, l.descent.lowerBound - 0.001)
+            XCTAssertLessThanOrEqual(y + l.cell * 0.5, l.formationBottom + 0.001)
+        }
+        // Below the whole formation.
+        let formationBottom = l.slots.map(\.center.y).max()! + l.cell / 2
+        XCTAssertGreaterThan(d[0]! - l.cell / 2, formationBottom)
+    }
+
+    func testWithoutRoomNeedsYouDropsOneCell() {
+        let l = InvadersLayout.layout(groups: [.init(name: "a", members: [0, 1])], in: CGSize(width: 600, height: 52),
+                                      maxCell: 12, centered: true)
+        let d = InvadersLayout.descents(l, waiting: [(1, 9_999)])
+        XCTAssertEqual(d[1]!, l.slots[1].center.y + l.cell, accuracy: 0.001)
+    }
+
+    func testOnlyRecentFinishedStayAndTheRestFoldIntoPlusN() {
+        let now = Date(timeIntervalSince1970: 1000)
+        let done: Set<Int> = [1, 2, 3, 4, 5]
+        let g = InvadersLayout.formation([.init(name: "a", members: [0, 1, 2, 3, 4, 5, 6])],
+                                         done: { done.contains($0) },
+                                         lastActivity: { now.addingTimeInterval(Double($0)) })
+        XCTAssertEqual(g[0].members, [0, 6, 5, 4, 3])
+        XCTAssertEqual(g[0].collapsed, 2)
+        let l = InvadersLayout.layout(groups: g, in: CGSize(width: 420, height: 400))
+        XCTAssertNotNil(l.more[0])
+        XCTAssertFalse(l.slots.contains { abs($0.center.x - l.more[0]!.x) < 0.001 && abs($0.center.y - l.more[0]!.y) < 0.001 })
+    }
+
     func testStepWalksRightThenBack() {
         let seq = (0..<10).map { InvadersLayout.step(at: Double($0) * InvadersLayout.stepPeriod + 0.1) }
         XCTAssertEqual(seq, [0, 1, 2, 3, 4, 3, 2, 1, 0, 1])
