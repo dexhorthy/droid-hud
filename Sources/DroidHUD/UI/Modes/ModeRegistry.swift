@@ -10,5 +10,6 @@ enum ModeRegistry {
         StackMode.descriptor,
         StripMode.descriptor,
         VersusMode.descriptor,
+        ZenMode.descriptor,
     ]
 }
