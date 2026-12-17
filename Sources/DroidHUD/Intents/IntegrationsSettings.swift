@@ -19,7 +19,7 @@ struct IntegrationsSettings: View {
                     .onChange(of: widgets) { _, on in integrations?.setWidgets(on) }
                 if let bridge = integrations?.widgets {
                     if !bridge.isAvailable {
-                        note("The App Group container isn't available, so widgets can't read the HUD's data. Build the app with scripts/bundle-app.sh.")
+                        note("Widgets are off in this build: it isn't signed with a team ID, so it can't share data with them. Build with TEAM_ID set (see docs/RELEASING.md) to use widgets.")
                     } else if let error = bridge.lastError {
                         note("Last write failed: \(error)", color: .red)
                     }

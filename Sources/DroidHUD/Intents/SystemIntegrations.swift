@@ -3,6 +3,7 @@ import AppKit
 import Combine
 import CoreSpotlight
 import DroidHUDCore
+import Security
 import UniformTypeIdentifiers
 import WidgetKit
 
@@ -71,11 +72,22 @@ final class WidgetBridge {
         Bundle.main.object(forInfoDictionaryKey: WidgetSnapshotStore.appGroupInfoKey) as? String ?? WidgetSnapshotStore.defaultAppGroup
     }
 
-    /// nil when the App Group container isn't available (for example `swift run` without a bundle).
+    /// nil when the App Group container isn't available (for example `swift run` without a bundle)
+    /// or this build isn't entitled to it.
     nonisolated static var sharedStore: WidgetSnapshotStore? {
-        guard Bundle.main.bundleIdentifier != nil,
+        guard Bundle.main.bundleIdentifier != nil, hasAppGroupEntitlement,
               let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
         return WidgetSnapshotStore.inContainer(dir)
+    }
+
+    /// Whether this process's signature claims the App Group. Without the claim (ad-hoc builds),
+    /// macOS 15+ answers the first write into the group container with an "access data from other
+    /// apps" prompt, and the write blocks the main thread until someone answers it.
+    nonisolated static var hasAppGroupEntitlement: Bool {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let groups = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String]
+        else { return false }
+        return groups.contains(appGroup)
     }
 
     private let fileStore = WidgetBridge.sharedStore
