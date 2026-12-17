@@ -34,6 +34,8 @@ USAGE
   droidhud repos                     Droids, credits and PRs per repository
   droidhud open <id>                 Open a session in Factory (prints the link)
 \(coverageUsage)
+  droidhud version                   Print the version
+  droidhud update [--pre]            Check GitHub for a newer release (no key needed)
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -44,7 +46,7 @@ OPTIONS
   --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
   --budget N        watch: alert once today's credits reach N
   --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
-  --json            status, needs, prs, repos and the commands above: print JSON
+  --json            status, needs, prs, repos, update and the commands above: print JSON
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -265,6 +267,7 @@ func runMain() async {
     var o = parse(Array(CommandLine.arguments.dropFirst()))
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
+    if await runVersionCommand(command, o, st) { return }
     let knownCommands = Set<String>(["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
                                       "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs", "repos", "open"])
         .union(coverageCommands)

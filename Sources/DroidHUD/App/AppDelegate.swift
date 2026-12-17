@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         integrations = SystemIntegrations(store: store)
         store.onHUDVisibilityChange = { [weak hud] visible in hud?.setVisible(visible) }
         store.start()
+        UpdateController.shared.start(store: store)
         if store.settings.hudVisible { hud.show() }
 
         registerHotKeys()

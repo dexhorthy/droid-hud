@@ -126,6 +126,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         export.submenu = exportMenu
         menu.addItem(export)
         menu.addItem(.separator())
+        menu.addItem(UpdateController.shared.menuItem())
         menu.addItem(ActionMenuItem(title: "Settings…", key: ",") { [weak self] in self?.actions?.showSettings() })
         menu.addItem(ActionMenuItem(title: "Quit Droid HUD", key: "q") { NSApp.terminate(nil) })
         return menu
