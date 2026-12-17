@@ -161,8 +161,7 @@ struct ModeDroidRow: View {
             let p = ctx.palette
             HStack(spacing: DS.space(2)) {
                 Circle().fill(p.status(droid.status)).frame(width: 6, height: 6)
-                Text(droid.title).font(p.sans(13, weight: .medium)).foregroundStyle(p.text)
-                    .lineLimit(1).truncationMode(.tail)
+                DroidTitle(droid, ctx: ctx)
                 Spacer(minLength: DS.space(1))
                 Text(droid.status.label).dsLabel(droid.status == .waiting ? p.accent : p.text2, size: 9, in: p)
                     .lineLimit(1)

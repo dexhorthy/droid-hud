@@ -37,13 +37,18 @@ public final class DemoWorld: @unchecked Sendable {
     /// Demo-only progress per session (0...1). The API has no progress field, so view modes get it from here in demo mode.
     private var progress: [String: Double] = [:]
     private let droidCount: Int?
+    private let profile: DemoProfile
 
     /// - Parameter droids: when set, the world holds exactly this many standalone droids and spawns
     ///   no new ones, instead of the default fleet of droids and workstreams.
-    public init(seed: UInt64 = 42, droids: Int? = nil, clock: @escaping @Sendable () -> Date = { Date() }) {
+    /// - Parameter profile: `.real` and `.realWaiting` hold the `RealFleet` instead and keep it calm: about
+    ///   as many droids start as finish, no new prompts appear, and none are added. `droids` wins over it.
+    public init(seed: UInt64 = 42, droids: Int? = nil, profile: DemoProfile = .story,
+                clock: @escaping @Sendable () -> Date = { Date() }) {
         self.rng = SplitMix64(seed: seed)
         self.clock = clock
         self.droidCount = droids
+        self.profile = droids == nil ? profile : .story
         populate()
     }
 
@@ -91,6 +96,8 @@ public final class DemoWorld: @unchecked Sendable {
         ]
         if let fixed = droidCount {
             populateFixed(fixed, now: now)
+        } else if profile.isReal {
+            populateReal(now: now)
         } else {
             populateStory(now: now)
         }
@@ -143,6 +150,27 @@ public final class DemoWorld: @unchecked Sendable {
             sessions[id]?.attention?.since = now - 18 * 60_000
             sessions[id]?.updatedAt = now - 18 * 60_000
         }
+    }
+
+    private func populateReal(now: EpochMillis) {
+        let agentTag = { (ws: String) in [SessionTag(name: "mission-v2", metadata: ["kind": .string("agent"), "missionId": .string(ws)])] }
+        for (wi, ws) in RealFleet.workstreams.enumerated() {
+            let created = now - Int64(wi + 1) * 3_600_000
+            let wsId = addSession(title: ws.title, status: ws.working ? .running : .idle, created: created,
+                                  updated: ws.working ? now - 30_000 : now - Int64(wi + 1) * 1_500_000,
+                                  tags: [SessionTag(name: "mission-v2", metadata: ["kind": .string("orchestrator")])])
+            sessions[wsId]?.tags = [SessionTag(name: "mission-v2", metadata: ["kind": .string("orchestrator"), "missionId": .string(wsId)])]
+            workstreams[wsId] = (preview: "Kicked off \(ws.agents.count) agents.", needs: 0)
+            for (ai, agent) in ws.agents.enumerated() {
+                addSession(title: agent.title, status: agent.working ? .running : .idle, created: created + Int64(ai + 1) * 90_000,
+                           updated: agent.working ? now - Int64(ai) * 20_000 : now - Int64(ai + 2) * 600_000, tags: agentTag(wsId))
+            }
+        }
+        for (i, s) in RealFleet.standalone.enumerated() {
+            let created = now - Int64(i + 2) * 5_400_000
+            addSession(title: s.title, status: s.working ? .running : .idle, created: created, updated: s.working ? now - 20_000 : created + 1_800_000)
+        }
+        if profile == .realWaiting, let id = order.first(where: { sessions[$0]?.title == RealFleet.waitingTitle }) { askQuestion(id) }
     }
 
     private func populateAutomations(now: EpochMillis) {
@@ -253,6 +281,9 @@ public final class DemoWorld: @unchecked Sendable {
     private func advanceLocked() {
         step += 1
         let now = clock().epochMillis
+        // The real profiles keep about 12 of 26 working (finish and restart rates balance there), and no
+        // new droid starts waiting on you: `.real` stays at none, `.realWaiting` at its one.
+        let calm = profile.isReal
         for id in order {
             guard var s = sessions[id], s.archivedAt == nil, !frozen.contains(id) else { continue }
             let isOrchestrator = s.missionKind == "orchestrator"
@@ -265,7 +296,7 @@ public final class DemoWorld: @unchecked Sendable {
                 s.usage = Self.grow(s.usage ?? TokenUsage(), rng: &rng)
                 // Never reaches 1 while running; finishing sets it to 1.
                 progress[id] = min(0.97, (progress[id] ?? 0) + Double(rng.next() % 40 + 10) / 1000)
-                if !isOrchestrator && chance(0.08) {
+                if !isOrchestrator && chance(calm ? 0.02 : 0.08) {
                     s.status = .idle; s.completedAt = now
                     progress[id] = 1
                     if s.artifacts == nil, let root = s.sessionSettings?.worktree?.repoRoot,
@@ -274,7 +305,7 @@ public final class DemoWorld: @unchecked Sendable {
                         s.artifacts = [SessionArtifact(id: "pr-\(n)", url: "https://github.com/\(repo)/pull/\(n)", title: "PR #\(n)",
                                                        provider: "github", kind: "pull_request")]
                     }
-                } else if !isOrchestrator && chance(0.03) {
+                } else if !isOrchestrator && !calm && chance(0.03) {
                     sessions[id] = s
                     if chance(0.5) { requestPermission(id) } else { askQuestion(id) }
                     continue
@@ -282,14 +313,14 @@ public final class DemoWorld: @unchecked Sendable {
             case .pending:
                 if chance(0.5) { s.status = .running; s.updatedAt = now }
             case .idle, .unknown:
-                if chance(isOrchestrator ? 0.01 : 0.025) {
+                if chance(isOrchestrator ? (calm ? 0 : 0.01) : (calm ? 0.02 : 0.025)) {
                     s.status = .pending; s.updatedAt = now; s.completedAt = nil
                     progress[id] = 0
                 }
             }
             sessions[id] = s
         }
-        if droidCount == nil, step % 25 == 0 {
+        if droidCount == nil, !calm, step % 25 == 0 {
             addSession(title: pick(Self.standaloneTitles) + " (follow-up)", status: .running, created: now, updated: now)
         }
         if step % 15 == 0, let a = automations.filter(\.isActive).randomElement(using: &rng) {

@@ -49,7 +49,8 @@ final class HUDStore: ObservableObject {
     init() {
         isFirstLaunch = AppSettings.isFirstLaunch
         settings = AppSettings.load()
-        if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--demo") || DemoProfile.fromArguments(args) != nil { settings.demoMode = true }
         if let cycle = AttractSettings.fromArguments(ProcessInfo.processInfo.arguments) { settings.attract = cycle }
         themeOverride = HUDTheme.launchOverride(arguments: ProcessInfo.processInfo.arguments,
                                                 environment: ProcessInfo.processInfo.environment)?.id
@@ -114,7 +115,8 @@ final class HUDStore: ObservableObject {
         let newClient: FactoryClient
         if settings.demoMode {
             let droids = ProcessInfo.processInfo.arguments.lazy.compactMap { $0.hasPrefix("--demo-droids=") ? Int($0.dropFirst(14)) : nil }.first
-            let world = DemoWorld(seed: UInt64(Date().timeIntervalSince1970), droids: droids)
+            let world = DemoWorld(seed: UInt64(Date().timeIntervalSince1970), droids: droids,
+                                  profile: DemoProfile.fromArguments(ProcessInfo.processInfo.arguments) ?? .story)
             demoWorld = world
             newClient = DemoTransport.client(world: world)
             credentialSource = .demo

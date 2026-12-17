@@ -26,6 +26,8 @@ struct ModeContext {
     /// rather than the fixed `DS.bg` / `DS.text` constants so the mode follows the theme; subviews without
     /// the context read `@Environment(\.modePalette)`.
     var palette: DS.Palette = .dark
+    /// Backs `title(_:)`; not part of the memberwise initializer.
+    let titleCache = DroidTitleCache()
 
     /// Demo context at a size class's preset size, for previews and the gallery.
     static func demo(_ size: HUDSizeClass, palette: DS.Palette = .dark) -> ModeContext {
