@@ -92,7 +92,8 @@ enum DemoCoverage {
                 return TokenAnalyticsDay(date: date, groupKey: nil, billableTokens: billable, inputTokens: billable * 3,
                                          outputTokens: billable / 4, cacheReadTokens: billable * 9, cacheWriteTokens: billable / 2, byModel: nil)
             }
-            return ok(TokenAnalytics(data: days))
+            // The real API lists the newest day first.
+            return ok(TokenAnalytics(data: days.reversed()))
         default: break
         }
         return nil
