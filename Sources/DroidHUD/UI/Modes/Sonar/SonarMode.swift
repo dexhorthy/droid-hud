@@ -9,6 +9,7 @@ enum SonarMode {
 }
 
 struct SonarView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -79,16 +80,16 @@ struct SonarView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func droid(_ id: String) -> ModeDroid? { ctx.droids.first { $0.id == id } }
     private func focus(_ log: [SonarLayout.Contact]) -> SonarLayout.Contact? {
         hovered.flatMap { h in log.first { $0.id == h } } ?? log.first
     }
-    private var hline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hline: some View { Rectangle().fill(pal.line).frame(height: DS.hairline) }
     private var vline: some View {
-        Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
+        Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
     }
 }
 
@@ -105,8 +106,8 @@ private func sonarHelp(_ ctx: ModeContext, _ id: String?) -> String {
 enum SonarGlyph {
     /// working: filled dot; needs you: filled dot (the ping ring is drawn separately); idle: hollow
     /// circle; error: outlined diamond; done: small faint square.
-    static func draw(_ s: ModeStatus, at p: CGPoint, r: CGFloat, in g: GraphicsContext) {
-        let c = DS.status(s)
+    static func draw(_ s: ModeStatus, at p: CGPoint, r: CGFloat, in g: GraphicsContext, palette pal: DS.Palette) {
+        let c = pal.status(s)
         let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
         switch s {
         case .working, .waiting: g.fill(Path(ellipseIn: box), with: .color(c))
@@ -125,6 +126,7 @@ enum SonarGlyph {
 // MARK: - Header
 
 struct SonarHeader: View {
+    @Environment(\.modePalette) private var pal
     let contacts: [SonarLayout.Contact]
     let compact: Bool
 
@@ -132,24 +134,25 @@ struct SonarHeader: View {
         let pinging = contacts.filter { $0.status == .waiting }.count
         let live = contacts.filter { $0.status != .done }.count
         HStack(spacing: DS.space(3)) {
-            if !compact { Text("Sonar").dsLabel(DS.textDim) }
-            Text((compact ? "" : "Passive BB · ") + "\(live) contact\(live == 1 ? "" : "s")").font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+            if !compact { Text("Sonar").dsLabel(pal.text2, in: pal) }
+            Text((compact ? "" : "Passive BB · ") + "\(live) contact\(live == 1 ? "" : "s")").font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
-            if pinging > 0 { Text("\(pinging) pinging").dsLabel(DS.accent, size: 9).fixedSize() }
+            if pinging > 0 { Text("\(pinging) pinging").dsLabel(pal.accent, size: 9, in: pal).fixedSize() }
         }
     }
 }
 
 struct SonarHeaderBlock: View {
+    @Environment(\.modePalette) private var pal
     let contacts: [SonarLayout.Contact]
     static func count(_ n: Int) -> String { "\(n) contact\(n == 1 ? "" : "s")" }
     var body: some View {
         let pinging = contacts.filter { $0.status == .waiting }.count
         VStack(alignment: .leading, spacing: 2) {
-            Text("Sonar").dsLabel(DS.textDim)
+            Text("Sonar").dsLabel(pal.text2, in: pal)
             HStack(spacing: DS.space(2)) {
-                Text(SonarHeaderBlock.count(contacts.filter { $0.status != .done }.count)).font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
-                if pinging > 0 { Text("\(pinging) pinging").font(DS.Typeface.micro).foregroundStyle(DS.accent) }
+                Text(SonarHeaderBlock.count(contacts.filter { $0.status != .done }.count)).font(pal.mono(9)).foregroundStyle(pal.faint)
+                if pinging > 0 { Text("\(pinging) pinging").font(pal.mono(9)).foregroundStyle(pal.accent) }
             }
             .lineLimit(1)
         }
@@ -159,6 +162,7 @@ struct SonarHeaderBlock: View {
 // MARK: - Forward arc
 
 struct SonarArc: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let contacts: [SonarLayout.Contact]
     @Binding var hovered: String?
@@ -194,7 +198,7 @@ struct SonarArc: View {
                     }
                 }
                 if contacts.isEmpty {
-                    Text("No contacts").dsLabel(DS.textDim).position(x: geom.origin.x, y: geom.origin.y - radius * 0.45)
+                    Text("No contacts").dsLabel(pal.text2, in: pal).position(x: geom.origin.x, y: geom.origin.y - radius * 0.45)
                 }
             }
             .contentShape(Rectangle())
@@ -225,15 +229,15 @@ struct SonarArc: View {
     private func drawFloor(_ g: GraphicsContext, _ geom: Geometry) {
         var disc = arcPath(geom, range: 1)
         disc.closeSubpath()
-        g.fill(disc, with: .color(DS.sunken))
-        g.stroke(disc, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+        g.fill(disc, with: .color(pal.sunken))
+        g.stroke(disc, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
         // Range rings at 1 min, 10 min and 1 h of quiet.
         for (age, label) in [(60.0, "1m"), (600.0, "10m"), (3600.0, "1h")] {
             let r = SonarLayout.range(age: age)
-            g.stroke(arcPath(geom, range: r), with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            g.stroke(arcPath(geom, range: r), with: .color(pal.line), lineWidth: DS.Stroke.hairline)
             if labels {
                 let q = geom.point(bearing: -90, range: r)
-                g.draw(Text(label).font(DS.Typeface.micro).foregroundColor(DS.textFaint), at: CGPoint(x: q.x, y: q.y + 3), anchor: .top)
+                g.draw(Text(label).font(pal.mono(9)).foregroundColor(pal.faint), at: CGPoint(x: q.x, y: q.y + 3), anchor: .top)
             }
         }
         // Bearing spokes every 30°, ticks every 10°.
@@ -241,10 +245,10 @@ struct SonarArc: View {
             let major = Int(b) % 30 == 0
             var tick = Path()
             tick.move(to: geom.point(bearing: b, range: major ? 0.12 : 0.96)); tick.addLine(to: geom.point(bearing: b, range: 1))
-            g.stroke(tick, with: .color(DS.line), lineWidth: major ? DS.Stroke.hairline : DS.Stroke.line)
+            g.stroke(tick, with: .color(pal.line), lineWidth: major ? DS.Stroke.hairline : DS.Stroke.line)
             if labels && major {
                 let q = geom.point(bearing: b, range: 1.07)
-                g.draw(Text(SonarLayout.bearingLabel(b)).font(DS.Typeface.micro).foregroundColor(DS.textFaint), at: q, anchor: .center)
+                g.draw(Text(SonarLayout.bearingLabel(b)).font(pal.mono(9)).foregroundColor(pal.faint), at: q, anchor: .center)
             }
         }
         // Own ship: a small hull outline pointing ahead.
@@ -253,7 +257,7 @@ struct SonarArc: View {
         hull.move(to: CGPoint(x: o.x, y: o.y - 7)); hull.addLine(to: CGPoint(x: o.x + 3, y: o.y - 1))
         hull.addLine(to: CGPoint(x: o.x + 3, y: o.y + 3)); hull.addLine(to: CGPoint(x: o.x - 3, y: o.y + 3))
         hull.addLine(to: CGPoint(x: o.x - 3, y: o.y - 1)); hull.closeSubpath()
-        g.stroke(hull, with: .color(DS.text), lineWidth: DS.Stroke.line)
+        g.stroke(hull, with: .color(pal.text), lineWidth: DS.Stroke.line)
     }
 
     private func drawContacts(_ g: GraphicsContext, _ geom: Geometry, size: CGSize, t: Double) {
@@ -261,7 +265,7 @@ struct SonarArc: View {
         if !ctx.reduceMotion {
             let w = SonarLayout.wavefront(t: t)
             let step = (1 - (w * 4).rounded(.down) / 4) * 0.5
-            g.stroke(arcPath(geom, range: w), with: .color(DS.lineStrong.opacity(step)), lineWidth: DS.Stroke.line)
+            g.stroke(arcPath(geom, range: w), with: .color(pal.lineStrong.opacity(step)), lineWidth: DS.Stroke.line)
         }
         let dense = contacts.count > 24
         let r: CGFloat = dense ? 2.5 : 3
@@ -270,12 +274,12 @@ struct SonarArc: View {
             let ph = SonarLayout.pingPhase(id: c.id, t: t)
             let rr = r + CGFloat(ctx.reduceMotion ? 0.5 : ph) * 16
             g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - rr, y: pts[i].y - rr, width: rr * 2, height: rr * 2)),
-                     with: .color(DS.accent.opacity(ctx.reduceMotion ? 0.8 : 1 - ph)), lineWidth: DS.Stroke.line)
+                     with: .color(pal.accent.opacity(ctx.reduceMotion ? 0.8 : 1 - ph)), lineWidth: DS.Stroke.line)
         }
         for (i, c) in contacts.enumerated() {
-            SonarGlyph.draw(c.status, at: pts[i], r: r, in: g)
+            SonarGlyph.draw(c.status, at: pts[i], r: r, in: g, palette: pal)
             if c.id == hovered {
-                g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - 8, y: pts[i].y - 8, width: 16, height: 16)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - 8, y: pts[i].y - 8, width: 16, height: 16)), with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         // Designation labels, most urgent first; a label that would land on another is skipped.
@@ -292,8 +296,8 @@ struct SonarArc: View {
         var taken: [CGRect] = pts.map { CGRect(x: $0.x - 4, y: $0.y - 4, width: 8, height: 8) } + [hull]
         for i in order {
             let c = contacts[i]
-            let colour = c.status == .waiting ? DS.accent : (c.status == .error ? DS.status(.error) : DS.textDim)
-            let text = g.resolve(Text(c.designation).font(DS.Typeface.micro).foregroundColor(colour))
+            let colour = c.status == .waiting ? pal.accent : (c.status == .error ? pal.status(.error) : pal.text2)
+            let text = g.resolve(Text(c.designation).font(pal.mono(9)).foregroundColor(colour))
             let s = text.measure(in: CGSize(width: 80, height: 20))
             let p = pts[i]
             let slots = [CGRect(x: p.x + 7, y: p.y - s.height / 2, width: s.width, height: s.height),
@@ -314,6 +318,7 @@ struct SonarArc: View {
 // MARK: - Waterfall
 
 struct SonarWaterfall: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let contacts: [SonarLayout.Contact]
     let hovered: String?
@@ -334,15 +339,15 @@ struct SonarWaterfall: View {
         let left: CGFloat = axisLabels ? 26 : 4, right: CGFloat = 4
         let top: CGFloat = axisLabels ? 14 : 4, bottom: CGFloat = 4
         let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
-        g.fill(Path(plot), with: .color(DS.sunken))
+        g.fill(Path(plot), with: .color(pal.sunken))
         let rowH: CGFloat = 3
         let rows = Int(plot.height / rowH)
         let x = { (b: Double) in plot.minX + CGFloat(SonarLayout.waterfallX(b)) * plot.width }
         for b in stride(from: -60.0, through: 60, by: 30) {
             var p = Path(); p.move(to: CGPoint(x: x(b), y: plot.minY)); p.addLine(to: CGPoint(x: x(b), y: plot.maxY))
-            g.stroke(p, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            g.stroke(p, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
             if axisLabels {
-                g.draw(Text(SonarLayout.bearingLabel(b)).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                g.draw(Text(SonarLayout.bearingLabel(b)).font(pal.mono(9)).foregroundColor(pal.faint),
                        at: CGPoint(x: x(b), y: plot.minY - 2), anchor: .bottom)
             }
         }
@@ -350,7 +355,7 @@ struct SonarWaterfall: View {
             let minutesPerRow = SonarLayout.rowSeconds / 60
             for k in stride(from: 0, to: rows, by: 20) {
                 let label = k == 0 ? "now" : "-\(Int(Double(k) * minutesPerRow))m"
-                g.draw(Text(label).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                g.draw(Text(label).font(pal.mono(9)).foregroundColor(pal.faint),
                        at: CGPoint(x: plot.minX - 3, y: plot.minY + CGFloat(k) * rowH), anchor: .topTrailing)
             }
         }
@@ -359,20 +364,20 @@ struct SonarWaterfall: View {
         for k in 0..<rows {
             for col in 0..<cols where SonarLayout.noise(col, tick - k) > 0.94 {
                 g.fill(Path(CGRect(x: plot.minX + CGFloat(col) * 3, y: plot.minY + CGFloat(k) * rowH + 1, width: 1, height: 1)),
-                       with: .color(DS.textFaint.opacity(0.5)))
+                       with: .color(pal.faint.opacity(0.5)))
             }
         }
         let wf = SonarLayout.waterfall(contacts, rows: rows, tick: tick)
         for (k, row) in wf.enumerated() {
             for tr in row {
-                let colour = tr.status == .waiting ? DS.accent : DS.status(tr.status)
+                let colour = tr.status == .waiting ? pal.accent : pal.status(tr.status)
                 let w: CGFloat = tr.id == hovered ? 3 : 2
                 g.fill(Path(CGRect(x: x(tr.bearing) - w / 2, y: plot.minY + CGFloat(k) * rowH, width: w, height: rowH)),
                        with: .color(colour.opacity(tr.strength)))
             }
         }
         if contacts.isEmpty {
-            g.draw(Text("NO CONTACTS").font(DS.Typeface.micro).foregroundColor(DS.textDim), at: CGPoint(x: plot.midX, y: plot.midY), anchor: .center)
+            g.draw(Text("NO CONTACTS").font(pal.mono(9)).foregroundColor(pal.text2), at: CGPoint(x: plot.midX, y: plot.midY), anchor: .center)
         }
     }
 }
@@ -380,6 +385,7 @@ struct SonarWaterfall: View {
 // MARK: - Strip: bearing tape
 
 struct SonarTape: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let contacts: [SonarLayout.Contact]
     @Binding var hovered: String?
@@ -415,12 +421,12 @@ struct SonarTape: View {
 
     private func draw(_ g: GraphicsContext, w: CGFloat, h: CGFloat, pts: [CGPoint], t: Double) {
         var base = Path(); base.move(to: CGPoint(x: 0, y: h - 12)); base.addLine(to: CGPoint(x: w, y: h - 12))
-        g.stroke(base, with: .color(DS.line), lineWidth: DS.Stroke.line)
+        g.stroke(base, with: .color(pal.line), lineWidth: DS.Stroke.line)
         for b in stride(from: -90.0, through: 90, by: 30) {
             let x = CGFloat(SonarLayout.waterfallX(b)) * (w - 8) + 4
             var tick = Path(); tick.move(to: CGPoint(x: x, y: h - 15)); tick.addLine(to: CGPoint(x: x, y: h - 12))
-            g.stroke(tick, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
-            g.draw(Text(SonarLayout.bearingLabel(b)).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+            g.stroke(tick, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
+            g.draw(Text(SonarLayout.bearingLabel(b)).font(pal.mono(9)).foregroundColor(pal.faint),
                    at: CGPoint(x: min(max(x, 10), w - 10), y: h - 1), anchor: .bottom)
         }
         for (i, c) in contacts.enumerated() {
@@ -428,15 +434,15 @@ struct SonarTape: View {
                 let ph = SonarLayout.pingPhase(id: c.id, t: t)
                 let rr = 2.5 + CGFloat(ctx.reduceMotion ? 0.5 : ph) * 8
                 g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - rr, y: pts[i].y - rr, width: rr * 2, height: rr * 2)),
-                         with: .color(DS.accent.opacity(ctx.reduceMotion ? 0.8 : 1 - ph)), lineWidth: DS.Stroke.line)
+                         with: .color(pal.accent.opacity(ctx.reduceMotion ? 0.8 : 1 - ph)), lineWidth: DS.Stroke.line)
             }
-            SonarGlyph.draw(c.status, at: pts[i], r: 2.5, in: g)
+            SonarGlyph.draw(c.status, at: pts[i], r: 2.5, in: g, palette: pal)
             if c.id == hovered {
-                g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - 6, y: pts[i].y - 6, width: 12, height: 12)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                g.stroke(Path(ellipseIn: CGRect(x: pts[i].x - 6, y: pts[i].y - 6, width: 12, height: 12)), with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         if contacts.isEmpty {
-            g.draw(Text("NO CONTACTS").font(DS.Typeface.micro).foregroundColor(DS.textDim), at: CGPoint(x: w / 2, y: (h - 12) / 2), anchor: .center)
+            g.draw(Text("NO CONTACTS").font(pal.mono(9)).foregroundColor(pal.text2), at: CGPoint(x: w / 2, y: (h - 12) / 2), anchor: .center)
         }
     }
 }
@@ -444,6 +450,7 @@ struct SonarTape: View {
 // MARK: - Contact log
 
 struct SonarLogRow: View {
+    @Environment(\.modePalette) private var pal
     let contact: SonarLayout.Contact
     let droid: ModeDroid?
     let ctx: ModeContext
@@ -453,28 +460,28 @@ struct SonarLogRow: View {
 
     var body: some View {
         let c = contact
-        let colour = c.status == .waiting ? DS.accent : DS.status(c.status)
+        let colour = c.status == .waiting ? pal.accent : pal.status(c.status)
         Button { ctx.open(c.id) } label: {
             HStack(spacing: 0) {
                 Rectangle().fill(colour).frame(width: 2)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: DS.space(2)) {
-                        Text(c.designation).font(DS.mono(10)).fixedSize().foregroundStyle(c.status == .waiting ? DS.accent : DS.text)
+                        Text(c.designation).font(pal.mono(10)).fixedSize().foregroundStyle(c.status == .waiting ? pal.accent : pal.text)
                         if !narrow {
-                            Text("BRG \(SonarLayout.bearingLabel(c.bearing))").font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
-                            Text(String(format: "RNG %.1f", c.range * 10)).font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
+                            Text("BRG \(SonarLayout.bearingLabel(c.bearing))").font(pal.mono(9)).foregroundStyle(pal.faint)
+                            Text(String(format: "RNG %.1f", c.range * 10)).font(pal.mono(9)).foregroundStyle(pal.faint)
                         }
                         Spacer(minLength: 0)
-                        Text(classLabel).dsLabel(c.status == .waiting ? DS.accent : DS.textFaint, size: 9).fixedSize()
+                        Text(classLabel).dsLabel(c.status == .waiting ? pal.accent : pal.faint, size: 9, in: pal).fixedSize()
                     }
                     .lineLimit(1)
-                    Text(droid?.title ?? "").font(DS.Typeface.caption).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                    Text(droid?.title ?? "").font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
                 }
                 .padding(.horizontal, DS.space(2))
                 .padding(.vertical, DS.space(1))
             }
-            .background(hovered == c.id ? DS.surface2 : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+            .background(hovered == c.id ? pal.hover : pal.surface, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(pal.line, lineWidth: DS.Stroke.line))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
             .contentShape(Rectangle())
         }
@@ -496,6 +503,7 @@ struct SonarLogRow: View {
 }
 
 struct SonarLog: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let contacts: [SonarLayout.Contact]
     @Binding var hovered: String?
@@ -503,10 +511,10 @@ struct SonarLog: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Contact log · \(contacts.count)").dsLabel(DS.textFaint, size: 9)
+            Text("Contact log · \(contacts.count)").dsLabel(pal.faint, size: 9, in: pal)
                 .padding(.horizontal, compact ? DS.space(2) : DS.space(3)).padding(.top, DS.space(2))
             if contacts.isEmpty {
-                Text("No contacts").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("No contacts").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: DS.space(1)) {
