@@ -33,7 +33,10 @@ without creating a release. They're attached to the run.
 
 Without secrets, the app is ad-hoc signed. It runs, but macOS warns on first launch and users must
 approve it in System Settings → Privacy & Security. To ship a notarized build, add these repository
-secrets; `scripts/sign-notarize.sh` picks them up automatically:
+secrets. The workflow imports the certificate (`scripts/sign-notarize.sh setup`), passes the identity
+and team to `scripts/bundle-app.sh` (which signs the widget extension and the app with their
+entitlements, and uses the App Group `<TEAM_ID>.com.dexhorthy.droidhud`), then notarizes and staples
+the app and the disk image:
 
 | Secret | What it is |
 | --- | --- |
@@ -55,9 +58,9 @@ secrets; `scripts/sign-notarize.sh` picks them up automatically:
 | Script | Does |
 | --- | --- |
 | `scripts/set-version.sh <v>` | Stamps `DroidHUDVersion.current` |
-| `scripts/bundle-app.sh` | Builds and ad-hoc signs `dist/Droid HUD.app` (`UNIVERSAL=1` for both architectures) |
+| `scripts/bundle-app.sh` | Builds and signs `dist/Droid HUD.app` with its widget extension (`UNIVERSAL=1` for both architectures; ad hoc unless `SIGN_IDENTITY` is set) |
 | `scripts/make-dmg.sh <v>` | Packs the app into `dist/DroidHUD-<v>.dmg` |
-| `scripts/sign-notarize.sh app\|dmg <path>` | Developer ID signing and notarization when configured |
+| `scripts/sign-notarize.sh setup\|app\|dmg` | Certificate import, notarization and stapling, and disk image signing, when configured |
 | `scripts/package-cli.sh <v>` | Builds and tars the CLI for this platform |
 | `scripts/release-notes.sh <v>` | Prints that version's CHANGELOG section |
 | `scripts/render-homebrew.sh <v> dist` | Fills the Homebrew templates with checksums |

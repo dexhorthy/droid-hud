@@ -26,8 +26,12 @@ trap 'rm -rf "$stage"' EXIT
 cp "$bin" "$stage/droidhud"
 strip "$stage/droidhud" 2>/dev/null || true
 if [[ "$(uname)" == "Darwin" ]]; then
-  codesign --force --sign "${CODESIGN_IDENTITY:--}" --options runtime --timestamp=none "$stage/droidhud" 2>/dev/null \
-    || codesign --force --sign - "$stage/droidhud"
+  identity="${CODESIGN_IDENTITY:--}"
+  if [[ "$identity" == "-" ]]; then
+    codesign --force --sign - "$stage/droidhud"
+  else
+    codesign --force --options runtime --timestamp --sign "$identity" "$stage/droidhud"
+  fi
 fi
 cp LICENSE README.md "$stage/" 2>/dev/null || true
 

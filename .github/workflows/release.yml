@@ -65,12 +65,21 @@ jobs:
         run: scripts/set-version.sh "$VERSION"
       - name: Test
         run: swift test --parallel
-      - name: Build the app (universal)
-        run: UNIVERSAL=1 scripts/bundle-app.sh
-      - name: Sign and notarize the app
+      - name: Import the signing certificate
         env:
           MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: scripts/sign-notarize.sh setup
+      - name: Build the app (universal, with widgets)
+        env:
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Without an identity, bundle-app.sh signs ad hoc and must not claim a team App Group.
+          if [[ -n "$IDENTITY" ]]; then export SIGN_IDENTITY="$IDENTITY" TEAM_ID="$TEAM"; fi
+          UNIVERSAL=1 scripts/bundle-app.sh
+      - name: Notarize the app
+        env:
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -85,8 +94,6 @@ jobs:
         run: scripts/make-dmg.sh "$VERSION"
       - name: Sign and notarize the disk image
         env:
-          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -102,6 +109,7 @@ jobs:
           lipo -archs "$app/Contents/MacOS/DroidHUD" | grep -q arm64
           lipo -archs "$app/Contents/MacOS/DroidHUD" | grep -q x86_64
           codesign --verify --deep --strict "$app"
+          test -d "$app/Contents/PlugIns/DroidHUDWidgets.appex"
           hdiutil imageinfo "dist/DroidHUD-${VERSION}.dmg" > /dev/null
           tar -xzf "dist/droidhud-${VERSION}-macos-universal.tar.gz" -C "$RUNNER_TEMP" droidhud
           test "$("$RUNNER_TEMP/droidhud" version)" = "droidhud ${VERSION}"
