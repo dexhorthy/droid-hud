@@ -11,6 +11,7 @@ enum ConveyorMode {
 
 struct ConveyorView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -35,7 +36,7 @@ struct ConveyorView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Floor").dsLabel(DS.textDim)
+                    Text("Floor").dsLabel(pal.text2, in: pal)
                     floor(groups)
                     summary(groups).frame(width: 170, alignment: .trailing)
                 }
@@ -49,18 +50,18 @@ struct ConveyorView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func header(_ groups: [[ModeDroid]]) -> some View {
         HStack(spacing: DS.space(2)) {
             if let d = ctx.droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text(narrow ? "Floor" : "Factory floor").dsLabel(DS.textDim).lineLimit(1)
+                Text(narrow ? "Floor" : "Factory floor").dsLabel(pal.text2, in: pal).lineLimit(1)
                 Spacer(minLength: DS.space(1))
                 summary(groups)
             }
@@ -72,12 +73,12 @@ struct ConveyorView: View {
         let shipped = groups[4].count, waiting = groups[2].count
         return HStack(spacing: DS.space(2)) {
             if isStrip, let d = ctx.droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
                 Text(narrow ? "\(shipped)/\(ctx.droids.count)" : "\(shipped)/\(ctx.droids.count) shipped")
-                    .dsLabel(DS.textDim, size: 9).monospacedDigit()
+                    .dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 if waiting > 0 {
-                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
                 }
             }
         }
@@ -109,9 +110,9 @@ struct ConveyorView: View {
                         .help("\(d.title) · \(d.status.label)")
                 }
                 if ctx.droids.isEmpty && !isStrip {
-                    Text("Floor is quiet").dsLabel(DS.textDim)
+                    Text("Floor is quiet").dsLabel(pal.text2, in: pal)
                         .padding(.horizontal, DS.space(2)).padding(.vertical, DS.space(1))
-                        .background(DS.bg)
+                        .background(pal.bg)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
             }
@@ -141,29 +142,29 @@ struct ConveyorView: View {
             edges.move(to: CGPoint(x: a.x + half, y: a.y - half))
             edges.addLine(to: CGPoint(x: a.x + half, y: b.y + half))
         }
-        g.stroke(rollers, with: .color(DS.line), lineWidth: 0.5)
-        g.stroke(edges, with: .color(DS.lineStrong), lineWidth: 1)
+        g.stroke(rollers, with: .color(pal.line), lineWidth: 0.5)
+        g.stroke(edges, with: .color(pal.lineStrong), lineWidth: 1)
 
         // Station gates (strip) or labels (rows).
         for (i, b) in layout.belts.enumerated() {
             let n = crates.filter { $0.0.status == b.station }.count
             let name = ConveyorLayout.stationName(b.station).uppercased()
-            let color = b.station == .waiting && n > 0 ? DS.accent : DS.textFaint
+            let color = b.station == .waiting && n > 0 ? pal.accent : pal.faint
             if isStrip {
                 if i > 0 {
                     var gate = Path()
                     gate.move(to: CGPoint(x: b.start.x, y: b.start.y - half - 4))
                     gate.addLine(to: CGPoint(x: b.start.x, y: b.start.y + half + 4))
-                    g.stroke(gate, with: .color(DS.textFaint), lineWidth: 1)
+                    g.stroke(gate, with: .color(pal.faint), lineWidth: 1)
                 }
                 let width = abs(b.end.x - b.start.x)
                 if width > CGFloat(name.count) * 5 + 8 {
-                    g.draw(Text(name).font(DS.mono(8)).foregroundColor(color),
+                    g.draw(Text(name).font(pal.mono(8)).foregroundColor(color),
                            at: CGPoint(x: b.start.x + 4, y: 0), anchor: .topLeading)
                 }
             } else {
-                let label = Text("0\(i + 1) \(name)").font(DS.mono(9)).foregroundColor(color)
-                    + Text("  \(n)").font(DS.mono(9)).foregroundColor(DS.textDim)
+                let label = Text("0\(i + 1) \(name)").font(pal.mono(9)).foregroundColor(color)
+                    + Text("  \(n)").font(pal.mono(9)).foregroundColor(pal.text2)
                 g.draw(label, at: b.label, anchor: .topLeading)
                 // Flow chevron at the belt's start.
                 let dir: CGFloat = b.end.x > b.start.x ? 1 : -1
@@ -172,7 +173,7 @@ struct ConveyorView: View {
                 chev.move(to: CGPoint(x: c.x - dir * 2, y: c.y - 2))
                 chev.addLine(to: CGPoint(x: c.x + dir * 1, y: c.y))
                 chev.addLine(to: CGPoint(x: c.x - dir * 2, y: c.y + 2))
-                g.stroke(chev, with: .color(DS.textDim), lineWidth: 1)
+                g.stroke(chev, with: .color(pal.text2), lineWidth: 1)
             }
         }
 
@@ -181,28 +182,28 @@ struct ConveyorView: View {
             let rect = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
             let box = Path(roundedRect: rect, cornerRadius: min(2, s / 4))
             let isHovered = d.id == hovered
-            g.fill(box, with: .color(DS.surface))
-            g.stroke(box, with: .color(isHovered ? DS.text : DS.lineStrong), lineWidth: isHovered ? 1.5 : 1)
+            g.fill(box, with: .color(pal.surface))
+            g.stroke(box, with: .color(isHovered ? pal.text : pal.lineStrong), lineWidth: isHovered ? 1.5 : 1)
             if s >= 9 {
                 // Tape across the lid, so it reads as a box.
                 var tape = Path()
                 tape.move(to: CGPoint(x: rect.minX, y: rect.minY + s * 0.28))
                 tape.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + s * 0.28))
-                g.stroke(tape, with: .color(DS.line), lineWidth: 0.5)
+                g.stroke(tape, with: .color(pal.line), lineWidth: 0.5)
             }
             Self.glyph(d.status, in: &g, at: CGPoint(x: p.x, y: p.y + (s >= 9 ? s * 0.1 : 0)),
-                       radius: max(min(s * 0.17, 3), 1.3), time: time)
+                       radius: max(min(s * 0.17, 3), 1.3), time: time, pal: pal)
             if d.status == .working, let pr = d.progress, s >= 8 {
                 let bar = CGRect(x: rect.minX, y: rect.maxY + 4, width: s, height: 2)
-                g.fill(Path(bar), with: .color(DS.line))
+                g.fill(Path(bar), with: .color(pal.line))
                 g.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: s * CGFloat(min(max(pr, 0), 1)), height: 2)),
-                       with: .color(DS.status(.working)))
+                       with: .color(pal.status(.working)))
             }
         }
         // Hovered crate's name, above everything.
         if !isStrip, let (d, p) = crates.first(where: { $0.0.id == hovered }) {
             let fit = Int((size.width - 8) / 5.5)
-            let text = Text(Self.short(d.title, max: min(32, fit))).font(DS.mono(9)).foregroundColor(DS.text)
+            let text = Text(Self.short(d.title, max: min(32, fit))).font(pal.mono(9)).foregroundColor(pal.text)
             let leftHalf = p.x < size.width / 2
             g.draw(text, at: CGPoint(x: leftHalf ? p.x - s / 2 : p.x + s / 2, y: p.y - s / 2 - 6),
                    anchor: leftHalf ? .bottomLeading : .bottomTrailing)
@@ -212,9 +213,9 @@ struct ConveyorView: View {
     static func short(_ s: String, max n: Int) -> String { s.count <= n ? s : String(s.prefix(max(n - 1, 1))) + "…" }
 
     /// Status glyphs from the design language; they read without colour.
-    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double) {
+    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double, pal: DS.Palette) {
         let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let color = DS.status(s)
+        let color = pal.status(s)
         switch s {
         case .working:
             g.fill(dot, with: .color(color))

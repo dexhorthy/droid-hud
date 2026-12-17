@@ -11,6 +11,7 @@ enum ChessMode {
 
 struct ChessView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -35,7 +36,7 @@ struct ChessView: View {
             switch ctx.sizeClass {
             case .strip:
                 HStack(spacing: DS.space(3)) {
-                    Text("Chess").dsLabel(DS.textDim)
+                    Text("Chess").dsLabel(pal.text2, in: pal)
                     stripRank
                     summary.frame(width: 170, alignment: .trailing)
                 }
@@ -80,7 +81,7 @@ struct ChessView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -88,12 +89,12 @@ struct ChessView: View {
     private var header: some View {
         HStack(spacing: DS.space(2)) {
             if let d = ctx.droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Chess").dsLabel(DS.textDim)
+                Text("Chess").dsLabel(pal.text2, in: pal)
                 Spacer(minLength: DS.space(1))
                 summary
             }
@@ -105,33 +106,33 @@ struct ChessView: View {
         let checks = ctx.droids.filter { $0.status == .waiting }.count
         return HStack(spacing: DS.space(2)) {
             if isStrip, let d = ctx.droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
-                if !narrow && !isStrip { Text("Move \(ctx.droids.count)").dsLabel(DS.textDim, size: 9).monospacedDigit() }
-                Text(narrow ? "\(active.count)" : "\(active.count) on board").dsLabel(DS.textDim, size: 9).monospacedDigit()
-                if checks > 0 { Text(checks == 1 ? "Check" : "Check ×\(checks)").dsLabel(DS.accent, size: 9) }
+                if !narrow && !isStrip { Text("Move \(ctx.droids.count)").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit() }
+                Text(narrow ? "\(active.count)" : "\(active.count) on board").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
+                if checks > 0 { Text(checks == 1 ? "Check" : "Check ×\(checks)").dsLabel(pal.accent, size: 9, in: pal) }
             }
         }
         .lineLimit(1)
     }
 
-    private func panelTitle(_ s: String) -> some View { Text(s).dsLabel(DS.textDim, size: 9).lineLimit(1) }
+    private func panelTitle(_ s: String) -> some View { Text(s).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1) }
 
     private func moveList(limit: Int) -> some View {
         let placed = ChessLayout.place(ids: active.map(\.id))
         return VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(moves.prefix(limit).enumerated()), id: \.element.id) { n, d in
                 HStack(spacing: DS.space(2)) {
-                    Text("\(moves.count - n).").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                    Text("\(moves.count - n).").font(pal.mono(9)).foregroundStyle(pal.faint)
                         .frame(width: 22, alignment: .trailing)
-                    Text(notation(d, placed: placed)).font(DS.mono(10))
-                        .foregroundStyle(d.status == .waiting ? DS.accent : DS.textDim)
+                    Text(notation(d, placed: placed)).font(pal.mono(10))
+                        .foregroundStyle(d.status == .waiting ? pal.accent : pal.text2)
                         .frame(width: 34, alignment: .leading)
-                    Text(d.title).font(DS.sans(11)).foregroundStyle(d.id == hovered ? DS.text : DS.textDim)
+                    Text(d.title).font(pal.sans(11)).foregroundStyle(d.id == hovered ? pal.text : pal.text2)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                     if ctx.sizeClass == .large, let t = d.lastActivity {
-                        Text(Self.ago(ctx.now.timeIntervalSince(t))).font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                        Text(Self.ago(ctx.now.timeIntervalSince(t))).font(pal.mono(9)).foregroundStyle(pal.faint)
                             .monospacedDigit()
                     }
                 }
@@ -140,7 +141,7 @@ struct ChessView: View {
                 .onHover { inside in if inside { hovered = d.id } else if hovered == d.id { hovered = nil } }
                 .help("\(d.title) · \(d.status.label)")
             }
-            if moves.isEmpty { Text("No moves yet").font(DS.mono(10)).foregroundStyle(DS.textFaint) }
+            if moves.isEmpty { Text("No moves yet").font(pal.mono(10)).foregroundStyle(pal.faint) }
         }
     }
 
@@ -160,15 +161,15 @@ struct ChessView: View {
         let shown = captured.prefix(ctx.sizeClass == .large ? 24 : 12)
         return HStack(spacing: 2) {
             ForEach(Array(shown)) { d in
-                Text("♙").font(.system(size: 13)).foregroundStyle(DS.status(.done))
+                Text("♙").font(.system(size: 13)).foregroundStyle(pal.status(.done))
                     .onTapGesture { ctx.open(d.id) }
                     .onHover { inside in if inside { hovered = d.id } else if hovered == d.id { hovered = nil } }
                     .help("\(d.title) · \(d.status.label)")
             }
             if captured.count > shown.count {
-                Text("+\(captured.count - shown.count)").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                Text("+\(captured.count - shown.count)").font(pal.mono(9)).foregroundStyle(pal.faint)
             }
-            if captured.isEmpty { Text("None captured").font(DS.mono(9)).foregroundStyle(DS.textFaint) }
+            if captured.isEmpty { Text("None captured").font(pal.mono(9)).foregroundStyle(pal.faint) }
         }
         .lineLimit(1)
     }
@@ -191,9 +192,9 @@ struct ChessView: View {
                     hit(d, side: sq).position(x: (CGFloat(i % 8) + 0.5) * sq, y: (CGFloat(i / 8) + 0.5) * sq)
                 }
                 if ctx.droids.isEmpty {
-                    Text("Empty board").dsLabel(DS.textDim)
+                    Text("Empty board").dsLabel(pal.text2, in: pal)
                         .padding(.horizontal, DS.space(2)).padding(.vertical, DS.space(1))
-                        .background(DS.bg)
+                        .background(pal.bg)
                         .position(x: side / 2, y: side / 2)
                 }
             }
@@ -244,35 +245,35 @@ struct ChessView: View {
             }
         }
         let boardRect = CGRect(x: 0, y: 0, width: CGFloat(files) * sq, height: CGFloat(ranks) * sq)
-        g.fill(Path(boardRect), with: .color(DS.surface))
-        g.fill(dark, with: .color(DS.sunken))
+        g.fill(Path(boardRect), with: .color(pal.surface))
+        g.fill(dark, with: .color(pal.sunken))
         if coordinates {
-            let font = DS.mono(max(min(sq * 0.18, 9), 7))
+            let font = pal.mono(max(min(sq * 0.18, 9), 7))
             for f in 0..<files {
-                let t = Text(String(Array("abcdefgh")[f])).font(font).foregroundColor(DS.textFaint)
+                let t = Text(String(Array("abcdefgh")[f])).font(font).foregroundColor(pal.faint)
                 g.draw(t, at: CGPoint(x: CGFloat(f + 1) * sq - 3, y: boardRect.maxY - 2), anchor: .bottomTrailing)
             }
             for r in 0..<ranks {
-                let t = Text("\(ranks - r)").font(font).foregroundColor(DS.textFaint)
+                let t = Text("\(ranks - r)").font(font).foregroundColor(pal.faint)
                 g.draw(t, at: CGPoint(x: 3, y: CGFloat(r) * sq + 2), anchor: .topLeading)
             }
         }
         for (d, i) in pieces {
             let rect = CGRect(x: CGFloat(i % files) * sq, y: CGFloat(i / files) * sq, width: sq, height: sq)
-            if d.id == lastMove { g.fill(Path(rect), with: .color(DS.lineStrong.opacity(0.5))) }
+            if d.id == lastMove { g.fill(Path(rect), with: .color(pal.lineStrong.opacity(0.5))) }
             guard let piece = ChessLayout.piece(d.status) else { continue }
             if d.status == .waiting {
                 // In check: a 1pt orange frame around the king's square.
-                g.stroke(Path(rect.insetBy(dx: 1, dy: 1)), with: .color(DS.accent), lineWidth: 1)
+                g.stroke(Path(rect.insetBy(dx: 1, dy: 1)), with: .color(pal.accent), lineWidth: 1)
             }
-            let color = d.status == .idle ? DS.textDim : DS.status(d.status)
+            let color = d.status == .idle ? pal.text2 : pal.status(d.status)
             let glyph = Text(piece.glyph).font(.system(size: sq * 0.66, weight: .light)).foregroundColor(color)
             g.draw(glyph, at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
             if d.id == hovered {
-                g.stroke(Path(rect.insetBy(dx: 0.75, dy: 0.75)), with: .color(DS.text), lineWidth: 1.5)
+                g.stroke(Path(rect.insetBy(dx: 0.75, dy: 0.75)), with: .color(pal.text), lineWidth: 1.5)
             }
         }
-        g.stroke(Path(boardRect), with: .color(DS.line), lineWidth: 1)
+        g.stroke(Path(boardRect), with: .color(pal.line), lineWidth: 1)
     }
 }
 

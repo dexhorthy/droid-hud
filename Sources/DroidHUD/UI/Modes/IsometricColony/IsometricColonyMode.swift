@@ -11,6 +11,7 @@ enum IsometricColonyMode {
 
 struct IsometricColonyView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -45,7 +46,7 @@ struct IsometricColonyView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Colony").dsLabel(DS.textDim)
+                    Text("Colony").dsLabel(pal.text2, in: pal)
                     map(droids)
                     stripSummary(droids)
                 }
@@ -60,7 +61,7 @@ struct IsometricColonyView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -69,12 +70,12 @@ struct IsometricColonyView: View {
         HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }) {
                 ColonyGlyph(status: d.status).frame(width: 10, height: 10)
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Colony").dsLabel(DS.textDim)
+                Text("Colony").dsLabel(pal.text2, in: pal)
                 Spacer(minLength: DS.space(1))
                 counts(droids)
             }
@@ -85,9 +86,9 @@ struct IsometricColonyView: View {
     @ViewBuilder private func counts(_ droids: [ModeDroid]) -> some View {
         let waiting = droids.filter { $0.status == .waiting }.count
         HStack(spacing: DS.space(2)) {
-            Text("\(droids.count) bldg").dsLabel(DS.textDim, size: 9).monospacedDigit()
+            Text("\(droids.count) bldg").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
             if waiting > 0 && ctx.sizeClass != .compact {
-                Text("\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
+                Text("\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
             }
         }
         .lineLimit(1)
@@ -96,8 +97,8 @@ struct IsometricColonyView: View {
     private func stripSummary(_ droids: [ModeDroid]) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
             if let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal)
             } else {
                 counts(droids)
             }
@@ -133,7 +134,7 @@ struct IsometricColonyView: View {
                         .help("\(d.title) · \(d.status.label)")
                 }
                 if droids.isEmpty {
-                    Text("No colonists").dsLabel(DS.textDim)
+                    Text("No colonists").dsLabel(pal.text2, in: pal)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
@@ -147,15 +148,15 @@ struct IsometricColonyView: View {
         let a = layout.tile
         var floor = Path()
         for c in layout.floor { floor.addPath(Self.diamond(c, half: a)) }
-        g.stroke(floor, with: .color(DS.line), lineWidth: 0.5)
+        g.stroke(floor, with: .color(pal.line), lineWidth: 0.5)
 
         for p in layout.plots {
             let d = droids[p.index]
             let isHovered = d.id == hovered
             Self.building(in: &g, ground: p.ground, half: a * Self.footprint, height: p.height,
-                          outline: isHovered ? DS.text : DS.lineStrong, width: isHovered ? 1.5 : 1)
+                          outline: isHovered ? pal.text : pal.lineStrong, width: isHovered ? 1.5 : 1, pal: pal)
             let r = min(max(a * 0.11, 1.8), 4)
-            ColonyGlyph.draw(d.status, in: &g, at: p.roof, radius: r, time: time)
+            ColonyGlyph.draw(d.status, in: &g, at: p.roof, radius: r, time: time, pal: pal)
         }
         // Labels go on top of every building so a taller one in front never hides them. The hovered
         // label is placed first and always shows; a flagged label that would overlap one already placed is dropped.
@@ -177,9 +178,9 @@ struct IsometricColonyView: View {
             let rect = CGRect(x: x - 2, y: p.roof.y - 6, width: CGFloat(title.count) * 5.5 + 4, height: 12)
             if !isHovered && taken.contains(where: { $0.intersects(rect) }) { continue }
             taken.append(rect)
-            g.fill(Path(rect), with: .color(DS.bg))
+            g.fill(Path(rect), with: .color(pal.bg))
             let text = Text(title)
-                .font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
+                .font(pal.mono(9)).foregroundColor(d.status == .waiting ? pal.accent : pal.text)
             g.draw(text, at: CGPoint(x: x, y: p.roof.y), anchor: .leading)
         }
     }
@@ -200,7 +201,7 @@ struct IsometricColonyView: View {
 
     /// A flat-shaded isometric block: three faces in neutral fills, 1pt outline, hairline floors.
     static func building(in g: inout GraphicsContext, ground c: CGPoint, half b: CGFloat, height h: CGFloat,
-                         outline: Color, width: CGFloat) {
+                         outline: Color, width: CGFloat, pal: DS.Palette) {
         let left = Path { p in
             p.move(to: CGPoint(x: c.x - b, y: c.y))
             p.addLine(to: CGPoint(x: c.x, y: c.y + b / 2))
@@ -216,9 +217,9 @@ struct IsometricColonyView: View {
             p.closeSubpath()
         }
         let top = diamond(CGPoint(x: c.x, y: c.y - h), half: b)
-        g.fill(left, with: .color(DS.surface))
-        g.fill(right, with: .color(DS.sunken))
-        g.fill(top, with: .color(DS.surface2))
+        g.fill(left, with: .color(pal.surface))
+        g.fill(right, with: .color(pal.sunken))
+        g.fill(top, with: .color(pal.hover))
         // Storeys: a hairline every ~10pt up the two visible walls.
         let storey = max(b * 0.7, 7)
         if h > storey * 1.5 {
@@ -230,7 +231,7 @@ struct IsometricColonyView: View {
                 floors.addLine(to: CGPoint(x: c.x + b, y: c.y - y))
                 y += storey
             }
-            g.stroke(floors, with: .color(DS.line), lineWidth: 0.5)
+            g.stroke(floors, with: .color(pal.line), lineWidth: 0.5)
         }
         var edges = left
         edges.addPath(right)
@@ -241,18 +242,19 @@ struct IsometricColonyView: View {
 
 /// The status glyphs from the design language, drawn flat so they read without colour.
 struct ColonyGlyph: View {
+    @Environment(\.modePalette) private var pal
     let status: ModeStatus
 
     var body: some View {
         Canvas { g, size in
             Self.draw(status, in: &g, at: CGPoint(x: size.width / 2, y: size.height / 2),
-                      radius: min(size.width, size.height) * 0.22, time: 0)
+                      radius: min(size.width, size.height) * 0.22, time: 0, pal: pal)
         }
     }
 
-    static func draw(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double) {
+    static func draw(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double, pal: DS.Palette) {
         let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let color = DS.status(s)
+        let color = pal.status(s)
         switch s {
         case .working:
             g.fill(dot, with: .color(color))
@@ -280,17 +282,18 @@ struct ColonyGlyph: View {
 }
 
 private struct ColonyLegend: View {
+    @Environment(\.modePalette) private var pal
     var showKey = true
     var body: some View {
         HStack(spacing: showKey ? DS.space(3) : DS.space(2)) {
             ForEach(ModeStatus.allCases, id: \.self) { s in
                 HStack(spacing: DS.space(1)) {
                     ColonyGlyph(status: s).frame(width: 10, height: 10)
-                    Text(s.label).dsLabel(DS.textDim, size: 9).lineLimit(1)
+                    Text(s.label).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if showKey { Text("Height = progress").dsLabel(DS.textFaint, size: 9).lineLimit(1) }
+            if showKey { Text("Height = progress").dsLabel(pal.faint, size: 9, in: pal).lineLimit(1) }
         }
     }
 }
