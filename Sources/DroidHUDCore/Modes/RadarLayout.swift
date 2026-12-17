@@ -197,7 +197,7 @@ public enum RadarLayout {
     public static func hitTest(_ points: [(id: String, point: CGPoint)], at location: CGPoint, tolerance: CGFloat) -> String? {
         var best: (String, CGFloat)?
         for (id, p) in points {
-            let d = hypot(p.x - location.x, p.y - location.y)
+            let d = CGFloat(hypot(Double(p.x - location.x), Double(p.y - location.y)))
             if d <= tolerance, d < (best?.1 ?? .infinity) { best = (id, d) }
         }
         return best?.0

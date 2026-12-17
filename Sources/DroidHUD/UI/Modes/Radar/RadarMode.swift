@@ -198,9 +198,12 @@ struct RadarScope: View {
         }
         if labels {
             for s in picture.sectors {
-                let p = RadarLayout.point(bearing: s.mid, range: 1, center: center, radius: radius + 16)
-                g.draw(Text((s.name ?? "unassigned").uppercased()).font(DS.Typeface.micro).tracking(0.7)
-                        .foregroundColor(DS.textDim), at: p, anchor: .center)
+                var p = RadarLayout.point(bearing: s.mid, range: 1, center: center, radius: radius + 16)
+                let label = g.resolve(Text((s.name ?? "unassigned").uppercased()).font(DS.Typeface.micro).tracking(0.7)
+                    .foregroundColor(DS.textDim))
+                let half = label.measure(in: CGSize(width: 400, height: 40)).width / 2 + 4
+                p.x = min(max(p.x, half), center.x * 2 - half)
+                g.draw(label, at: p, anchor: .center)
             }
         }
     }
@@ -222,6 +225,32 @@ struct RadarScope: View {
         }
         let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let dense = picture.plots.count > 24
+        var labelPlan: [(text: GraphicsContext.ResolvedText, at: CGPoint, anchor: UnitPoint)] = []
+        if labels {
+            // Greedy placement, most urgent first: a label that would overlap one already placed is dropped.
+            var taken: [CGRect] = []
+            let ordered = picture.plots.sorted {
+                (($0.id == hovered ? -1 : droids[$0.id]?.status.urgency ?? 9), $0.range) <
+                (($1.id == hovered ? -1 : droids[$1.id]?.status.urgency ?? 9), $1.range)
+            }
+            for plot in ordered {
+                guard let d = droids[plot.id], !dense || plot.id == hovered || d.status == .waiting else { continue }
+                let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
+                let t = g.resolve(Text("\(shortId(d.id)) · \(plot.age.map(RadarScale.label) ?? "—")")
+                    .font(DS.Typeface.micro).foregroundColor(d.status == .waiting ? DS.accent : DS.textDim))
+                let sz = t.measure(in: CGSize(width: 300, height: 30))
+                let preferRight = p.x <= center.x
+                for right in [preferRight, !preferRight] {
+                    let x = right ? p.x + 8 : p.x - 8 - sz.width
+                    let rect = CGRect(x: x, y: p.y - sz.height / 2, width: sz.width, height: sz.height).insetBy(dx: -2, dy: -1)
+                    if !taken.contains(where: { $0.intersects(rect) }) || plot.id == hovered {
+                        taken.append(rect)
+                        labelPlan.append((t, CGPoint(x: right ? p.x + 8 : p.x - 8, y: p.y), right ? .leading : .trailing))
+                        break
+                    }
+                }
+            }
+        }
         for plot in picture.plots {
             guard let d = droids[plot.id] else { continue }
             let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
@@ -242,13 +271,8 @@ struct RadarScope: View {
                 g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)),
                          with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
             }
-            if labels && !dense || plot.id == hovered {
-                let tag = "\(shortId(d.id)) · \(plot.age.map(RadarScale.label) ?? "—")"
-                let right = p.x <= center.x
-                g.draw(Text(tag).font(DS.Typeface.micro).foregroundColor(d.status == .waiting ? DS.accent : DS.textDim),
-                       at: CGPoint(x: p.x + (right ? 8 : -8), y: p.y), anchor: right ? .leading : .trailing)
-            }
         }
+        for l in labelPlan { g.draw(l.text, at: l.at, anchor: l.anchor) }
     }
 }
 
