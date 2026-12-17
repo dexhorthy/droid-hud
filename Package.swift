@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "DroidHUDCore", targets: ["DroidHUDCore"]),
         .executable(name: "droidhud", targets: ["DroidHUDCLI"]),
         .executable(name: "DroidHUD", targets: ["DroidHUD"]),
+        .executable(name: "DroidHUDWidgets", targets: ["DroidHUDWidgets"]),
     ],
     targets: [
         .target(name: "DroidHUDCore"),
@@ -16,6 +17,13 @@ let package = Package(
             name: "DroidHUD",
             dependencies: ["DroidHUDCore"],
             exclude: ["Resources"]
+        ),
+        // WidgetKit extension; scripts/bundle-app.sh wraps it in Contents/PlugIns/DroidHUDWidgets.appex.
+        .executableTarget(
+            name: "DroidHUDWidgets",
+            dependencies: ["DroidHUDCore"],
+            exclude: ["Resources"],
+            linkerSettings: [.linkedFramework("WidgetKit", .when(platforms: [.macOS]))]
         ),
         .testTarget(
             name: "DroidHUDCoreTests",

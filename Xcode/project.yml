@@ -1,0 +1,106 @@
+# XcodeGen spec for an Xcode build of Droid HUD with its widgets.
+#
+# SwiftPM (scripts/bundle-app.sh) builds the app and embeds the widgets, but it can't run Xcode's
+# App Intents metadata extraction, so Shortcuts, Siri and Spotlight don't list the app's actions.
+# An Xcode build does. Generate the project with:
+#
+#   scripts/make-xcodeproj.sh            # needs `brew install xcodegen`
+#   open Xcode/DroidHUD.xcodeproj
+#
+# Set DEVELOPMENT_TEAM (Signing & Capabilities) to share data through the App Group.
+name: DroidHUD
+options:
+  bundleIdPrefix: com.dexhorthy
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    DROIDHUD_APP_GROUP: "$(DEVELOPMENT_TEAM).com.dexhorthy.droidhud"
+packages:
+  DroidHUDPackage:
+    path: ..
+targets:
+  DroidHUD:
+    type: application
+    platform: macOS
+    sources:
+      - path: ../Sources/DroidHUD
+        excludes:
+          - LinuxStub.swift
+          - Resources/Info.plist
+    dependencies:
+      - package: DroidHUDPackage
+        product: DroidHUDCore
+      - target: DroidHUDWidgets
+        embed: true
+        codeSign: true
+    info:
+      path: Generated/DroidHUD-Info.plist
+      properties:
+        CFBundleDisplayName: Droid HUD
+        CFBundleIconFile: AppIcon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSHumanReadableCopyright: Built with Factory droids.
+        DroidHUDAppGroup: $(DROIDHUD_APP_GROUP)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dexhorthy.droidhud
+            CFBundleURLSchemes: [droidhud]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+    entitlements:
+      path: Generated/DroidHUD.entitlements
+      properties:
+        com.apple.security.application-groups: [$(DROIDHUD_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dexhorthy.droidhud
+        PRODUCT_NAME: Droid HUD
+        PRODUCT_MODULE_NAME: DroidHUD
+        CODE_SIGN_STYLE: Automatic
+  DroidHUDWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ../Sources/DroidHUDWidgets
+        excludes:
+          - Resources
+    dependencies:
+      - package: DroidHUDPackage
+        product: DroidHUDCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Generated/DroidHUDWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Droid HUD Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        DroidHUDAppGroup: $(DROIDHUD_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/DroidHUDWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [$(DROIDHUD_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dexhorthy.droidhud.widgets
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+schemes:
+  DroidHUD:
+    build:
+      targets:
+        DroidHUD: all
+        DroidHUDWidgets: all
+    run:
+      config: Debug

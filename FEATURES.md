@@ -23,7 +23,7 @@ Status legend:
 12. **done** Query language: `is:`, `repo:`, `model:`, `computer:`, `ws:`, `id:`, `branch:`, negation and quoted text.
 13. **done** Six sort orders (attention, recent, oldest, title, credits, messages).
 14. **done** Export to JSON, CSV (formula-safe) and Markdown.
-15. **done** `droidhud://` deep links (toggle, show, dashboard, session, open, reply, search, filter, demo, theme). A reply link never sends on its own: the app asks first.
+15. **done** `droidhud://` deep links (toggle, show, dashboard, next, needs, session, open, reply, search, filter, demo, theme). A reply link never sends on its own: the app asks first. Parsing is strict (see 109).
 16. **done** Notification policy: per-event choices, quiet hours, urgent override, pinned-only, mutes, coalescing bursts.
 17. **done** Credential resolution: Keychain, then `FACTORY_API_KEY`, then config file; keys are masked in all output.
 18. **done** Multiple API profiles (account, org, base URL, web URL).
@@ -91,7 +91,7 @@ Status legend:
 68. **built** Watchdog settings in the app (Settings → Notifications).
 69. **done** Waiting reminder: a droid that has waited on you for 15 minutes (configurable, measured from when it started waiting) raises one "Still waiting on you" event; `droidhud watch --remind M`, and `droidhud needs` shows how long each droid has waited.
 70. **built** Reminder settings in the app (Settings → Notifications), with time-sensitive notifications that carry the Allow once and Reply actions.
-71. **partial** Shortcuts actions via App Intents: Get Droid Status, Toggle HUD, Open Dashboard, Refresh. They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build.
+71. **partial** Shortcuts actions via App Intents (expanded in 104–106). They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build (`scripts/make-xcodeproj.sh`, 113).
 
 ## Diagnostics and scripting
 
@@ -146,7 +146,25 @@ Status legend:
 
 97. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
 
+## Widgets, Shortcuts and system integrations
+
+100. **done** Widget summary in the core: `WidgetSnapshot` (counts, most urgent droids, activity sparkline, credits today, budget, connection, theme), written atomically to the App Group container, with version and size checks, and a reload gate that spends WidgetKit's budget only on visible changes (immediately when the needs-you count or connection changes, otherwise at most once a minute).
+101. **built** Widgets: Needs You (small), Droid Fleet (medium), Droid Board (large and extra large). They follow the HUD theme, show live "waiting 4m" timers, flag stale data after 10 minutes, and tap through to the next droid, a session or the dashboard.
+102. **built** Watch a Droid widget (small, medium): pick one droid in the widget's settings, or leave it empty to follow whichever needs you most.
+103. **built** Control Center and menu bar controls on macOS 26: Next Droid (shows the needs-you count) and Toggle Droid HUD. Compiled only with the macOS 26 SDK (Swift 6.2); older Xcodes leave them out.
+104. **built** Shortcuts actions: Get Droid Status (spoken sentence), Find Droids (by state and text, returns droids), Open Droid in HUD, Open Droid in Factory, Show Next Droid That Needs Me, Snooze Droid Notifications, Toggle HUD, Open Dashboard, Refresh. Droids are a Shortcuts type with title, state, repo, branch, waiting-since, pull requests and Factory link.
+105. **built** Write actions for Shortcuts, each asking for confirmation first: Reply to Droid (`POST …/messages`) and Allow Droid Once (`POST …/elicitations/{requestId}`). They share the HUD's write paths and fallbacks, so a refusal opens the droid in Factory.
+106. **built** Siri phrases for status, next droid, find, open, reply, toggle, snooze and dashboard.
+107. **built** Spotlight: droids and workstreams are indexed with state, repo, branch, workstream, model and PR keywords; only changed items are re-sent; demo droids are cleared when you leave demo mode; picking a result focuses the droid in the HUD. Can be turned off (Settings → Integrations), which removes them.
+108. **built** Focus filter: per Focus, choose All alerts / Only droids that need me / Only pinned droids / No alerts, limit to some repositories, and hide the HUD (it comes back when the Focus ends, unless you changed it meanwhile).
+109. **done** `droidhud://` hardening: ids must look like ids, text and queries are length-capped and stripped of control and bidi-override characters, URLs with credentials, ports, extra path parts or repeated parameters are rejected, links are rate-limited (8 per 5 seconds), only one confirmation prompt shows at a time, and a link that switches demo mode asks first.
+110. **done** Core logic for the above, tested on Linux: droid lookup for Shortcuts, spoken fleet status, reply validation, Spotlight records and diffing, Focus filter rules and HUD restore.
+111. **built** Settings → Integrations: widget and Spotlight switches, App Group status, the active Focus filter, and copyable `droidhud://` links.
+112. **built** `scripts/bundle-app.sh` embeds the widget extension (`Contents/PlugIns/DroidHUDWidgets.appex`, sandboxed, App Group entitlement) and signs inside-out. `WIDGETS=0` leaves it out; `TEAM_ID` and `SIGN_IDENTITY` sign with a real identity. Ad-hoc builds embed the widgets, but macOS may not let an ad-hoc widget read the App Group, so widgets may show "Open Droid HUD" until the app is signed with a team.
+113. **built** `Xcode/project.yml` (XcodeGen) and `scripts/make-xcodeproj.sh`: an Xcode build of the app and widget extension, which is the build that makes Shortcuts and Siri list the actions.
+114. **planned** Lock Screen widgets: macOS has no Lock Screen widget slots; the same widgets show on the desktop and in Notification Center.
+
 ## Planned
 
-98. **planned** Desktop widget.
+98. **built** Desktop widget: see 100–103.
 99. **planned** Screenshots in the README.

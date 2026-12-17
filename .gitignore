@@ -12,3 +12,5 @@ Package.resolved
 *.mobileprovision
 secrets*
 config.json
+Xcode/DroidHUD.xcodeproj/
+Xcode/Generated/
