@@ -106,7 +106,9 @@ final class DeparturesLayoutTests: XCTestCase {
     func testColumnsDropGracefullyAndNeverOverflow() {
         let wide = DeparturesBoard.columns(totalChars: 80).map(\.column)
         XCTAssertEqual(wide, [.time, .flight, .destination, .gate, .status, .remark])
-        XCTAssertEqual(DeparturesBoard.columns(totalChars: 24).map(\.column), [.time, .destination, .status])
+        XCTAssertEqual(DeparturesBoard.columns(totalChars: 30).map(\.column), [.time, .destination, .status])
+        XCTAssertEqual(DeparturesBoard.columns(totalChars: 25).map(\.column), [.time, .destination, .status])
+        XCTAssertEqual(DeparturesBoard.columns(totalChars: 24).map(\.column), [.destination, .status])
         XCTAssertEqual(DeparturesBoard.columns(totalChars: 12).map(\.column), [.destination, .status])
         for total in 6...160 {
             let cols = DeparturesBoard.columns(totalChars: total)

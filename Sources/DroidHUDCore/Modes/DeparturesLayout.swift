@@ -228,7 +228,8 @@ public enum DeparturesBoard {
         let minDest = 10
         for (i, cols) in options.enumerated() {
             let fixed = cols.reduce(0) { $0 + $1.1 } + (cols.count - 1)
-            let need = fixed + (i < 2 ? 16 : minDest)
+            // A narrow board would rather lose the time than squeeze titles below 14 cells.
+            let need = fixed + (i < 2 ? 16 : (i == 5 ? 14 : minDest))
             if totalChars >= need || i == options.count - 1 {
                 let dest = max(1, totalChars - fixed)
                 var x = 0
