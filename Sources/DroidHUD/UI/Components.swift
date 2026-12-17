@@ -165,26 +165,35 @@ struct ToastView: View {
     }
 }
 
-/// Connection indicator: green when live, amber when degraded, red when offline.
+/// Connection indicator. Quiet while there is data to show, stale or not; red only when there is none.
+/// Never orange: that colour means a droid needs you.
 struct ConnectionBadge: View {
     var state: ConnectionState
     var lastUpdated: Date?
+    /// `HUDSnapshot.staleSince`: when set, the roster on screen is from an earlier refresh.
+    var staleSince: Date?
     @Environment(\.hudTheme) private var theme
 
     var body: some View {
         let colors = ThemeColors(theme: theme)
+        let stale = staleSince != nil && state.showsStaleness
         let (color, icon): (Color, String) = {
+            if stale { return (colors.secondary, "clock.arrow.circlepath") }
             switch state {
             case .live: return (colors.secondary, "dot.radiowaves.left.and.right")
             case .demo: return (colors.secondary, "theatermasks")
             case .connecting: return (colors.secondary, "antenna.radiowaves.left.and.right")
-            case .degraded: return (colors.state(.needsInput), "exclamationmark.triangle")
+            case .degraded: return (colors.secondary, "exclamationmark.triangle")
             case .offline, .unauthorized, .noKey: return (colors.danger, "wifi.slash")
             }
         }()
         HStack(spacing: 4) {
             Image(systemName: icon)
-            if case .offline(_, let retryAt) = state {
+            if stale {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(state.badgeText(lastUpdated: lastUpdated, staleSince: staleSince, now: ctx.date))
+                }
+            } else if case .offline(_, let retryAt) = state {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     Text("Offline · retry \(HUDFormat.shortAge(retryAt.timeIntervalSince(ctx.date)))")
                 }

@@ -34,23 +34,28 @@ public struct SnapshotLoader: Sendable {
         let client = self.client
         async let sessionsTask = client.allSessions(maxSessions: opts.maxSessions, excludeSubagents: !opts.includeSubagents,
                                                     updatedAfter: now.addingTimeInterval(-opts.lookback))
-        async let workstreamsTask: [WorkstreamSummary] = { (try? await client.homeWorkstreams()) ?? [] }()
+        async let workstreamsTask: [WorkstreamSummary]? = { try? await client.homeWorkstreams() }()
 
         var inputs = SnapshotBuilder.Inputs()
         inputs.sessions = try await sessionsTask
-        inputs.workstreams = await workstreamsTask
+        let homeList = await workstreamsTask
+        inputs.workstreams = homeList ?? []
 
         let expand = inputs.workstreams
             .filter { $0.status == .running || $0.attention != nil || now.timeIntervalSince(Date(epochMillis: $0.updatedAt)) < 24 * 3600 }
             .sorted { $0.updatedAt > $1.updatedAt }
             .prefix(opts.maxWorkstreamsExpanded)
             .map(\.sessionId)
-        inputs.children = await withTaskGroup(of: (String, [Session]?).self) { group in
+        let (children, failedChildren) = await withTaskGroup(of: (String, [Session]?).self) { group in
             for id in expand { group.addTask { (id, try? await client.children(of: id)) } }
             var out: [String: [Session]] = [:]
-            for await (id, kids) in group { if let kids { out[id] = kids } }
-            return out
+            var failed = Set<String>()
+            for await (id, kids) in group {
+                if let kids { out[id] = kids } else { failed.insert(id) }
+            }
+            return (out, failed)
         }
+        inputs.children = children
 
         // Fetch pending prompts for sessions flagged as waiting first, longest wait first,
         // then for probes. Flagged sessions are ordered by wait so a big fleet spends the
@@ -131,6 +136,15 @@ public struct SnapshotLoader: Sendable {
             inputs.health = previous.health
         }
         ClockSkew.correct(&inputs, serverOffset: client.serverClock.offset)
-        return SnapshotBuilder.build(inputs, now: now)
+        var snapshot = SnapshotBuilder.build(inputs, now: now)
+        // A failed workstream or children fetch (a 429, say) would otherwise drop those droids from
+        // the roster, which reads as "all done". Keep what the last refresh saw and mark it stale.
+        if let previous {
+            let lost = homeList == nil ? Set(previous.workstreams.map(\.id)) : failedChildren
+            if SnapshotBuilder.carryOver(workstreams: lost, from: previous, into: &snapshot) {
+                snapshot.staleSince = previous.staleSince ?? previous.fetchedAt
+            }
+        }
+        return snapshot
     }
 }

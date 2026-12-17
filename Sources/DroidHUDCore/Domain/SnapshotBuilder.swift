@@ -114,13 +114,51 @@ public enum SnapshotBuilder {
         }
 
         droids.sort(by: SessionSort.attention.areInIncreasingOrder)
-        workstreams.sort { a, b in
-            if a.needsInput != b.needsInput { return a.needsInput }
-            return a.updatedAt > b.updatedAt
-        }
+        workstreams.sort(by: workstreamOrder)
 
         return HUDSnapshot(fetchedAt: now, sessions: droids, workstreams: workstreams, computers: inputs.computers,
                            automations: inputs.automations, runStats: inputs.runStats, identity: inputs.identity, health: inputs.health)
+    }
+
+    static func workstreamOrder(_ a: DroidWorkstream, _ b: DroidWorkstream) -> Bool {
+        if a.needsInput != b.needsInput { return a.needsInput }
+        return a.updatedAt > b.updatedAt
+    }
+
+    /// Puts back the workstreams in `ids` and their droids as `previous` had them, for a refresh whose
+    /// workstream or children fetch failed. Droids the new snapshot already has keep their new record.
+    /// Returns whether anything was carried over.
+    @discardableResult
+    public static func carryOver(workstreams ids: Set<String>, from previous: HUDSnapshot, into snapshot: inout HUDSnapshot) -> Bool {
+        guard !ids.isEmpty else { return false }
+        var carried = false
+        var known = Set(snapshot.sessions.map(\.id))
+        var sessions = snapshot.sessions
+        var workstreams = snapshot.workstreams
+        for old in previous.workstreams where ids.contains(old.id) {
+            if let wi = workstreams.firstIndex(where: { $0.id == old.id }) {
+                let have = Set(workstreams[wi].agentIds)
+                let missing = old.agentIds.filter { !have.contains($0) }
+                if !missing.isEmpty { workstreams[wi].agentIds += missing; carried = true }
+                workstreams[wi].needsActionCount = max(workstreams[wi].needsActionCount, old.needsActionCount)
+                if workstreams[wi].attention == nil { workstreams[wi].attention = old.attention }
+            } else {
+                workstreams.append(old)
+                carried = true
+            }
+            for id in [old.id] + old.agentIds where !known.contains(id) {
+                guard let d = previous.session(id) else { continue }
+                sessions.append(d)
+                known.insert(id)
+                carried = true
+            }
+        }
+        guard carried else { return false }
+        sessions.sort(by: SessionSort.attention.areInIncreasingOrder)
+        workstreams.sort(by: workstreamOrder)
+        snapshot.sessions = sessions
+        snapshot.workstreams = workstreams
+        return true
     }
 
     static func droid(from s: Session, computers: [String: Computer], now: Date) -> DroidSession {

@@ -82,7 +82,7 @@ struct DashboardView: View {
             }
             Rectangle().fill(colors.border).frame(height: 1)
             VStack(alignment: .leading, spacing: 4) {
-                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
+                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated, staleSince: store.snapshot.staleSince)
                 if let account = accountLine {
                     Text(account).font(colors.font(size: 11)).foregroundStyle(colors.tertiary).lineLimit(1)
                 }

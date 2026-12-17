@@ -199,11 +199,14 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
     public var runStats: AutomationRunStats?
     public var identity: Whoami?
     public var health: HealthStatus?
+    /// Set when part of this snapshot was carried over from an earlier refresh because a fetch failed:
+    /// the time of the last refresh that loaded everything. Nil when the whole roster is current.
+    public var staleSince: Date?
     /// Lazily built id → position map for `session(_:)`; replaced whenever `sessions` changes.
     private var index = SessionIndexCache()
 
     private enum CodingKeys: String, CodingKey {
-        case fetchedAt, sessions, workstreams, computers, automations, runStats, identity, health
+        case fetchedAt, sessions, workstreams, computers, automations, runStats, identity, health, staleSince
     }
 
     public init(fetchedAt: Date = Date(), sessions: [DroidSession] = [], workstreams: [DroidWorkstream] = [],
