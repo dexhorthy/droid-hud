@@ -9,6 +9,7 @@ enum TargetingMode {
 }
 
 struct TargetingView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var offset = 0
     @State private var hovered: String?
@@ -77,15 +78,15 @@ struct TargetingView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func rank(_ q: [String], _ id: String?) -> Int { id.flatMap { q.firstIndex(of: $0) }.map { $0 + 1 } ?? 0 }
     private func next() { offset += 1 }
 
-    private var hline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hline: some View { Rectangle().fill(pal.line).frame(height: DS.hairline) }
     private var vline: some View {
-        Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
+        Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
     }
 
     private func field(_ q: [String], _ locked: String?) -> some View {
@@ -96,8 +97,8 @@ struct TargetingView: View {
 // MARK: - Marks
 
 enum TargetingGlyph {
-    static func draw(_ s: ModeStatus, at p: CGPoint, size r: CGFloat, in g: GraphicsContext) {
-        let c = DS.status(s)
+    static func draw(_ s: ModeStatus, at p: CGPoint, size r: CGFloat, in g: GraphicsContext, palette pal: DS.Palette) {
+        let c = pal.status(s)
         let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
         switch s {
         case .working: g.fill(Path(ellipseIn: box), with: .color(c))
@@ -146,6 +147,7 @@ struct TargetingReticle: Shape {
 // MARK: - Field
 
 struct TargetingField: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let queue: [String]
     let locked: String?
@@ -163,38 +165,38 @@ struct TargetingField: View {
             let lockPoint = locked.flatMap { pts[$0] } ?? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             let tracked = Set(queue.prefix(while: { byId[$0].map { $0.status == .waiting || $0.status == .error } ?? false }))
             ZStack(alignment: .topLeading) {
-                DSDotGrid(color: DS.textFaint)
+                DSDotGrid(color: pal.faint)
                 Canvas { g, size in
                     // Range lines through the lock, edge to edge.
                     var axes = Path()
                     axes.move(to: CGPoint(x: 0, y: lockPoint.y)); axes.addLine(to: CGPoint(x: size.width, y: lockPoint.y))
                     axes.move(to: CGPoint(x: lockPoint.x, y: 0)); axes.addLine(to: CGPoint(x: lockPoint.x, y: size.height))
-                    g.stroke(axes, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+                    g.stroke(axes, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
                     if ctx.sizeClass != .compact {
-                        g.draw(Text(String(format: "X %03d", Int(lockPoint.x))).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                        g.draw(Text(String(format: "X %03d", Int(lockPoint.x))).font(pal.mono(9)).foregroundColor(pal.faint),
                                at: CGPoint(x: lockPoint.x + 4, y: 4), anchor: .topLeading)
-                        g.draw(Text(String(format: "Y %03d", Int(lockPoint.y))).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                        g.draw(Text(String(format: "Y %03d", Int(lockPoint.y))).font(pal.mono(9)).foregroundColor(pal.faint),
                                at: CGPoint(x: 4, y: lockPoint.y - 3), anchor: .bottomLeading)
                     }
                     let dense = queue.count > 24
                     for id in queue {
                         guard let d = byId[id], let p = pts[id] else { continue }
-                        TargetingGlyph.draw(d.status, at: p, size: dense ? 2.5 : 3.5, in: g)
+                        TargetingGlyph.draw(d.status, at: p, size: dense ? 2.5 : 3.5, in: g, palette: pal)
                         if tracked.contains(id) && id != locked {
-                            g.stroke(TargetingGlyph.brackets(at: p, r: 9, arm: 3), with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+                            g.stroke(TargetingGlyph.brackets(at: p, r: 9, arm: 3), with: .color(pal.text2), lineWidth: DS.Stroke.line)
                         }
                         if id == hovered && id != locked {
                             g.stroke(Path(ellipseIn: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16)),
-                                     with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                                     with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
                         }
                     }
                     if let h = hovered, h != locked, let d = byId[h], let p = pts[h] {
-                        g.draw(Text("\(d.title) · \(d.status.label)").font(DS.Typeface.micro).foregroundColor(DS.text),
+                        g.draw(Text("\(d.title) · \(d.status.label)").font(pal.mono(9)).foregroundColor(pal.text),
                                at: CGPoint(x: p.x + 12, y: p.y), anchor: .leading)
                     }
                 }
                 if let id = locked, let d = byId[id] {
-                    let colour = d.status == .waiting ? DS.accent : DS.text
+                    let colour = d.status == .waiting ? pal.accent : pal.text
                     ZStack {
                         TargetingReticle(radius: r).stroke(colour, lineWidth: DS.Stroke.line)
                         Path { p in p.addPath(TargetingGlyph.brackets(at: CGPoint(x: r * 1.6, y: r * 1.6), r: r * 0.75 * acquire, arm: r * 0.3)) }
@@ -205,13 +207,13 @@ struct TargetingField: View {
                     .allowsHitTesting(false)
                     if ctx.sizeClass != .compact {
                         Text("\(targetTag(id)) · \(TargetingLayout.ageLabel(ages(d)))")
-                            .font(DS.Typeface.micro).foregroundStyle(colour).fixedSize()
+                            .font(pal.mono(9)).foregroundStyle(colour).fixedSize()
                             .position(x: min(lockPoint.x + r + 44, geo.size.width - 44), y: max(lockPoint.y - r - 6, 8))
                             .allowsHitTesting(false)
                     }
                 }
                 if queue.isEmpty {
-                    Text("No targets").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Text("No targets").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .animation(ctx.reduceMotion ? nil : DS.Motion.slow, value: locked)
@@ -244,6 +246,7 @@ func targetTag(_ id: String) -> String {
 // MARK: - Lock card
 
 struct TargetingLockCard: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let droid: ModeDroid?
     let age: TimeInterval?
@@ -254,14 +257,14 @@ struct TargetingLockCard: View {
 
     var body: some View {
         if let d = droid {
-            let colour = d.status == .waiting ? DS.accent : DS.textDim
+            let colour = d.status == .waiting ? pal.accent : pal.text2
             HStack(alignment: compact ? .center : .top, spacing: DS.space(2)) {
                 VStack(alignment: .leading, spacing: compact ? 1 : DS.space(1)) {
                     HStack(spacing: DS.space(2)) {
-                        Text(compact ? "Lock" : "Target locked").dsLabel(colour, size: 9)
-                        Text("\(rank)/\(total)").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(DS.textFaint)
+                        Text(compact ? "Lock" : "Target locked").dsLabel(colour, size: 9, in: pal)
+                        Text("\(rank)/\(total)").font(pal.mono(9)).monospacedDigit().foregroundStyle(pal.faint)
                     }
-                    Text(d.title).font(compact ? DS.Typeface.caption : DS.Typeface.bodyStrong).foregroundStyle(DS.text)
+                    Text(d.title).font(compact ? pal.sans(11) : pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                         .lineLimit(compact ? 1 : 2).truncationMode(.tail)
                     if !compact {
                         ViewThatFits(in: .horizontal) {
@@ -290,25 +293,25 @@ struct TargetingLockCard: View {
                 }
             }
         } else {
-            Text("No targets").dsLabel(DS.textDim).frame(maxWidth: .infinity, alignment: .leading)
+            Text("No targets").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private func field(_ k: String, _ v: String) -> some View {
         HStack(spacing: DS.space(1)) {
-            Text(k).dsLabel(DS.textFaint, size: 9)
-            Text(v).font(DS.Typeface.micro).foregroundStyle(DS.text).lineLimit(1)
+            Text(k).dsLabel(pal.faint, size: 9, in: pal)
+            Text(v).font(pal.mono(9)).foregroundStyle(pal.text).lineLimit(1)
         }
         .fixedSize()
     }
 
     private func button(_ title: String, primary: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(DS.Typeface.mono(10)).textCase(.uppercase).tracking(1.2)
-                .foregroundStyle(primary ? DS.bg : DS.text)
+            Text(title).font(pal.mono(10)).textCase(.uppercase).tracking(1.2)
+                .foregroundStyle(primary ? pal.bg : pal.text)
                 .padding(.horizontal, DS.space(2)).frame(height: 22)
-                .background(primary ? DS.text : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.md).strokeBorder(primary ? .clear : DS.line, lineWidth: DS.Stroke.line))
+                .background(primary ? pal.text : pal.surface, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.md).strokeBorder(primary ? .clear : pal.line, lineWidth: DS.Stroke.line))
                 .fixedSize()
         }
         .buttonStyle(.plain)
@@ -318,6 +321,7 @@ struct TargetingLockCard: View {
 // MARK: - Queue
 
 struct TargetingQueue: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let queue: [String]
     let locked: String?
@@ -327,26 +331,26 @@ struct TargetingQueue: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Target queue").dsLabel(DS.textFaint, size: 9).padding(.horizontal, DS.space(3)).padding(.top, DS.space(2))
+            Text("Target queue").dsLabel(pal.faint, size: 9, in: pal).padding(.horizontal, DS.space(3)).padding(.top, DS.space(2))
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(queue.enumerated()), id: \.element) { i, id in
                         if let d = byId[id] {
                             Button { ctx.open(id) } label: {
                                 HStack(spacing: DS.space(2)) {
-                                    Text(String(format: "%02d", i + 1)).font(DS.Typeface.micro).monospacedDigit()
-                                        .foregroundStyle(id == locked ? DS.text : DS.textFaint)
-                                    Canvas { g, s in TargetingGlyph.draw(d.status, at: CGPoint(x: s.width / 2, y: s.height / 2), size: 3, in: g) }
+                                    Text(String(format: "%02d", i + 1)).font(pal.mono(9)).monospacedDigit()
+                                        .foregroundStyle(id == locked ? pal.text : pal.faint)
+                                    Canvas { g, s in TargetingGlyph.draw(d.status, at: CGPoint(x: s.width / 2, y: s.height / 2), size: 3, in: g, palette: pal) }
                                         .frame(width: 12, height: 12)
-                                    Text(d.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                                    Text(d.title).font(pal.sans(11)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
                                     Spacer(minLength: DS.space(1))
-                                    Text(TargetingLayout.ageLabel(ages(d))).font(DS.Typeface.micro).monospacedDigit()
-                                        .foregroundStyle(d.status == .waiting ? DS.accent : DS.textDim)
+                                    Text(TargetingLayout.ageLabel(ages(d))).font(pal.mono(9)).monospacedDigit()
+                                        .foregroundStyle(d.status == .waiting ? pal.accent : pal.text2)
                                 }
                                 .padding(.horizontal, DS.space(2))
                                 .frame(height: 24)
-                                .background(id == locked || id == hovered ? DS.surface2 : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
-                                .overlay(id == locked ? RoundedRectangle(cornerRadius: DS.Radius.md).strokeBorder(DS.line, lineWidth: DS.Stroke.line) : nil)
+                                .background(id == locked || id == hovered ? pal.hover : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+                                .overlay(id == locked ? RoundedRectangle(cornerRadius: DS.Radius.md).strokeBorder(pal.line, lineWidth: DS.Stroke.line) : nil)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -364,6 +368,7 @@ struct TargetingQueue: View {
 // MARK: - Strip
 
 struct TargetingStrip: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let queue: [String]
     let locked: String?
@@ -379,14 +384,14 @@ struct TargetingStrip: View {
                             HStack(spacing: DS.space(1) + 2) {
                                 Canvas { g, s in
                                     let c = CGPoint(x: s.width / 2, y: s.height / 2)
-                                    TargetingGlyph.draw(d.status, at: c, size: 3, in: g)
+                                    TargetingGlyph.draw(d.status, at: c, size: 3, in: g, palette: pal)
                                     if id == locked {
                                         g.stroke(TargetingGlyph.brackets(at: c, r: 7, arm: 3),
-                                                 with: .color(d.status == .waiting ? DS.accent : DS.text), lineWidth: DS.Stroke.emphasis)
+                                                 with: .color(d.status == .waiting ? pal.accent : pal.text), lineWidth: DS.Stroke.emphasis)
                                     }
                                 }
                                 .frame(width: 18, height: 18)
-                                Text(d.title).font(DS.Typeface.caption).foregroundStyle(id == locked ? DS.text : DS.textDim)
+                                Text(d.title).font(pal.sans(11)).foregroundStyle(id == locked ? pal.text : pal.text2)
                                     .lineLimit(1).frame(maxWidth: 140, alignment: .leading)
                             }
                             .padding(.horizontal, DS.space(1))
