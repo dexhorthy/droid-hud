@@ -65,7 +65,7 @@ struct SkylineView: View {
                     .lineLimit(1).truncationMode(.tail)
                 Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
             } else {
-                Text("\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9).monospacedDigit()
             }
         }
     }
@@ -102,7 +102,7 @@ struct SkylineView: View {
         let waiting = ctx.droids.filter { $0.status == .waiting }.count
         let working = ctx.droids.filter { $0.status == .working }.count
         return HStack(spacing: DS.space(2)) {
-            Text("\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9)
+            Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9)
             if ctx.sizeClass != .column { Text("\(working) building").dsLabel(DS.textFaint, size: 9) }
             if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
         }
@@ -127,7 +127,10 @@ struct SkylineView: View {
             let full = CGRect(origin: .zero, size: geo.size)
             // Leave a band of sky above the tallest towers for the moon on larger views.
             let sky: CGFloat = ctx.sizeClass == .strip ? 0 : min(36, geo.size.height * 0.12)
-            let rect = CGRect(x: 0, y: sky, width: geo.size.width, height: geo.size.height - sky)
+            // A few droids shouldn't become a few slabs: cap each lot's width and centre the street.
+            let maxLot: CGFloat = ctx.sizeClass == .strip ? 36 : (ctx.sizeClass == .large ? 72 : 56)
+            let width = min(geo.size.width, maxLot * CGFloat(max(ctx.droids.count, 1)))
+            let rect = CGRect(x: (geo.size.width - width) / 2, y: sky, width: width, height: geo.size.height - sky)
             let scene = SkylineLayout.scene(inputs, in: rect, now: ctx.now, metrics: m,
                                             rows: ctx.sizeClass == .strip ? 1 : nil)
             Canvas { gc, _ in draw(gc, scene: scene, full: full) }
