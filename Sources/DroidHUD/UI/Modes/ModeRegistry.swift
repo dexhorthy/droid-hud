@@ -26,6 +26,7 @@ enum ModeRegistry {
         TargetingMode.descriptor,
         TickerMode.descriptor,
         TimingTowerMode.descriptor,
+        TowerDefenseMode.descriptor,
         VersusMode.descriptor,
         WeatherMode.descriptor,
         ZenMode.descriptor,
