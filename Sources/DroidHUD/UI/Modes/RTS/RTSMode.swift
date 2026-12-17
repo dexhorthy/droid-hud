@@ -14,7 +14,7 @@ struct RTSView: View {
     @State private var hovered: String?
     @State private var camera: CGPoint = .zero
 
-    private var units: [RTSUnit] { ctx.droids.map { RTSUnit(id: $0.id, group: $0.workstream, status: $0.status) } }
+    private var units: [RTSUnit] { ctx.droids.map(RTSUnit.init) }
     private var byId: [String: ModeDroid] { Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
 
     var body: some View {
@@ -52,7 +52,7 @@ struct RTSView: View {
                 }
             case .large:
                 VStack(spacing: 0) {
-                    RTSResources(droids: ctx.droids, compact: false).padding(.horizontal, DS.space(3)).padding(.vertical, DS.space(2))
+                    RTSResources(droids: ctx.droids, compact: false, wide: true).padding(.horizontal, DS.space(3)).padding(.vertical, DS.space(2))
                     divider(vertical: false)
                     map(large: true)
                     divider(vertical: false)
@@ -88,7 +88,11 @@ struct RTSView: View {
         RTSLayout.worldSize(view: mapViewport, groupCount: RTSLayout.groups(units).count, minCell: RTSView.minCell)
     }
 
-    static let minCell = CGSize(width: 260, height: 200)
+    // Small enough that four workstreams fit the large map without scrolling.
+    static let minCell = CGSize(width: 240, height: 140)
+
+    /// Fighters, enemies and camps draw larger where there is room for them.
+    private var spriteScale: CGFloat { ctx.sizeClass == .regular || ctx.sizeClass == .large ? 1.7 : 1 }
 
     private func map(large: Bool) -> some View {
         GeometryReader { geo in
@@ -96,7 +100,7 @@ struct RTSView: View {
                                                     minCell: RTSView.minCell) : geo.size
             let cam = RTSLayout.camera(centeredOn: CGPoint(x: camera.x + geo.size.width / 2, y: camera.y + geo.size.height / 2),
                                        viewport: geo.size, world: world)
-            RTSBattlefield(ctx: ctx, units: units, world: world, camera: cam,
+            RTSBattlefield(ctx: ctx, units: units, world: world, camera: cam, scale: spriteScale,
                            selection: $selection, hovered: $hovered)
         }
         .clipped()
@@ -161,8 +165,64 @@ enum RTSGlyph {
             g.fill(Path(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c))
         }
     }
-}
 
+    /// A bug is a hexagonal creep with feelers, any other task a diamond structure, with an HP bar above.
+    /// Enemies use line colours; one whose droid failed is red, because it is winning. A hit fills it briefly, flat.
+    static func enemy(_ e: RTSEnemy, scale k: CGFloat = 1, in g: GraphicsContext) {
+        let p = e.point
+        let red = DS.status(.error)
+        if !e.alive {
+            if let pop = e.pop {
+                g.drawLayer { l in
+                    l.opacity = 1 - pop
+                    l.draw(Text("✓").font(DS.mono(9 * k)).foregroundColor(DS.status(.working)),
+                           at: CGPoint(x: p.x, y: p.y - CGFloat(pop) * 8 * k), anchor: .center)
+                }
+            }
+            return
+        }
+        let c: Color = e.state == .winning ? red : (e.state == .engaged ? DS.text : DS.textDim)
+        var shape = Path()
+        switch e.kind {
+        case .bug:
+            let r = 4.5 * k
+            for i in 0..<6 {
+                let a = Double(i) / 6 * .pi * 2 + .pi / 6
+                let q = CGPoint(x: p.x + CGFloat(cos(a)) * r, y: p.y + CGFloat(sin(a)) * r)
+                if i == 0 { shape.move(to: q) } else { shape.addLine(to: q) }
+            }
+            shape.closeSubpath()
+            shape.move(to: CGPoint(x: p.x - 2 * k, y: p.y - r)); shape.addLine(to: CGPoint(x: p.x - 3.5 * k, y: p.y - r - 2.5 * k))
+            shape.move(to: CGPoint(x: p.x + 2 * k, y: p.y - r)); shape.addLine(to: CGPoint(x: p.x + 3.5 * k, y: p.y - r - 2.5 * k))
+        case .task:
+            let r = 5 * k
+            shape.move(to: CGPoint(x: p.x, y: p.y - r)); shape.addLine(to: CGPoint(x: p.x + r, y: p.y))
+            shape.addLine(to: CGPoint(x: p.x, y: p.y + r)); shape.addLine(to: CGPoint(x: p.x - r, y: p.y)); shape.closeSubpath()
+        }
+        if e.state == .winning { g.fill(shape, with: .color(red.opacity(0.18))) }
+        if let s = e.shot, s > 0.3, s < 0.8 { g.fill(shape, with: .color(DS.text.opacity(0.35))) }
+        g.stroke(shape, with: .color(c), lineWidth: DS.Stroke.line)
+        let bar = CGRect(x: p.x - 7 * k, y: p.y - 8 * k - 4, width: 14 * k, height: 2)
+        g.fill(Path(bar), with: .color(DS.line))
+        g.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: bar.width * CGFloat(min(max(e.hp, 0), 1)), height: bar.height)),
+               with: .color(e.state == .winning ? red : DS.textDim))
+    }
+
+    /// An enemy camp: a dashed hairline ring with its count, red while an enemy there is winning.
+    static func camp(_ c: RTSCamp, label: Bool, in g: GraphicsContext) {
+        let ring = Path(ellipseIn: CGRect(x: c.center.x - c.radius, y: c.center.y - c.radius, width: c.radius * 2, height: c.radius * 2))
+        g.stroke(ring, with: .color(c.winning ? DS.status(.error).opacity(0.7) : DS.lineStrong),
+                 style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [3, 3]))
+        guard label else { return }
+        var parts: [String] = []
+        if c.bugs > 0 { parts.append("\(c.bugs) \(c.bugs == 1 ? "BUG" : "BUGS")") }
+        if c.tasks > 0 { parts.append("\(c.tasks) \(c.tasks == 1 ? "TASK" : "TASKS")") }
+        if c.overflow > 0 { parts.append("+\(c.overflow)") }
+        g.draw(Text(parts.joined(separator: " · ")).font(DS.Typeface.micro).tracking(0.7)
+                .foregroundColor(c.winning ? DS.status(.error) : DS.textFaint),
+               at: CGPoint(x: c.center.x, y: c.center.y + c.radius + 3), anchor: .top)
+    }
+}
 // MARK: - Battlefield
 
 struct RTSBattlefield: View {
@@ -170,6 +230,7 @@ struct RTSBattlefield: View {
     let units: [RTSUnit]
     let world: CGSize
     let camera: CGPoint
+    var scale: CGFloat = 1
     @Binding var selection: Set<String>
     @Binding var hovered: String?
     @State private var drag: CGRect?
@@ -180,10 +241,13 @@ struct RTSBattlefield: View {
         ZStack {
             Canvas { g, size in drawFloor(g, size: size) }
             if ctx.reduceMotion {
-                Canvas { g, _ in drawUnits(g, map: RTSLayout.map(units, world: world, at: nil)) }
+                Canvas { g, _ in drawUnits(g, map: RTSLayout.map(units, world: world, at: nil, scale: scale), time: nil) }
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 20)) { tl in
-                    Canvas { g, _ in drawUnits(g, map: RTSLayout.map(units, world: world, at: time(tl.date))) }
+                    Canvas { g, _ in
+                        let t = time(tl.date)
+                        drawUnits(g, map: RTSLayout.map(units, world: world, at: t, scale: scale), time: t)
+                    }
                 }
             }
             if let drag {
@@ -213,7 +277,7 @@ struct RTSBattlefield: View {
             .onEnded { v in
                 if let rect = drag {
                     let worldRect = rect.offsetBy(dx: camera.x, dy: camera.y)
-                    selection = Set(RTSLayout.select(RTSLayout.map(units, world: world, at: time(Date())).units, in: worldRect))
+                    selection = Set(RTSLayout.select(RTSLayout.map(units, world: world, at: time(Date()), scale: scale).units, in: worldRect))
                     if selection.count == 1, let id = selection.first { ctx.focus(id) }
                 } else if let id = hit(v.location) {
                     ctx.open(id)
@@ -222,11 +286,11 @@ struct RTSBattlefield: View {
                 }
                 drag = nil
             })
-        .help(hovered.flatMap { id in ctx.droids.first { $0.id == id } }.map { "\($0.title) · \($0.status.label)" } ?? "")
+        .help(hovered.flatMap { id in ctx.droids.first { $0.id == id } }.map { "\($0.title) · \(RTSUnit($0).role.label)" } ?? "")
     }
 
     private func hit(_ p: CGPoint) -> String? {
-        RTSLayout.hitTest(RTSLayout.map(units, world: world, at: time(Date())).units,
+        RTSLayout.hitTest(RTSLayout.map(units, world: world, at: time(Date()), scale: scale).units,
                           at: CGPoint(x: p.x + camera.x, y: p.y + camera.y), tolerance: 9)
     }
 
@@ -250,8 +314,12 @@ struct RTSBattlefield: View {
         g.stroke(minor, with: .color(DS.line.opacity(0.45)), lineWidth: DS.Stroke.hairline)
         g.stroke(major, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
 
-        let map = RTSLayout.map(units, world: world, at: nil)
+        let map = RTSLayout.map(units, world: world, at: nil, scale: scale)
         let small = min(size.width, size.height) < 200
+        for c in map.camps {
+            let cell = map.bases.first { $0.group == c.group }?.cell.width ?? 0
+            RTSGlyph.camp(c, label: !small && cell >= 180, in: g)
+        }
         for b in map.bases {
             // Planned route base → field, dashed.
             var route = Path()
@@ -298,29 +366,48 @@ struct RTSBattlefield: View {
         }
     }
 
-    private func drawUnits(_ g: GraphicsContext, map: RTSMap) {
+    private func drawUnits(_ g: GraphicsContext, map: RTSMap, time: TimeInterval?) {
         var g = g
         g.translateBy(x: -camera.x, y: -camera.y)
+        let k = scale
+        let foes = Dictionary(map.enemies.map { ($0.unitId, $0) }, uniquingKeysWith: { a, _ in a })
+        for e in map.enemies { RTSGlyph.enemy(e, scale: k, in: g) }
         for u in map.units {
-            RTSGlyph.draw(u.status, at: u.point, heading: u.heading, in: g)
+            RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: u.role == .fighter || u.role == .routed ? k : 1, in: g)
+            if u.role == .fighter, let t = u.target, let shot = foes[u.id]?.shot {
+                // Tracer from barrel to target and a muzzle tick: flat strokes, gone within a third of a shot.
+                let dx = t.x - u.point.x, dy = t.y - u.point.y
+                let len = max(hypot(dx, dy), 1)
+                let ux = dx / len, uy = dy / len
+                let from = CGPoint(x: u.point.x + ux * 6 * k, y: u.point.y + uy * 6 * k)
+                let to = CGPoint(x: t.x - ux * 5 * k, y: t.y - uy * 5 * k)
+                var tracer = Path(); tracer.move(to: from); tracer.addLine(to: to)
+                g.stroke(tracer, with: .color(DS.text.opacity(0.55 * (1 - shot))), lineWidth: DS.Stroke.hairline)
+                var muzzle = Path()
+                muzzle.move(to: CGPoint(x: from.x - uy * 2 * k, y: from.y + ux * 2 * k))
+                muzzle.addLine(to: CGPoint(x: from.x + uy * 2 * k, y: from.y - ux * 2 * k))
+                g.stroke(muzzle, with: .color(DS.text), lineWidth: DS.Stroke.line)
+            }
+            if u.role == .needsYou {
+                g.draw(Text("?").font(DS.mono(9)).foregroundColor(DS.accent), at: CGPoint(x: u.point.x, y: u.point.y - 7), anchor: .bottom)
+            }
             if selection.contains(u.id) || u.id == hovered {
-                let r: CGFloat = u.status == .waiting ? 8 : 6.5
+                let r: CGFloat = u.status == .waiting ? 8 : (u.role == .fighter ? 6.5 * k : 6.5)
                 g.stroke(Path(ellipseIn: CGRect(x: u.point.x - r, y: u.point.y - r, width: r * 2, height: r * 2)),
                          with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         if let id = hovered, let u = map.units.first(where: { $0.id == id }),
            let d = ctx.droids.first(where: { $0.id == id }) {
-            let t = g.resolve(Text("\(d.title) · \(d.status.label)").font(DS.Typeface.micro)
+            let t = g.resolve(Text("\(d.title) · \(u.role.label)").font(DS.Typeface.micro)
                 .foregroundColor(d.status == .waiting ? DS.accent : DS.text))
-            let sz = t.measure(in: CGSize(width: 260, height: 20))
+            let sz = t.measure(in: CGSize(width: 300, height: 20))
             let box = CGRect(x: u.point.x + 10, y: u.point.y - sz.height / 2 - 3, width: sz.width + 10, height: sz.height + 6)
             let path = Path(roundedRect: box, cornerRadius: DS.Radius.sm)
             g.fill(path, with: .color(DS.surface)); g.stroke(path, with: .color(DS.line), lineWidth: DS.Stroke.line)
             g.draw(t, at: CGPoint(x: box.minX + 5, y: box.midY), anchor: .leading)
         }
-    }
-}
+    }}
 
 // MARK: - Minimap
 
@@ -342,6 +429,10 @@ struct RTSMinimap: View {
                 for b in map.bases {
                     g.stroke(Path(CGRect(x: b.base.minX * k, y: b.base.minY * k, width: max(b.base.width * k, 3), height: max(b.base.height * k, 3))),
                              with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+                }
+                for e in map.enemies {
+                    let c = e.state == .winning ? DS.status(.error) : DS.textDim
+                    g.stroke(Path(CGRect(x: e.point.x * k - 1.5, y: e.point.y * k - 1.5, width: 3, height: 3)), with: .color(c), lineWidth: DS.Stroke.hairline)
                 }
                 for u in map.units {
                     let c = u.status == .waiting ? DS.accent : DS.status(u.status)
@@ -366,14 +457,24 @@ struct RTSMinimap: View {
 struct RTSResources: View {
     let droids: [ModeDroid]
     let compact: Bool
+    var wide = false
 
     var body: some View {
         let tokens = droids.compactMap(\.tokens).reduce(0, +)
         let waiting = droids.filter { $0.status == .waiting }.count
+        let units = droids.map(RTSUnit.init)
+        let fighting = units.filter { $0.role == .fighter }.count
+        let bugs = units.filter { $0.isBug && $0.role != .done }.count
         HStack(spacing: compact ? DS.space(2) : DS.space(4)) {
-            if !compact {
+            if wide {
                 item("Units", "\(droids.count)", color: DS.text)
                 item("Tokens", tokens > 0 ? RTSLayout.tokens(tokens) : "—", color: DS.text)
+            }
+            if !compact {
+                item("Fighting", "\(fighting)", color: fighting > 0 ? DS.text : DS.textFaint)
+            }
+            if wide {
+                item("Bugs", "\(bugs)", color: bugs > 0 ? DS.text : DS.textFaint)
             }
             ForEach([ModeStatus.working, .idle, .error, .done], id: \.self) { s in
                 let n = droids.filter { $0.status == s }.count
@@ -382,6 +483,7 @@ struct RTSResources: View {
                         .frame(width: 10, height: 10)
                     Text("\(n)").font(DS.mono(compact ? 10 : 12)).monospacedDigit().foregroundStyle(n > 0 ? DS.text : DS.textFaint)
                 }
+                .fixedSize()
                 .help("\(n) \(s.label.lowercased())")
             }
             Spacer(minLength: 0)
