@@ -12,11 +12,13 @@ enum BlocksMode {
 private typealias BL = BlocksLayout
 
 struct BlocksView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             content
         }
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
@@ -109,34 +111,37 @@ struct BlocksPaint {
     var fill: Color
     var stroke: Color
     var strokeWidth: CGFloat = DS.hairline
-    var seam: Color = DS.line.opacity(0.6)
-    var text: Color = DS.textDim
+    var seam: Color
+    var text: Color
     var dashed = false
     var mark: Color?
     var markSquare = false
 
-    static func of(_ d: ModeDroid, hover: Bool) -> BlocksPaint {
+    static func of(_ d: ModeDroid, hover: Bool, in palette: DS.Palette) -> BlocksPaint {
+        let seam = palette.line.opacity(0.6), text = palette.text2
         switch d.status {
         case .waiting:
-            return BlocksPaint(fill: DS.accent, stroke: .clear, seam: DS.Palette.dark.onAccent.opacity(0.35),
-                               text: DS.Palette.dark.onAccent)
+            return BlocksPaint(fill: palette.accent, stroke: .clear, seam: palette.onAccent.opacity(0.35),
+                               text: palette.onAccent)
         case .error:
-            return BlocksPaint(fill: hover ? DS.surface2 : DS.surface, stroke: DS.status(.error),
-                               mark: DS.status(.error), markSquare: true)
+            return BlocksPaint(fill: hover ? palette.hover : palette.surface, stroke: palette.status(.error),
+                               seam: seam, text: text, mark: palette.status(.error), markSquare: true)
         default:
-            return BlocksPaint(fill: hover ? DS.surface2 : DS.surface, stroke: hover ? DS.textFaint : DS.lineStrong,
-                               mark: d.status == .working ? DS.status(.working) : nil)
+            return BlocksPaint(fill: hover ? palette.hover : palette.surface, stroke: hover ? palette.faint : palette.lineStrong,
+                               seam: seam, text: text, mark: d.status == .working ? palette.status(.working) : nil)
         }
     }
 
-    static let ghost = BlocksPaint(fill: .clear, stroke: DS.lineStrong, seam: .clear, text: .clear, dashed: true)
+    static func ghost(in palette: DS.Palette) -> BlocksPaint {
+        BlocksPaint(fill: .clear, stroke: palette.lineStrong, seam: .clear, text: .clear, dashed: true)
+    }
 }
 
 /// Draws pieces cell by cell into a Canvas: cells of one piece join up with a faint seam between
 /// them, and only the piece's outer edges get a stroke.
 enum BlocksPainter {
     static func draw(_ g: GraphicsContext, cells: [BlocksLayout.Cell], rect: (BlocksLayout.Cell) -> CGRect,
-                     paint: BlocksPaint, label: String?, cell: CGFloat, transposed: Bool) {
+                     paint: BlocksPaint, label: String?, cell: CGFloat, transposed: Bool, palette: DS.Palette) {
         let set = Set(cells)
         func has(_ dx: Int, _ dy: Int, _ c: BlocksLayout.Cell) -> Bool { set.contains(.init(c.x + dx, c.y + dy)) }
         // Screen directions: in a transposed well, cell +y is screen right and +x is screen up.
@@ -165,7 +170,7 @@ enum BlocksPainter {
         guard let first = ordered.first else { return }
         if let label, cell >= 14 {
             let size = max(7, min(cell * 0.42, 13, (cell - 3) / (CGFloat(label.count) * 0.62)))
-            g.draw(Text(label).font(DS.mono(size)).foregroundColor(paint.text),
+            g.draw(Text(label).font(palette.mono(size)).foregroundColor(paint.text),
                    at: CGPoint(x: first.r.midX, y: first.r.midY), anchor: .center)
         }
         if let mark = paint.mark, cell >= 10 {
@@ -183,6 +188,7 @@ enum BlocksPainter {
 /// and a flat flash across the rows a droid filled when it finishes.
 /// `transposed` lays it on its side for the strip (floor on the left, danger zone on the right).
 struct BlocksWell: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let well: BlocksLayout.Well
     let labels: [String]
@@ -199,8 +205,8 @@ struct BlocksWell: View {
             : CGSize(width: CGFloat(well.cols) * cell, height: CGFloat(well.rows) * cell)
         let paused = ctx.reduceMotion || (well.surface.isEmpty && flash == nil)
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(DS.sunken)
-            DSDotGrid(color: DS.textFaint, pitch: max(cell, 4))
+            Rectangle().fill(palette.sunken)
+            DSDotGrid(color: palette.faint, pitch: max(cell, 4))
             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: paused)) { tl in
                 Canvas { g, _ in draw(g, at: ctx.reduceMotion ? nil : tl.date) }
             }
@@ -208,13 +214,13 @@ struct BlocksWell: View {
             hitLayer
             if ctx.droids.isEmpty {
                 Text(transposed ? "No droids" : "No droids\npress start")
-                    .multilineTextAlignment(.center).dsLabel(DS.textFaint, size: 9)
+                    .multilineTextAlignment(.center).dsLabel(palette.faint, size: 9, in: palette)
                     .frame(width: size.width, height: size.height)
             }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xs))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.hairline))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.hairline))
         .onChange(of: ctx.droids) { old, new in clearLines(old: old, new: new) }
     }
 
@@ -247,31 +253,31 @@ struct BlocksWell: View {
             } else {
                 p.move(to: CGPoint(x: 0, y: edge)); p.addLine(to: CGPoint(x: CGFloat(well.cols) * cell, y: edge))
             }
-            g.stroke(p, with: .color(DS.lineStrong), style: StrokeStyle(lineWidth: DS.hairline, dash: [3, 3]))
+            g.stroke(p, with: .color(palette.lineStrong), style: StrokeStyle(lineWidth: DS.hairline, dash: [3, 3]))
         }
         for (k, piece) in well.stack.enumerated() {
             let d = ctx.droids[piece.droid]
-            var paint = BlocksPaint.of(d, hover: hovered == piece.droid)
+            var paint = BlocksPaint.of(d, hover: hovered == piece.droid, in: palette)
             if k == falling {
                 if lift > 0 {
-                    BlocksPainter.draw(g, cells: piece.cells, rect: rect, paint: .ghost, label: nil, cell: cell, transposed: transposed)
-                    paint.stroke = DS.lineStrong
+                    BlocksPainter.draw(g, cells: piece.cells, rect: rect, paint: .ghost(in: palette), label: nil, cell: cell, transposed: transposed, palette: palette)
+                    paint.stroke = palette.lineStrong
                     BlocksPainter.draw(g, cells: piece.shifted(dy: lift).cells, rect: rect, paint: paint,
-                                       label: labels[piece.droid], cell: cell, transposed: transposed)
+                                       label: labels[piece.droid], cell: cell, transposed: transposed, palette: palette)
                     continue
                 }
                 if locking {
-                    paint.fill = DS.surface2
-                    paint.stroke = DS.text
+                    paint.fill = palette.hover
+                    paint.stroke = palette.text
                     paint.strokeWidth = DS.Stroke.emphasis
                 }
             }
             BlocksPainter.draw(g, cells: piece.cells, rect: rect, paint: paint, label: labels[piece.droid],
-                               cell: cell, transposed: transposed)
+                               cell: cell, transposed: transposed, palette: palette)
         }
         for piece in well.danger {
-            BlocksPainter.draw(g, cells: piece.cells, rect: rect, paint: .of(ctx.droids[piece.droid], hover: false),
-                               label: labels[piece.droid], cell: cell, transposed: transposed)
+            BlocksPainter.draw(g, cells: piece.cells, rect: rect, paint: .of(ctx.droids[piece.droid], hover: false, in: palette),
+                               label: labels[piece.droid], cell: cell, transposed: transposed, palette: palette)
         }
         if let flash, let date {
             let e = date.timeIntervalSince(flash.start)
@@ -281,7 +287,7 @@ struct BlocksWell: View {
                     let r = transposed
                         ? CGRect(x: CGFloat(row) * cell, y: 0, width: cell, height: CGFloat(well.cols) * cell)
                         : CGRect(x: 0, y: CGFloat(well.rows - 1 - row) * cell, width: CGFloat(well.cols) * cell, height: cell)
-                    g.fill(Path(r), with: .color(DS.text.opacity(a)))
+                    g.fill(Path(r), with: .color(palette.text.opacity(a)))
                 }
             }
         }
@@ -324,6 +330,7 @@ struct BlocksWell: View {
 
 /// A piece on its own, for the next-piece preview.
 struct BlocksPieceView: View {
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid
     let label: String
     let cell: CGFloat
@@ -334,21 +341,23 @@ struct BlocksPieceView: View {
         Canvas { g, _ in
             BlocksPainter.draw(g, cells: cells,
                                rect: { CGRect(x: CGFloat($0.x) * cell, y: (h - 1 - CGFloat($0.y)) * cell, width: cell, height: cell) },
-                               paint: .of(droid, hover: false), label: label, cell: cell, transposed: false)
+                               paint: .of(droid, hover: false, in: palette), label: label, cell: cell, transposed: false, palette: palette)
         }
         .frame(width: w * cell, height: h * cell)
     }
 }
 
 struct BlocksStat: View {
+
+    @Environment(\.modePalette) private var palette
     let label: String
     let value: String
     var size: CGFloat = 18
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).dsLabel(DS.textFaint, size: 9)
-            Text(value).font(DS.mono(size)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
+            Text(label).dsLabel(palette.faint, size: 9, in: palette)
+            Text(value).font(palette.mono(size)).monospacedDigit().foregroundStyle(palette.text).lineLimit(1)
         }
     }
 }
@@ -356,6 +365,7 @@ struct BlocksStat: View {
 /// Next-piece preview: the first queued (idle) droid, otherwise the working piece due to fall next.
 /// Hidden when there is neither.
 struct BlocksNext: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let well: BlocksLayout.Well
     let labels: [String]
@@ -376,18 +386,18 @@ struct BlocksNext: View {
     private func preview(_ i: Int, queued: Int) -> some View {
         let d = ctx.droids[i]
         return VStack(alignment: .leading, spacing: mini ? 2 : DS.space(1)) {
-            Text("Next").dsLabel(DS.textFaint, size: 9)
+            Text("Next").dsLabel(palette.faint, size: 9, in: palette)
             HStack(alignment: .center, spacing: DS.space(1)) {
                 BlocksPieceView(droid: d, label: labels[i], cell: mini ? 9 : 18)
                 if queued > 1 {
-                    Text("+\(queued - 1)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                    Text("+\(queued - 1)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { ctx.open(d.id) }
             .help("\(d.title) · \(queued > 0 ? "queued" : d.status.label)")
             if !mini {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(palette.mono(10)).foregroundStyle(palette.text2).lineLimit(1).truncationMode(.tail)
             }
         }
     }
@@ -395,6 +405,7 @@ struct BlocksNext: View {
 
 /// Needs-you count and droids that didn't fit, for the small layouts.
 struct BlocksFooter: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let well: BlocksLayout.Well
     var stacked = false
@@ -405,15 +416,15 @@ struct BlocksFooter: View {
         layout {
             if waiting > 0 {
                 if stacked {
-                    Text("Need you").dsLabel(DS.accent, size: 8)
-                    Text("\(waiting)").font(DS.mono(14)).monospacedDigit().foregroundStyle(DS.accent)
+                    Text("Need you").dsLabel(palette.accent, size: 8, in: palette)
+                    Text("\(waiting)").font(palette.mono(14)).monospacedDigit().foregroundStyle(palette.accent)
                 } else {
-                    Text("\(waiting) need you").dsLabel(DS.accent, size: 9)
+                    Text("\(waiting) need you").dsLabel(palette.accent, size: 9, in: palette)
                 }
             }
             if !stacked { Spacer(minLength: 0) }
             if well.overflow > 0 {
-                Text("+\(well.overflow) off well").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                Text("+\(well.overflow) off well").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
             }
         }
         .lineLimit(1)
@@ -421,6 +432,8 @@ struct BlocksFooter: View {
 }
 
 struct BlocksStripStats: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let well: BlocksLayout.Well
 
@@ -430,9 +443,9 @@ struct BlocksStripStats: View {
             BlocksStat(label: "Lines", value: "\(well.lines)", size: 14)
             BlocksStat(label: "Score", value: BL.score(ctx.droids), size: 14)
             VStack(alignment: .leading, spacing: 2) {
-                Text(waiting > 0 ? "\(waiting) need you" : "Clear").dsLabel(waiting > 0 ? DS.accent : DS.textFaint, size: 9)
+                Text(waiting > 0 ? "\(waiting) need you" : "Clear").dsLabel(waiting > 0 ? palette.accent : palette.faint, size: 9, in: palette)
                 if well.overflow > 0 {
-                    Text("+\(well.overflow) off").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                    Text("+\(well.overflow) off").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
                 }
             }
         }
@@ -442,6 +455,7 @@ struct BlocksStripStats: View {
 
 /// Side panel for regular and large: score, lines, level, next piece, and who needs you.
 struct BlocksPanel: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let well: BlocksLayout.Well
     let labels: [String]
@@ -466,36 +480,36 @@ struct BlocksPanel: View {
                 BlocksNext(ctx: ctx, well: well, labels: labels)
             }
             rule
-            list("Needs you", waiting, color: DS.accent, limit: large ? 10 : 5)
-            if !errors.isEmpty { list("Error", errors, color: DS.status(.error), limit: large ? 6 : 2) }
+            list("Needs you", waiting, color: palette.accent, limit: large ? 10 : 5)
+            if !errors.isEmpty { list("Error", errors, color: palette.status(.error), limit: large ? 6 : 2) }
             Spacer(minLength: 0)
             if well.overflow > 0 {
-                Text("+\(well.overflow) off well").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                Text("+\(well.overflow) off well").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
             }
         }
     }
 
-    private var rule: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var rule: some View { Rectangle().fill(palette.line).frame(height: DS.hairline) }
 
     private func list(_ title: String, _ idx: [Int], color: Color, limit: Int) -> some View {
         VStack(alignment: .leading, spacing: DS.space(1)) {
             HStack {
-                Text(title).dsLabel(idx.isEmpty ? DS.textFaint : color, size: 9)
+                Text(title).dsLabel(idx.isEmpty ? palette.faint : color, size: 9, in: palette)
                 Spacer(minLength: 0)
-                Text("\(idx.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text("\(idx.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
             }
             ForEach(idx.prefix(limit), id: \.self) { i in
                 let d = ctx.droids[i]
                 HStack(spacing: DS.space(1)) {
-                    Text(labels[i]).font(DS.mono(9)).foregroundStyle(color).frame(width: 24, alignment: .leading)
-                    Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                    Text(labels[i]).font(palette.mono(9)).foregroundStyle(color).frame(width: 24, alignment: .leading)
+                    Text(d.title).font(palette.mono(10)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { ctx.open(d.id) }
                 .help("\(d.title) · \(d.status.label)")
             }
             if idx.count > limit {
-                Text("+\(idx.count - limit) more").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                Text("+\(idx.count - limit) more").font(palette.mono(9)).foregroundStyle(palette.faint)
             }
         }
     }
