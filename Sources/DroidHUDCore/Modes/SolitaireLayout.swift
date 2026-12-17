@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Pure geometry for the Solitaire HUD view. Droids are playing cards: tableau piles
 // hold live droids by status, finished droids build up the four foundations.
@@ -26,6 +29,15 @@ public enum SolitairePile: Int, CaseIterable, Sendable {
         case .waiting: return "Waiting"
         case .working: return "Working"
         case .error: return "Error"
+        case .idle: return "Idle"
+        }
+    }
+
+    public var shortLabel: String {
+        switch self {
+        case .waiting: return "Wait"
+        case .working: return "Work"
+        case .error: return "Err"
         case .idle: return "Idle"
         }
     }

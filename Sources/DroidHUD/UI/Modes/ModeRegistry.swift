@@ -13,6 +13,7 @@ enum ModeRegistry {
         RaidFramesMode.descriptor,
         ScoreboardMode.descriptor,
         SkylineMode.descriptor,
+        SolitaireMode.descriptor,
         StackMode.descriptor,
         StarMapMode.descriptor,
         StripMode.descriptor,
