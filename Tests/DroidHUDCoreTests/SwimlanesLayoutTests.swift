@@ -66,6 +66,19 @@ final class SwimlanesLayoutTests: XCTestCase {
         XCTAssertEqual(SwimlanesLayout.pack([]).count, 0)
     }
 
+    func testPackLimitedKeepsPriorityBarsWithinTrackBudget() {
+        let bars = (0..<10).map { SwimBar(id: "b\($0)", start: ago(60), end: now, live: true) }  // all overlap
+        let p = SwimlanesLayout.packLimited(bars, maxTracks: 3)
+        XCTAssertEqual(p.kept, [0, 1, 2])
+        XCTAssertEqual(p.count, 3)
+        let later = [SwimBar(id: "x", start: ago(60), end: ago(40), live: false),
+                     SwimBar(id: "y", start: ago(50), end: now, live: true),
+                     SwimBar(id: "z", start: ago(30), end: now, live: true)]
+        // z fits after x on the first track even though y already filled the budget's second track.
+        XCTAssertEqual(SwimlanesLayout.packLimited(later, maxTracks: 2).kept, [0, 1, 2])
+        XCTAssertEqual(SwimlanesLayout.packLimited(later, maxTracks: 0).kept, [])
+    }
+
     func testGroupsKeepOrderAndPutUnassignedLast() {
         let items: [(String, String?)] = [("1", "web"), ("2", nil), ("3", "billing"), ("4", "web"), ("5", nil)]
         let g = SwimlanesLayout.groups(items) { $0.1 }

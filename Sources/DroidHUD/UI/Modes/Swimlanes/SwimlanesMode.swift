@@ -276,13 +276,17 @@ private struct PackedTrack: View {
     let tickLabels: Bool
 
     var body: some View {
-        let droids = model.sorted.filter { model.bars[$0.id] != nil }
-        let bars = droids.compactMap { model.bars[$0.id] }
-        let packed = SwimlanesLayout.pack(bars, gap: model.window.duration * 0.01)
+        let all = model.sorted.filter { model.bars[$0.id] != nil }
         GeometryReader { geo in
             let ticks = model.ticks(width: geo.size.width, minSpacing: tickLabels ? 48 : 64)
             let top: CGFloat = tickLabels ? 16 : 0
             let h = max(1, geo.size.height - top)
+            // Bars under 2pt stop reading as bars, so the least urgent droids drop off first.
+            let limited = SwimlanesLayout.packLimited(all.compactMap { model.bars[$0.id] },
+                                                      maxTracks: max(1, Int(h / 3)), gap: model.window.duration * 0.01)
+            let droids = limited.kept.map { all[$0] }
+            let bars = limited.kept.compactMap { model.bars[all[$0].id] }
+            let packed = (tracks: limited.tracks, count: limited.count)
             let n = max(packed.count, 1)
             let pitch = min(maxBar + 3, h / CGFloat(n))
             let barH = max(1.5, min(maxBar, pitch - 1))
@@ -297,7 +301,13 @@ private struct PackedTrack: View {
                         .offset(y: top + (h - used) / 2 + CGFloat(packed.tracks[i]) * pitch)
                         .allowsHitTesting(false)
                 }
-                if droids.isEmpty {
+                if droids.count < all.count {
+                    Text("+\(all.count - droids.count)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
+                        .padding(.horizontal, 3).background(DS.bg)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
+                        .allowsHitTesting(false)
+                }
+                if all.isEmpty {
                     Text("No droids").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
                         .frame(width: geo.size.width, height: h).offset(y: top)
                 }

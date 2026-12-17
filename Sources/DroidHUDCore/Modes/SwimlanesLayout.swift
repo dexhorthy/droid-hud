@@ -110,6 +110,22 @@ public enum SwimlanesLayout {
         return (tracks, ends.count)
     }
 
+    /// Packs bars in priority order (most important first), skipping any bar that would need more
+    /// than `maxTracks` tracks. Returns the kept bars' indices in priority order and their tracks.
+    public static func packLimited(_ bars: [SwimBar], maxTracks: Int, gap: TimeInterval = 0)
+        -> (kept: [Int], tracks: [Int], count: Int) {
+        var kept: [Int] = []
+        var last = (tracks: [Int](), count: 0)
+        for i in bars.indices {
+            let p = pack((kept + [i]).map { bars[$0] }, gap: gap)
+            if p.count <= max(maxTracks, 0) {
+                kept.append(i)
+                last = p
+            }
+        }
+        return (kept, last.tracks, last.count)
+    }
+
     /// Lanes grouped by key, groups in first-seen order with the nil group last. Members keep their order.
     public static func groups<T>(_ items: [T], key: (T) -> String?) -> [(key: String?, items: [T])] {
         var order: [String?] = []
