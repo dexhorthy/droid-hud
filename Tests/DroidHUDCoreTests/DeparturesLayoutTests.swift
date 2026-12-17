@@ -87,17 +87,9 @@ final class DeparturesLayoutTests: XCTestCase {
         XCTAssertEqual(blank.age, "")
     }
 
-    func testSharedPrefixIsStripped() {
-        let d = DeparturesBoard.destinations([
-            "Mac views: radar, RTS and arcade", "Mac views: Subway", "Mac views: Tiny", "Fix login: retry on 401",
-            "A sentence that happens to be long enough: with a colon", "Solo title",
-        ])
-        XCTAssertEqual(d[0], "RADAR, RTS AND ARCADE")
-        XCTAssertEqual(d[1], "SUBWAY", "a stripped title of six characters is kept")
-        XCTAssertEqual(d[2], "MAC VIEWS: TINY", "too little left after stripping, so the prefix stays")
-        XCTAssertEqual(d[3], "FIX LOGIN: RETRY ON 401", "a prefix only one title has is context, not noise")
-        XCTAssertEqual(d[4], "A SENTENCE THAT HAPPENS TO BE LONG ENOUGH: WITH A COLON")
-        XCTAssertEqual(d[5], "SOLO TITLE")
+    func testDestinationsAreCapitals() {
+        XCTAssertEqual(DeparturesBoard.destinations(["Radar, RTS and arcade", "iOS build", " ✨ "]),
+                       ["RADAR, RTS AND ARCADE", "IOS BUILD", "UNTITLED"])
     }
 
     func testAgeFitsFourCells() {

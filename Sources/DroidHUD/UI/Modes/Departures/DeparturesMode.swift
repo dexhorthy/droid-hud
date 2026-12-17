@@ -7,8 +7,8 @@ import SwiftUI
 /// - Position: a flight's section is its state, most urgent first: GATE CALL (needs you), CANCELLED (error),
 ///   DELAYED (working but quiet for 30 minutes, so stalled), IN FLIGHT (working). Parked (idle) and landed
 ///   (done) droids are a count on one quiet line, never rows.
-/// - Text: one line per flight. The destination is the droid's title in capitals with a prefix the fleet
-///   shares stripped, cut at the tail; hover shows the full title. The gate, when the board is wide enough,
+/// - Text: one line per flight. The destination is the droid's shared short title (`ctx.title`) in capitals,
+///   cut at the tail; hover shows the full title. The gate, when the board is wide enough,
 ///   is the workstream. The right-hand time is how long the droid has been in its state.
 /// - Colour: orange only for gate calls. The dot is the state colour (dim for delayed).
 /// - Motion: a cell flips only when its text changes. Only when one-line rows overflow does IN FLIGHT page,
@@ -86,7 +86,7 @@ struct DeparturesView: View {
     @State private var wallAnchor = Date()
 
     var body: some View {
-        let inputs = ctx.droids.map(Self.input)
+        let inputs = ctx.droids.map { Self.input($0, title: ctx.title($0)) }
         let help = Dictionary(ctx.droids.map { ($0.id, Self.helpText($0)) }, uniquingKeysWith: { a, _ in a })
         Group {
             if ctx.sizeClass == .strip {
@@ -102,8 +102,8 @@ struct DeparturesView: View {
         .onChange(of: ctx.now) { _, _ in wallAnchor = Date() }
     }
 
-    static func input(_ d: ModeDroid) -> DepartureInput {
-        DepartureInput(id: d.id, title: d.title, status: DepartureStatus(rawValue: d.status.rawValue) ?? .idle,
+    static func input(_ d: ModeDroid, title: String) -> DepartureInput {
+        DepartureInput(id: d.id, title: title, status: DepartureStatus(rawValue: d.status.rawValue) ?? .idle,
                        workstream: d.workstream, startedAt: d.startedAt, lastActivity: d.lastActivity)
     }
 

@@ -5,7 +5,8 @@ import Foundation
 //
 // What the board encodes (and nothing else):
 // - A row is one droid on one line. Its destination is the droid's title in capitals (the board's
-//   genre), with a prefix the fleet shares ("Mac views: ") stripped, cut at the tail when too long.
+//   genre), cut at the tail when too long. The caller passes the shared short title, so a prefix the
+//   fleet shares ("Mac views: ") is already gone.
 // - The section a row sits in is its state, most urgent first: GATE CALL (it needs you), CANCELLED
 //   (errored), DELAYED (working, but quiet for 30 minutes: stalled), IN FLIGHT (working). An empty
 //   section is not drawn. Only IN FLIGHT ever pages, and only when the rows don't fit.
@@ -124,8 +125,6 @@ public enum DeparturesBoard {
     /// The board changes page (and refreshes times) on multiples of this, and only when the
     /// flights don't fit on one page. It divides 60, so the clock's minute flip lands on a boundary too.
     public static let pagePeriod: TimeInterval = 10
-    /// Titles shorter than this after stripping keep their prefix, so a row never reads as one word of context.
-    static let minStrippedTitle = 6
     static let minPagedRows = 4
 
     // MARK: Model
@@ -173,25 +172,13 @@ public enum DeparturesBoard {
         }
     }
 
-    /// Titles as destinations: sanitized, in capitals, and with a "Prefix: " that two or more titles share removed,
-    /// since on a board of "Mac views: …" rows the prefix is the one part that tells them apart least.
+    /// Titles as destinations: limited to characters the flaps can show, in capitals. Callers pass titles
+    /// already shortened by the shared title rules, so a fleet prefix is gone before it gets here.
     public static func destinations(_ titles: [String]) -> [String] {
-        let clean = titles.map(sanitize)
-        var counts: [String: Int] = [:]
-        for t in clean { if let p = prefix(t) { counts[p, default: 0] += 1 } }
-        return clean.map { t in
-            guard let p = prefix(t), counts[p, default: 0] >= 2 else { return t.isEmpty ? "UNTITLED" : t.uppercased() }
-            let rest = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
-            return (rest.count >= minStrippedTitle ? rest : t).uppercased()
+        titles.map { t in
+            let clean = sanitize(t)
+            return clean.isEmpty ? "UNTITLED" : clean.uppercased()
         }
-    }
-
-    /// "Mac views:" for "Mac views: Radar, RTS". Only short prefixes count, so a sentence with a colon stays whole.
-    static func prefix(_ t: String) -> String? {
-        guard let r = t.range(of: ": ") else { return nil }
-        let p = String(t[..<r.lowerBound])
-        guard !p.isEmpty, p.count <= 24 else { return nil }
-        return p + ":"
     }
 
     /// Fits in four cells: now, 12m, 3h05, 2d.
