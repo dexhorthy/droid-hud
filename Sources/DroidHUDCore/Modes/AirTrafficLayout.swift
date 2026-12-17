@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Air-traffic-control scope maths for the Air Traffic HUD mode.
 ///
