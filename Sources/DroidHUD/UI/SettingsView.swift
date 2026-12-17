@@ -109,69 +109,83 @@ private struct APIKeySettings: View {
         .onChange(of: selection) { _, _ in keyDraft = ""; testResult = nil }
     }
 
-    @ViewBuilder
     private func profileEditor(index i: Int) -> some View {
         let profile = store.settings.profiles[i]
-        Form {
-            Section("Profile") {
-                TextField("Name", text: $store.settings.profiles[i].name)
-                TextField("API base URL", text: $store.settings.profiles[i].baseURL)
-                TextField("Web app URL", text: $store.settings.profiles[i].webBaseURL)
-                TextField("Org ID (optional)", text: Binding(
-                    get: { store.settings.profiles[i].orgId ?? "" },
-                    set: { store.settings.profiles[i].orgId = $0.nilIfEmpty }))
-                if profile.id != store.settings.activeProfileId {
-                    Button("Use this profile") { store.switchProfile(profile.id) }
-                }
+        let isActive = profile.id == store.settings.activeProfileId
+        return Form {
+            profileSection(index: i, isActive: isActive)
+            keySection(profile, isActive: isActive)
+            if isActive { diagnosticsSection }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func profileSection(index i: Int, isActive: Bool) -> some View {
+        Section("Profile") {
+            TextField("Name", text: $store.settings.profiles[i].name)
+            TextField("API base URL", text: $store.settings.profiles[i].baseURL)
+            TextField("Web app URL", text: $store.settings.profiles[i].webBaseURL)
+            TextField("Org ID (optional)", text: orgIdBinding(index: i))
+            if !isActive {
+                let id = store.settings.profiles[i].id
+                Button("Use this profile") { store.switchProfile(id) }
             }
-            Section("Factory API key") {
-                LabeledContent("Stored in Keychain", value: store.maskedKey(profile) ?? "None")
-                if profile.id == store.settings.activeProfileId, let source = store.credentialSource {
-                    LabeledContent("Currently using", value: source.label)
-                }
-                SecureField("Paste a key to replace it", text: $keyDraft)
-                if !keyDraft.isEmpty && !CredentialResolver.looksLikeAPIKey(keyDraft) {
-                    Text("That doesn't look like a Factory API key.").font(.caption).foregroundStyle(.orange)
-                }
-                HStack {
-                    Button("Save to Keychain") {
-                        let ok = store.saveAPIKey(keyDraft, for: profile)
-                        testResult = ok ? "Saved." : "Couldn't write to the Keychain."
-                        keyDraft = ""
-                    }
-                    .disabled(keyDraft.isEmpty)
-                    Button("Test") { test(profile) }.disabled(testing)
-                    Button("Remove", role: .destructive) {
-                        _ = store.saveAPIKey("", for: profile)
-                        testResult = "Removed from Keychain."
-                    }
-                    .disabled(!store.hasStoredKey(profile))
-                    if testing { ProgressView().controlSize(.small) }
-                }
-                if let testResult { Text(testResult).font(.caption).foregroundStyle(.secondary) }
-                if let url = FactoryLinks.apiKeys(webBase: profile.webBaseURL) {
-                    Link("Create a key in Factory…", destination: url).font(.caption)
-                }
-                Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY and ~/.config/droid-hud/config.json.")
-                    .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func orgIdBinding(index i: Int) -> Binding<String> {
+        Binding(get: { store.settings.profiles[i].orgId ?? "" },
+                set: { store.settings.profiles[i].orgId = $0.nilIfEmpty })
+    }
+
+    private func keySection(_ profile: APIProfile, isActive: Bool) -> some View {
+        Section("Factory API key") {
+            LabeledContent("Stored in Keychain", value: store.maskedKey(profile) ?? "None")
+            if isActive, let source = store.credentialSource {
+                LabeledContent("Currently using", value: source.label)
             }
-            if profile.id == store.settings.activeProfileId {
-                Section("Diagnostics") {
-                    HStack {
-                        Button("Run checks") { diagnose() }.disabled(diagnosing)
-                        if diagnosing { ProgressView().controlSize(.small) }
-                    }
-                    ForEach(diagnostics) { check in
-                        HStack(alignment: .firstTextBaseline) {
-                            Image(systemName: icon(check.status)).foregroundStyle(color(check.status))
-                            Text(check.name).frame(width: 90, alignment: .leading)
-                            Text(check.detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                        }
-                    }
+            SecureField("Paste a key to replace it", text: $keyDraft)
+            if !keyDraft.isEmpty && !CredentialResolver.looksLikeAPIKey(keyDraft) {
+                Text("That doesn't look like a Factory API key.").font(.caption).foregroundStyle(.orange)
+            }
+            HStack {
+                Button("Save to Keychain") {
+                    let ok = store.saveAPIKey(keyDraft, for: profile)
+                    testResult = ok ? "Saved." : "Couldn't write to the Keychain."
+                    keyDraft = ""
+                }
+                .disabled(keyDraft.isEmpty)
+                Button("Test") { test(profile) }.disabled(testing)
+                Button("Remove", role: .destructive) {
+                    _ = store.saveAPIKey("", for: profile)
+                    testResult = "Removed from Keychain."
+                }
+                .disabled(!store.hasStoredKey(profile))
+                if testing { ProgressView().controlSize(.small) }
+            }
+            if let testResult { Text(testResult).font(.caption).foregroundStyle(.secondary) }
+            if let url = FactoryLinks.apiKeys(webBase: profile.webBaseURL) {
+                Link("Create a key in Factory…", destination: url).font(.caption)
+            }
+            Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY and ~/.config/droid-hud/config.json.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        Section("Diagnostics") {
+            HStack {
+                Button("Run checks") { diagnose() }.disabled(diagnosing)
+                if diagnosing { ProgressView().controlSize(.small) }
+            }
+            ForEach(diagnostics) { check in
+                HStack(alignment: .firstTextBaseline) {
+                    Image(systemName: icon(check.status)).foregroundStyle(color(check.status))
+                    Text(check.name).frame(width: 90, alignment: .leading)
+                    Text(check.detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func test(_ profile: APIProfile) {
@@ -306,24 +320,7 @@ private struct NotificationSettingsTab: View {
                 Toggle("Still alert when a droid needs me", isOn: $store.settings.notifications.urgentBreaksQuiet)
             }
             .disabled(!store.settings.notifications.enabled)
-            Section("Watchdogs") {
-                Toggle("Warn when a running droid goes quiet", isOn: Binding(
-                    get: { store.settings.watch.stallAfter != nil },
-                    set: { store.settings.watch.stallAfter = $0 ? 20 * 60 : nil }))
-                if let stall = store.settings.watch.stallAfter {
-                    Stepper("After \(Int(stall / 60)) minutes without activity", value: Binding(
-                        get: { stall / 60 }, set: { store.settings.watch.stallAfter = $0 * 60 }), in: 5...240, step: 5)
-                }
-                Toggle("Daily credit budget", isOn: Binding(
-                    get: { store.settings.watch.dailyCreditBudget != nil },
-                    set: { store.settings.watch.dailyCreditBudget = $0 ? max(store.stats.creditsToday * 2, 10_000_000) : nil }))
-                if let budget = store.settings.watch.dailyCreditBudget {
-                    TextField("Alert at (credits per day)", value: Binding(
-                        get: { budget }, set: { store.settings.watch.dailyCreditBudget = max($0, 1) }), format: .number)
-                    Text("Used today so far: \(HUDFormat.credits(store.stats.creditsToday)) (\(HUDFormat.credits(budget)) budget)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
+            WatchdogSection()
             Section("Muted droids") {
                 if store.settings.muted.isEmpty {
                     Text("None. Mute a droid from its context menu.").foregroundStyle(.secondary)
@@ -346,6 +343,50 @@ private struct NotificationSettingsTab: View {
                 let c = Calendar.current.dateComponents([.hour, .minute], from: date)
                 minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
             }), displayedComponents: .hourAndMinute)
+    }
+}
+
+/// Stuck-droid and credit-budget alerts.
+private struct WatchdogSection: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        Section("Watchdogs") {
+            Toggle("Warn when a running droid goes quiet", isOn: stallEnabled)
+            if let stall = store.settings.watch.stallAfter {
+                Stepper("After \(Int(stall / 60)) minutes without activity", value: stallMinutes(stall), in: 5...240, step: 5)
+            }
+            Toggle("Daily credit budget", isOn: budgetEnabled)
+            if let budget = store.settings.watch.dailyCreditBudget {
+                TextField("Alert at (credits per day)", value: budgetValue(budget), format: .number)
+                Text(budgetUsage(budget)).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var stallEnabled: Binding<Bool> {
+        Binding(get: { store.settings.watch.stallAfter != nil },
+                set: { store.settings.watch.stallAfter = $0 ? 20 * 60 : nil })
+    }
+
+    private func stallMinutes(_ stall: TimeInterval) -> Binding<Double> {
+        Binding(get: { stall / 60 }, set: { store.settings.watch.stallAfter = $0 * 60 })
+    }
+
+    private var budgetEnabled: Binding<Bool> {
+        Binding(get: { store.settings.watch.dailyCreditBudget != nil },
+                set: { on in
+                    let suggested: Double = max(store.stats.creditsToday * 2, 10_000_000)
+                    store.settings.watch.dailyCreditBudget = on ? suggested : nil
+                })
+    }
+
+    private func budgetValue(_ budget: Double) -> Binding<Double> {
+        Binding(get: { budget }, set: { store.settings.watch.dailyCreditBudget = max($0, 1) })
+    }
+
+    private func budgetUsage(_ budget: Double) -> String {
+        "Used today so far: \(HUDFormat.credits(store.stats.creditsToday)) (\(HUDFormat.credits(budget)) budget)"
     }
 }
 

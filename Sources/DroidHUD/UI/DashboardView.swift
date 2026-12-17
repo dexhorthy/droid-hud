@@ -31,60 +31,12 @@ struct DashboardView: View {
         let theme = store.theme
         let colors = ThemeColors(theme: theme)
         NavigationSplitView {
-            List(selection: $section) {
-                ForEach(SidebarItem.allCases) { s in
-                    Label(s.rawValue, systemImage: s.icon)
-                        .badge(badge(for: s))
-                        .tag(s)
-                }
-                Section("Saved filters") {
-                    ForEach(store.settings.savedFilters) { f in
-                        Button { store.filterText = f.query; section = .sessions } label: {
-                            Label(f.name, systemImage: "line.3.horizontal.decrease.circle")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
-                    if let me = store.snapshot.identity {
-                        Text(store.settings.demoMode ? "Demo account" : "\(store.activeProfile.name) · \(me.userId.prefix(10))…")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                .padding(10)
-            }
+            sidebar
         } detail: {
-            Group {
-                switch section ?? .overview {
-                case .overview: OverviewView()
-                case .needs: SessionsBrowser(fixedQuery: "is:needs")
-                case .sessions: SessionsBrowser()
-                case .workstreams: WorkstreamsList()
-                case .automations: AutomationsView()
-                case .computers: ComputersView()
-                case .activity: ActivityView()
-                case .search: MessageSearchView(seed: searchSeed)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(colors.background)
-            .toolbar {
-                ToolbarItemGroup {
-                    Picker("Sort", selection: $store.settings.sort) {
-                        ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
-                    }
-                    .help("Sort droids")
-                    Menu {
-                        ForEach(ExportFormat.allCases) { f in Button(f.label) { store.export(f) } }
-                    } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                    Button { store.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                        .keyboardShortcut("r", modifiers: .command)
-                }
-            }
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(colors.background)
+                .toolbar { toolbarItems }
         }
         .overlay(alignment: .bottom) {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 16) }
@@ -97,6 +49,67 @@ struct DashboardView: View {
             section = .search
         }
         .frame(minWidth: 860, minHeight: 560)
+    }
+
+    private var sidebar: some View {
+        List(selection: $section) {
+            ForEach(SidebarItem.allCases) { s in
+                Label(s.rawValue, systemImage: s.icon)
+                    .badge(badge(for: s))
+                    .tag(s)
+            }
+            Section("Saved filters") {
+                ForEach(store.settings.savedFilters) { f in
+                    Button { store.filterText = f.query; section = .sessions } label: {
+                        Label(f.name, systemImage: "line.3.horizontal.decrease.circle")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
+                if let account = accountLine {
+                    Text(account).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(10)
+        }
+    }
+
+    private var accountLine: String? {
+        guard let me = store.snapshot.identity else { return nil }
+        if store.settings.demoMode { return "Demo account" }
+        return "\(store.activeProfile.name) · \(me.userId.prefix(10))…"
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch section ?? .overview {
+        case .overview: OverviewView()
+        case .needs: SessionsBrowser(fixedQuery: "is:needs")
+        case .sessions: SessionsBrowser()
+        case .workstreams: WorkstreamsList()
+        case .automations: AutomationsView()
+        case .computers: ComputersView()
+        case .activity: ActivityView()
+        case .search: MessageSearchView(seed: searchSeed)
+        }
+    }
+
+    private var toolbarItems: some ToolbarContent {
+        ToolbarItemGroup {
+            Picker("Sort", selection: $store.settings.sort) {
+                ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+            }
+            .help("Sort droids")
+            Menu {
+                ForEach(ExportFormat.allCases) { f in Button(f.label) { store.export(f) } }
+            } label: { Label("Export", systemImage: "square.and.arrow.up") }
+            Button { store.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r", modifiers: .command)
+        }
     }
 
     private func badge(for s: SidebarItem) -> Int {
@@ -120,24 +133,7 @@ struct OverviewView: View {
         let stats = store.stats
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
-                    MetricTile(title: "Need you", value: "\(stats.needsInput)", systemImage: "hand.raised.fill", tint: colors.state(.needsInput),
-                               footnote: store.snapshot.needsInput.first?.title)
-                    MetricTile(title: "Running", value: "\(stats.running)", systemImage: "bolt.fill", tint: colors.state(.running),
-                               footnote: stats.longestRunning.map { "Longest: \(HUDFormat.duration($0.elapsed()))" })
-                    MetricTile(title: "Finished (1h)", value: "\(stats.finishedLastHour)", systemImage: "checkmark.circle.fill", tint: colors.accent,
-                               footnote: "\(stats.activeToday) active today")
-                    MetricTile(title: "Credits", value: HUDFormat.compact(stats.totalCredits), systemImage: "bolt.horizontal.circle", tint: colors.text,
-                               footnote: store.history.creditBurnPerHour().map { "≈ \(HUDFormat.compact($0))/h now" } ?? "\(HUDFormat.compact(stats.creditsToday)) today")
-                    MetricTile(title: "Workstreams", value: "\(stats.workstreams)", systemImage: "square.stack.3d.up.fill", tint: colors.accent,
-                               footnote: "\(stats.activeWorkstreams) active")
-                    MetricTile(title: "Automations", value: "\(stats.automationsActive)", systemImage: "clock.arrow.2.circlepath", tint: colors.state(.queued),
-                               footnote: stats.automationSuccessRate.map { "\(HUDFormat.percent($0)) success (7d)" })
-                    MetricTile(title: "Computers", value: "\(stats.computersOnline)/\(stats.computersTotal)", systemImage: "desktopcomputer",
-                               tint: stats.computersOnline < stats.computersTotal ? colors.state(.needsInput) : colors.state(.running), footnote: "online")
-                    MetricTile(title: "Linked PRs", value: "\(stats.openPullRequests)", systemImage: "arrow.triangle.pull", tint: colors.accent,
-                               footnote: "\(stats.totalMessages) messages")
-                }
+                MetricGrid(stats: stats, colors: colors)
 
                 card("Fleet activity") {
                     VStack(alignment: .leading) {
@@ -158,14 +154,8 @@ struct OverviewView: View {
                 }
 
                 HStack(alignment: .top, spacing: 16) {
-                    card("Top spenders") {
-                        SpendList(rows: stats.topSpenders.map { SpendList.Row(name: $0.title, credits: $0.credits ?? 0, sessionId: $0.id) },
-                                  tint: colors.state(.needsInput))
-                    }
-                    card("Credits by repo") {
-                        SpendList(rows: stats.creditsByRepo.map { SpendList.Row(name: $0.name, credits: $0.credits, sessionId: nil) },
-                                  tint: colors.accent)
-                    }
+                    card("Top spenders") { SpendList(rows: spenderRows(stats), tint: colors.state(.needsInput)) }
+                    card("Credits by repo") { SpendList(rows: repoSpendRows(stats), tint: colors.accent) }
                 }
 
                 if let runStats = store.snapshot.runStats, !runStats.daily.isEmpty {
@@ -184,6 +174,14 @@ struct OverviewView: View {
         }
     }
 
+    private func spenderRows(_ stats: HUDStats) -> [SpendList.Row] {
+        stats.topSpenders.map { SpendList.Row(name: $0.title, credits: $0.credits ?? 0, sessionId: $0.id) }
+    }
+
+    private func repoSpendRows(_ stats: HUDStats) -> [SpendList.Row] {
+        stats.creditsByRepo.map { SpendList.Row(name: $0.name, credits: $0.credits, sessionId: nil) }
+    }
+
     @ViewBuilder private func card<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         let colors = ThemeColors(theme: theme)
         VStack(alignment: .leading, spacing: 10) {
@@ -193,6 +191,51 @@ struct OverviewView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+    }
+}
+
+/// The headline numbers at the top of the overview.
+private struct MetricGrid: View {
+    @EnvironmentObject var store: HUDStore
+    var stats: HUDStats
+    var colors: ThemeColors
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+            MetricTile(title: "Need you", value: "\(stats.needsInput)", systemImage: "hand.raised.fill",
+                       tint: colors.state(.needsInput), footnote: store.snapshot.needsInput.first?.title)
+            MetricTile(title: "Running", value: "\(stats.running)", systemImage: "bolt.fill",
+                       tint: colors.state(.running), footnote: longestFootnote)
+            MetricTile(title: "Finished (1h)", value: "\(stats.finishedLastHour)", systemImage: "checkmark.circle.fill",
+                       tint: colors.accent, footnote: "\(stats.activeToday) active today")
+            MetricTile(title: "Credits", value: HUDFormat.compact(stats.totalCredits), systemImage: "bolt.horizontal.circle",
+                       tint: colors.text, footnote: creditsFootnote)
+            MetricTile(title: "Workstreams", value: "\(stats.workstreams)", systemImage: "square.stack.3d.up.fill",
+                       tint: colors.accent, footnote: "\(stats.activeWorkstreams) active")
+            MetricTile(title: "Automations", value: "\(stats.automationsActive)", systemImage: "clock.arrow.2.circlepath",
+                       tint: colors.state(.queued), footnote: automationFootnote)
+            MetricTile(title: "Computers", value: "\(stats.computersOnline)/\(stats.computersTotal)", systemImage: "desktopcomputer",
+                       tint: computersTint, footnote: "online")
+            MetricTile(title: "Linked PRs", value: "\(stats.openPullRequests)", systemImage: "arrow.triangle.pull",
+                       tint: colors.accent, footnote: "\(stats.totalMessages) messages")
+        }
+    }
+
+    private var longestFootnote: String? {
+        stats.longestRunning.map { "Longest: \(HUDFormat.duration($0.elapsed()))" }
+    }
+
+    private var creditsFootnote: String {
+        if let burn = store.history.creditBurnPerHour() { return "≈ \(HUDFormat.compact(burn))/h now" }
+        return "\(HUDFormat.compact(stats.creditsToday)) today"
+    }
+
+    private var automationFootnote: String? {
+        stats.automationSuccessRate.map { "\(HUDFormat.percent($0)) success (7d)" }
+    }
+
+    private var computersTint: Color {
+        stats.computersOnline < stats.computersTotal ? colors.state(.needsInput) : colors.state(.running)
     }
 }
 
@@ -261,35 +304,30 @@ struct ActivityChart: View {
     var window: TimeInterval
     @Environment(\.hudTheme) private var theme
 
-    struct Point: Identifiable {
-        let id = UUID()
-        let date: Date
-        let state: String
-        let count: Int
-    }
-
     var body: some View {
         let colors = ThemeColors(theme: theme)
-        let cutoff = Date().addingTimeInterval(-window)
-        let points = history.samples.filter { $0.date >= cutoff }.flatMap { s in
-            [Point(date: s.date, state: "Needs you", count: s.needsInput),
-             Point(date: s.date, state: "Running", count: s.running),
-             Point(date: s.date, state: "Queued", count: s.queued)]
-        }
+        let now = Date()
+        let points = history.points(window: window, now: now)
         if points.isEmpty {
             Text("Collecting activity… the chart fills in as the HUD polls.").font(colors.font(.caption)).foregroundStyle(colors.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Chart(points) { p in
-                AreaMark(x: .value("Time", p.date), y: .value("Droids", p.count))
-                    .foregroundStyle(by: .value("State", p.state))
-                    .interpolationMethod(.monotone)
-            }
-            .chartForegroundStyleScale([
-                "Needs you": colors.state(.needsInput), "Running": colors.state(.running), "Queued": colors.state(.queued),
-            ])
-            .chartXScale(domain: cutoff...Date())
+            chart(points, colors: colors)
+                .chartXScale(domain: now.addingTimeInterval(-window)...now)
         }
+    }
+
+    private func chart(_ points: [ActivityPoint], colors: ThemeColors) -> some View {
+        Chart(points) { p in
+            AreaMark(x: .value("Time", p.date), y: .value("Droids", p.count))
+                .foregroundStyle(by: .value("State", p.series))
+                .interpolationMethod(.monotone)
+        }
+        .chartForegroundStyleScale([
+            ActivityPoint.needsYou: colors.state(.needsInput),
+            ActivityPoint.running: colors.state(.running),
+            ActivityPoint.queued: colors.state(.queued),
+        ])
     }
 }
 
@@ -300,10 +338,12 @@ struct RunStatsChart: View {
     var body: some View {
         let colors = ThemeColors(theme: theme)
         Chart(stats.daily, id: \.date) { d in
-            BarMark(x: .value("Day", String(d.date.suffix(5))), y: .value("Runs", d.total - (d.failed ?? 0)))
+            let day = String(d.date.suffix(5))
+            let failed = d.failed ?? 0
+            BarMark(x: .value("Day", day), y: .value("Runs", d.total - failed))
                 .foregroundStyle(colors.state(.running))
-            if let failed = d.failed, failed > 0 {
-                BarMark(x: .value("Day", String(d.date.suffix(5))), y: .value("Runs", failed))
+            if failed > 0 {
+                BarMark(x: .value("Day", day), y: .value("Runs", failed))
                     .foregroundStyle(colors.danger)
             }
         }
@@ -377,58 +417,88 @@ struct AutomationsView: View {
                     Text("No automations on this account.").foregroundStyle(colors.secondary).padding()
                 }
                 ForEach(store.snapshot.automations) { info in
-                    let a = info.automation
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Circle().fill(a.isActive ? colors.state(.running) : colors.idleColor).frame(width: 8, height: 8)
-                            Text(a.name).font(colors.font(.headline)).foregroundStyle(colors.text)
-                            Chip(text: a.triggerType ?? "manual", systemImage: "bolt")
-                            if !a.isActive { Chip(text: a.status ?? "paused", tint: colors.state(.needsInput)) }
-                            Spacer()
-                            if let next = a.nextExpectedRunAt {
-                                TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                                    Text("next \(HUDFormat.relative(Date(epochMillis: next), now: ctx.date))")
-                                }
-                                .font(colors.font(.caption)).foregroundStyle(colors.secondary)
-                            }
-                            Button { if let url = FactoryLinks.automation(a.id, webBase: store.activeProfile.webBaseURL) { NSWorkspace.shared.open(url) } } label: {
-                                Image(systemName: "safari")
-                            }
-                            .buttonStyle(.plain).help("Open in Factory")
-                        }
-                        HStack(spacing: 12) {
-                            Label(CronDescriber.describe(a.schedule), systemImage: "calendar")
-                            if let runs = a.runCount { Label("\(runs) runs", systemImage: "number") }
-                            if let comp = a.computerName { Label(comp, systemImage: "desktopcomputer") }
-                            if let rate = info.successRate { Label(HUDFormat.percent(rate), systemImage: "checkmark.seal") }
-                        }
-                        .font(colors.font(.caption)).foregroundStyle(colors.secondary)
-                        HStack(spacing: 3) {
-                            ForEach(info.recentRuns.reversed()) { r in
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(r.outcome == .success ? colors.state(.running) : (r.outcome == .failure ? colors.danger : colors.state(.queued)))
-                                    .frame(width: 10, height: 18)
-                                    .help(runHelp(r))
-                                    .onTapGesture { store.openInFactory(r.sessionId) }
-                            }
-                        }
-                        if let fail = info.recentRuns.first(where: { $0.outcome == .failure }), let msg = fail.errorMessage ?? fail.failureReason {
-                            Label(msg, systemImage: "exclamationmark.triangle.fill").font(colors.font(.caption)).foregroundStyle(colors.danger).lineLimit(2)
-                        }
-                    }
-                    .padding(12)
-                    .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                    AutomationRow(info: info, colors: colors)
+                        .padding(12)
+                        .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
                 }
             }
             .padding(16)
         }
     }
+}
 
-    private func runHelp(_ r: AutomationRun) -> String {
-        var text = "\(r.outcome?.rawValue ?? r.status.rawValue) · \(HUDFormat.relative(Date(timeIntervalSince1970: r.startedAt / 1000)))"
-        if let d = r.duration { text += " · \(HUDFormat.duration(d))" }
-        if let msg = r.errorMessage { text += "\n\(msg)" }
-        return text
+private struct AutomationRow: View {
+    @EnvironmentObject var store: HUDStore
+    var info: AutomationInfo
+    var colors: ThemeColors
+
+    private var automation: Automation { info.automation }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+            details
+            HStack(spacing: 3) {
+                ForEach(info.recentRuns.reversed()) { r in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(runColor(r))
+                        .frame(width: 10, height: 18)
+                        .help(r.summary())
+                        .onTapGesture { store.openInFactory(r.sessionId) }
+                }
+            }
+            if let msg = lastFailureMessage {
+                Label(msg, systemImage: "exclamationmark.triangle.fill")
+                    .font(colors.font(.caption)).foregroundStyle(colors.danger).lineLimit(2)
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Circle().fill(automation.isActive ? colors.state(.running) : colors.idleColor).frame(width: 8, height: 8)
+            Text(automation.name).font(colors.font(.headline)).foregroundStyle(colors.text)
+            Chip(text: automation.triggerType ?? "manual", systemImage: "bolt")
+            if !automation.isActive { Chip(text: automation.status ?? "paused", tint: colors.state(.needsInput)) }
+            Spacer()
+            if let next = automation.nextExpectedRunAt {
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    Text("next \(HUDFormat.relative(Date(epochMillis: next), now: ctx.date))")
+                }
+                .font(colors.font(.caption)).foregroundStyle(colors.secondary)
+            }
+            Button(action: openInFactory) { Image(systemName: "safari") }
+                .buttonStyle(.plain).help("Open in Factory")
+        }
+    }
+
+    private var details: some View {
+        HStack(spacing: 12) {
+            Label(CronDescriber.describe(automation.schedule), systemImage: "calendar")
+            if let runs = automation.runCount { Label("\(runs) runs", systemImage: "number") }
+            if let comp = automation.computerName { Label(comp, systemImage: "desktopcomputer") }
+            if let rate = info.successRate { Label(HUDFormat.percent(rate), systemImage: "checkmark.seal") }
+        }
+        .font(colors.font(.caption)).foregroundStyle(colors.secondary)
+    }
+
+    private var lastFailureMessage: String? {
+        guard let fail = info.recentRuns.first(where: { $0.outcome == .failure }) else { return nil }
+        return fail.errorMessage ?? fail.failureReason
+    }
+
+    private func runColor(_ r: AutomationRun) -> Color {
+        switch r.outcome {
+        case .success?: return colors.state(.running)
+        case .failure?: return colors.danger
+        default: return colors.state(.queued)
+        }
+    }
+
+    private func openInFactory() {
+        if let url = FactoryLinks.automation(automation.id, webBase: store.activeProfile.webBaseURL) {
+            NSWorkspace.shared.open(url)
+        }
     }
 }
 
@@ -450,54 +520,83 @@ struct ComputersView: View {
                     Text("No computers registered to this account.").foregroundStyle(colors.secondary).padding()
                 }
                 ForEach(store.snapshot.computers) { c in
-                    let online = c.isOnline()
-                    let droids = store.snapshot.sessions.filter { $0.computerId == c.id && $0.isActive }
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Image(systemName: !c.isHealthy ? "xmark.octagon.fill" : "desktopcomputer")
-                                .foregroundStyle(!c.isHealthy ? colors.danger : (online ? colors.state(.running) : colors.secondary))
-                            Text(c.name).font(colors.font(.headline)).foregroundStyle(colors.text)
-                            Chip(text: c.providerStatus ?? c.status ?? "unknown")
-                            if let p = c.providerType { Chip(text: p) }
-                            Spacer()
-                            if !droids.isEmpty { Chip(text: "\(droids.count) active droids", systemImage: "bolt.fill", tint: colors.state(.running)) }
-                            if let seen = c.lastSeenAt { RelativeText(date: Date(timeIntervalSince1970: seen / 1000)).font(.caption).foregroundStyle(colors.secondary) }
-                        }
-                        if let disk = c.disk {
-                            HStack {
-                                Text("Disk").font(colors.font(.caption)).foregroundStyle(colors.secondary).frame(width: 40, alignment: .leading)
-                                ProgressView(value: disk.usedFraction).tint(disk.usedFraction > 0.9 ? colors.danger : colors.accent)
-                                Text("\(HUDFormat.bytes(disk.availBytes)) free").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
-                            }
-                        }
-                        if selected == c.id {
-                            if metrics.isEmpty {
-                                Text("No recent metrics.").font(colors.font(.caption)).foregroundStyle(colors.secondary)
-                            } else {
-                                HStack(spacing: 20) {
-                                    VStack(alignment: .leading) {
-                                        Text("CPU %").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
-                                        SparklineView(values: metrics.map(\.cpuUsedPct), color: colors.state(.running)).frame(height: 40)
-                                    }
-                                    VStack(alignment: .leading) {
-                                        Text("Memory").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
-                                        SparklineView(values: metrics.map { $0.memTotal > 0 ? $0.memUsed / $0.memTotal : 0 }, color: colors.accent).frame(height: 40)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(12)
-                    .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selected = selected == c.id ? nil : c.id
-                        metrics = []
-                        if let id = selected { Task { metrics = await store.metrics(for: id) } }
-                    }
+                    ComputerRow(computer: c, colors: colors, metrics: selected == c.id ? metrics : nil)
+                        .padding(12)
+                        .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                        .contentShape(Rectangle())
+                        .onTapGesture { toggle(c.id) }
                 }
             }
             .padding(16)
+        }
+    }
+
+    private func toggle(_ id: String) {
+        selected = selected == id ? nil : id
+        metrics = []
+        if let id = selected { Task { metrics = await store.metrics(for: id) } }
+    }
+}
+
+private struct ComputerRow: View {
+    @EnvironmentObject var store: HUDStore
+    var computer: Computer
+    var colors: ThemeColors
+    /// Recent samples when the row is expanded; nil when collapsed.
+    var metrics: [ComputerMetricSample]?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if let disk = computer.disk {
+                HStack {
+                    Text("Disk").font(colors.font(.caption)).foregroundStyle(colors.secondary).frame(width: 40, alignment: .leading)
+                    ProgressView(value: disk.usedFraction).tint(disk.usedFraction > 0.9 ? colors.danger : colors.accent)
+                    Text("\(HUDFormat.bytes(disk.availBytes)) free").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                }
+            }
+            if let metrics {
+                if metrics.isEmpty {
+                    Text("No recent metrics.").font(colors.font(.caption)).foregroundStyle(colors.secondary)
+                } else {
+                    HStack(spacing: 20) {
+                        sparkline("CPU %", metrics.map(\.cpuUsedPct), colors.state(.running))
+                        sparkline("Memory", metrics.map { $0.memTotal > 0 ? $0.memUsed / $0.memTotal : 0 }, colors.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Image(systemName: computer.isHealthy ? "desktopcomputer" : "xmark.octagon.fill").foregroundStyle(iconColor)
+            Text(computer.name).font(colors.font(.headline)).foregroundStyle(colors.text)
+            Chip(text: computer.providerStatus ?? computer.status ?? "unknown")
+            if let p = computer.providerType { Chip(text: p) }
+            Spacer()
+            if activeDroids > 0 {
+                Chip(text: "\(activeDroids) active droids", systemImage: "bolt.fill", tint: colors.state(.running))
+            }
+            if let seen = computer.lastSeenAt {
+                RelativeText(date: Date(timeIntervalSince1970: seen / 1000)).font(.caption).foregroundStyle(colors.secondary)
+            }
+        }
+    }
+
+    private var iconColor: Color {
+        if !computer.isHealthy { return colors.danger }
+        return computer.isOnline() ? colors.state(.running) : colors.secondary
+    }
+
+    private var activeDroids: Int {
+        store.snapshot.sessions.filter { $0.computerId == computer.id && $0.isActive }.count
+    }
+
+    private func sparkline(_ title: String, _ values: [Double], _ color: Color) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+            SparklineView(values: values, color: color).frame(height: 40)
         }
     }
 }
@@ -547,9 +646,8 @@ struct MessageSearchView: View {
             List(results) { r in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        let s = store.snapshot.session(r.sessionId)
-                        if let s { PulsingDot(state: s.state) }
-                        Text(s?.title ?? "Session \(r.sessionId.prefix(8))").font(colors.font(.headline))
+                        if let s = store.snapshot.session(r.sessionId) { PulsingDot(state: s.state) }
+                        Text(title(for: r)).font(colors.font(.headline))
                         Spacer()
                         Text(HUDFormat.relative(Date(epochMillis: r.updatedAt))).font(.caption).foregroundStyle(colors.secondary)
                     }
@@ -570,6 +668,10 @@ struct MessageSearchView: View {
         }
         .onAppear { if let seed, !seed.isEmpty { query = seed; run() } }
         .onChange(of: seed) { _, s in if let s, !s.isEmpty { query = s; run() } }
+    }
+
+    private func title(for r: SearchSessionResult) -> String {
+        store.snapshot.session(r.sessionId)?.title ?? "Session \(r.sessionId.prefix(8))"
     }
 
     private func run() {

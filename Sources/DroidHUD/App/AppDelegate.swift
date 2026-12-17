@@ -9,7 +9,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     static private(set) weak var shared: AppDelegate?
 
-    let store = HUDStore()
+    let store: HUDStore
     private var statusItem: StatusItemController?
     private var hud: HUDPanelController?
     private var notifier: Notifier?
@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var cancellables = Set<AnyCancellable>()
 
     override init() {
+        store = HUDStore()
         super.init()
         AppDelegate.shared = self
     }
@@ -139,10 +140,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     }
 
     func jumpToNextNeedingSession() {
-        let needing = store.snapshot.needsInput
-        guard !needing.isEmpty else { store.showToast("Nobody needs you right now"); hud?.show(); return }
-        let currentIndex = store.selectedSessionId.flatMap { id in needing.firstIndex { $0.id == id } }
-        let next = needing[((currentIndex ?? -1) + 1) % needing.count]
+        guard let next = store.snapshot.nextNeedingSession(after: store.selectedSessionId) else {
+            store.showToast("Nobody needs you right now")
+            hud?.show()
+            return
+        }
         focusSession(next.id)
     }
 

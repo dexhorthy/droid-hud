@@ -74,11 +74,10 @@ struct HUDRootView: View {
     }
 
     private func move(_ delta: Int) {
-        let list = store.hudSessions
-        guard !list.isEmpty else { return }
-        let current = store.selectedSessionId.flatMap { id in list.firstIndex { $0.id == id } } ?? (delta > 0 ? -1 : list.count)
-        let next = min(max(current + delta, 0), list.count - 1)
-        store.selectedSessionId = list[next].id
+        let ids = store.hudSessions.map(\.id)
+        if let next = ListNavigation.move(in: ids, from: store.selectedSessionId, by: delta) {
+            store.selectedSessionId = next
+        }
     }
 }
 
@@ -100,31 +99,7 @@ struct HUDHeader: View {
                     .hudGlow(colors.accent, enabled: theme.glow)
                 Spacer()
                 ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
-                Menu {
-                    Picker("Mode", selection: $store.settings.hudMode) {
-                        ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Sort", selection: $store.settings.sort) {
-                        ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Theme", selection: $store.settings.themeId) {
-                        ForEach(HUDTheme.all) { Text($0.name).tag($0.id) }
-                    }
-                    Toggle("Hide idle droids", isOn: $store.settings.hideIdleInHUD)
-                    Toggle("Click-through", isOn: $store.settings.clickThrough)
-                    Divider()
-                    Menu("Saved filters") {
-                        Button("Clear filter") { store.filterText = "" }
-                        ForEach(store.settings.savedFilters) { f in Button(f.name) { store.filterText = f.query; showFilter = true } }
-                    }
-                    Button("Refresh now") { store.refresh() }
-                } label: {
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .foregroundStyle(colors.secondary)
+                optionsMenu(colors)
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.secondary)
@@ -147,9 +122,39 @@ struct HUDHeader: View {
         .padding(.bottom, 8)
     }
 
+    private func optionsMenu(_ colors: ThemeColors) -> some View {
+        Menu {
+            Picker("Mode", selection: $store.settings.hudMode) {
+                ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
+            }
+            Picker("Sort", selection: $store.settings.sort) {
+                ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+            }
+            Picker("Theme", selection: $store.settings.themeId) {
+                ForEach(HUDTheme.all) { Text($0.name).tag($0.id) }
+            }
+            Toggle("Hide idle droids", isOn: $store.settings.hideIdleInHUD)
+            Toggle("Click-through", isOn: $store.settings.clickThrough)
+            Divider()
+            Menu("Saved filters") {
+                Button("Clear filter") { store.filterText = "" }
+                ForEach(store.settings.savedFilters) { f in
+                    Button(f.name) { store.filterText = f.query; showFilter = true }
+                }
+            }
+            Button("Refresh now") { store.refresh() }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .foregroundStyle(colors.secondary)
+    }
+
     private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors) -> some View {
         Button {
-            store.filterText = n > 0 && store.filterText.isEmpty ? queryFor(state) : ""
+            store.filterText = n > 0 && store.filterText.isEmpty ? state.filterQuery : ""
         } label: {
             HStack(spacing: 3) {
                 Text("\(n)")
@@ -162,15 +167,6 @@ struct HUDHeader: View {
         }
         .buttonStyle(.plain)
         .help("Filter to \(label)")
-    }
-
-    private func queryFor(_ s: DroidState) -> String {
-        switch s {
-        case .needsInput: return "is:needs"
-        case .running: return "is:running"
-        case .queued: return "is:queued"
-        case .idle, .archived: return "is:idle"
-        }
     }
 }
 
@@ -224,8 +220,8 @@ struct CompactHUDList: View {
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(store.selectedSessionId == s.id ? colors.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
-                .onTapGesture { store.selectedSessionId = s.id }
                 .onTapGesture(count: 2) { store.openInFactory(s.id) }
+                .onTapGesture { store.selectedSessionId = s.id }
                 .contextMenu { SessionMenu(session: s) }
             }
             let hidden = store.hudSessions.count - sessions.count

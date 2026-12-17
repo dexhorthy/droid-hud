@@ -16,32 +16,7 @@ struct SessionCard: View {
         let colors = ThemeColors(theme: theme)
         let stateColor = colors.state(session.state)
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
-            HStack(spacing: 8) {
-                PulsingDot(state: session.state)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        if session.role == .orchestrator {
-                            Image(systemName: "square.stack.3d.up.fill").foregroundStyle(colors.accent).imageScale(.small)
-                                .help("Workstream orchestrator")
-                        }
-                        Text(session.title)
-                            .font(colors.font(compact ? .callout : .body, weight: .semibold))
-                            .foregroundStyle(colors.text)
-                            .lineLimit(1)
-                        if store.isPinned(session.id) {
-                            Image(systemName: "pin.fill").imageScale(.small).foregroundStyle(colors.accent)
-                        }
-                        if store.isMuted(session.id) {
-                            Image(systemName: "bell.slash.fill").imageScale(.small).foregroundStyle(colors.secondary)
-                        }
-                    }
-                    if !compact || store.settings.compactRowsShowRepo {
-                        subtitle(colors)
-                    }
-                }
-                Spacer(minLength: 4)
-                trailing(colors)
-            }
+            headerRow(colors)
             if session.needsInput {
                 if let e = session.elicitations.first {
                     ElicitationView(session: session, elicitation: e, compact: compact)
@@ -60,12 +35,11 @@ struct SessionCard: View {
         .padding(compact ? 8 : 10)
         .background(
             RoundedRectangle(cornerRadius: theme.cornerRadius)
-                .fill(colors.panel.opacity(isSelected ? 1 : (hovering ? 0.9 : 0.7)))
+                .fill(colors.panel.opacity(panelOpacity))
         )
         .overlay(
             RoundedRectangle(cornerRadius: theme.cornerRadius)
-                .stroke(session.needsInput ? stateColor.opacity(0.8) : (isSelected ? colors.accent : stateColor.opacity(0.18)),
-                        lineWidth: session.needsInput || isSelected ? 1.5 : 1)
+                .stroke(borderColor(colors), lineWidth: session.needsInput || isSelected ? 1.5 : 1)
         )
         .hudGlow(stateColor, enabled: theme.glow && session.needsInput, radius: 8)
         .contentShape(Rectangle())
@@ -76,11 +50,53 @@ struct SessionCard: View {
         .animation(.snappy(duration: 0.2), value: session.state)
     }
 
+    private var panelOpacity: Double {
+        if isSelected { return 1 }
+        return hovering ? 0.9 : 0.7
+    }
+
+    private func borderColor(_ colors: ThemeColors) -> Color {
+        let stateColor = colors.state(session.state)
+        if session.needsInput { return stateColor.opacity(0.8) }
+        return isSelected ? colors.accent : stateColor.opacity(0.18)
+    }
+
+    private func headerRow(_ colors: ThemeColors) -> some View {
+        HStack(spacing: 8) {
+            PulsingDot(state: session.state)
+            VStack(alignment: .leading, spacing: 1) {
+                titleLine(colors)
+                if !compact || store.settings.compactRowsShowRepo {
+                    subtitle(colors)
+                }
+            }
+            Spacer(minLength: 4)
+            trailing(colors)
+        }
+    }
+
+    private func titleLine(_ colors: ThemeColors) -> some View {
+        HStack(spacing: 4) {
+            if session.role == .orchestrator {
+                Image(systemName: "square.stack.3d.up.fill").foregroundStyle(colors.accent).imageScale(.small)
+                    .help("Workstream orchestrator")
+            }
+            Text(session.title)
+                .font(colors.font(compact ? .callout : .body, weight: .semibold))
+                .foregroundStyle(colors.text)
+                .lineLimit(1)
+            if store.isPinned(session.id) {
+                Image(systemName: "pin.fill").imageScale(.small).foregroundStyle(colors.accent)
+            }
+            if store.isMuted(session.id) {
+                Image(systemName: "bell.slash.fill").imageScale(.small).foregroundStyle(colors.secondary)
+            }
+        }
+    }
+
     @ViewBuilder private func subtitle(_ colors: ThemeColors) -> some View {
-        let parts = [session.repo.map { "⌂ \($0)" }, session.branch.map { "⎇ \($0)" }, HUDFormat.model(session.model),
-                     session.computerName.map { "⌘ \($0)" }].compactMap { $0 }
-        if !parts.isEmpty {
-            Text(parts.joined(separator: "  "))
+        if let text = HUDFormat.sessionSubtitle(session) {
+            Text(text)
                 .font(colors.font(.caption2))
                 .foregroundStyle(colors.secondary)
                 .lineLimit(1)
@@ -124,23 +140,39 @@ struct SessionCard: View {
             HStack(spacing: 4) {
                 ForEach(session.pullRequests.prefix(2), id: \.self) { pr in
                     Button { if let u = URL(string: pr) { NSWorkspace.shared.open(u) } } label: {
-                        Chip(text: "PR #" + (pr.split(separator: "/").last.map(String.init) ?? ""), systemImage: "arrow.triangle.pull", tint: colors.accent)
+                        Chip(text: HUDFormat.pullRequestLabel(pr), systemImage: "arrow.triangle.pull", tint: colors.accent)
                     }
                     .buttonStyle(.plain)
                     .help(pr)
                 }
                 if session.messageCount > 0 { Chip(text: "\(session.messageCount) msgs", systemImage: "bubble.left.and.bubble.right") }
                 if session.computerOnline == false { Chip(text: "computer offline", systemImage: "wifi.slash", tint: colors.danger) }
-                if let stall = store.settings.watch.stallAfter, session.isStalled(now: Date(), after: stall) {
-                    Chip(text: "quiet " + HUDFormat.shortAge(Date().timeIntervalSince(session.updatedAt)), systemImage: "hourglass", tint: colors.danger)
+                if isStalled {
+                    Chip(text: quietLabel, systemImage: "hourglass", tint: colors.danger)
                         .help("No activity since \(HUDFormat.timeOfDay(session.updatedAt)). It may be stuck.")
                 }
-                if session.role == .agent || session.role == .subagent, let ws = session.workstreamId,
-                   let title = store.snapshot.workstreams.first(where: { $0.id == ws })?.title {
+                if let title = workstreamTitle {
                     Chip(text: title, systemImage: "square.stack.3d.up")
                 }
             }
         }
+    }
+}
+
+extension SessionCard {
+    private var isStalled: Bool {
+        guard let stall = store.settings.watch.stallAfter else { return false }
+        return session.isStalled(now: Date(), after: stall)
+    }
+
+    private var quietLabel: String {
+        "quiet \(HUDFormat.shortAge(Date().timeIntervalSince(session.updatedAt)))"
+    }
+
+    /// The parent workstream's title, shown on agent cards.
+    private var workstreamTitle: String? {
+        guard session.role == .agent || session.role == .subagent, let ws = session.workstreamId else { return nil }
+        return store.snapshot.workstreams.first { $0.id == ws }?.title
     }
 }
 

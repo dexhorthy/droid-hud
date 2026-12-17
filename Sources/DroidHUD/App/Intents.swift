@@ -37,10 +37,7 @@ struct DroidStatusIntent: AppIntent {
         guard let store = AppDelegate.shared?.store else {
             return .result(value: "Droid HUD is not running.", dialog: "Droid HUD is not running.")
         }
-        var lines = [store.stats.summaryLine]
-        let waiting = store.snapshot.needsInput.prefix(5).map { "• \($0.title)" }
-        if !waiting.isEmpty { lines.append("Waiting on you:"); lines.append(contentsOf: waiting) }
-        let text = lines.joined(separator: "\n")
+        let text = Digest.status(store.snapshot)
         return .result(value: text, dialog: "\(text)")
     }
 }

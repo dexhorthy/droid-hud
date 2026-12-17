@@ -41,24 +41,9 @@ struct CommandPaletteView: View {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                            HStack(spacing: 10) {
-                                if let s = item.state { PulsingDot(state: s) } else {
-                                    Image(systemName: item.icon).frame(width: 14).foregroundStyle(colors.accent)
-                                }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.title).font(colors.font(.body, weight: .medium)).foregroundStyle(colors.text).lineLimit(1)
-                                    if let sub = item.subtitle {
-                                        Text(sub).font(colors.font(.caption)).foregroundStyle(colors.secondary).lineLimit(1)
-                                    }
-                                }
-                                Spacer()
-                                if i == selection { Text("↩").foregroundStyle(colors.secondary) }
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(i == selection ? colors.accent.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                            .contentShape(Rectangle())
-                            .onTapGesture { selection = i; activate(items) }
-                            .id(i)
+                            PaletteRow(item: item, isSelected: i == selection, colors: colors)
+                                .onTapGesture { selection = i; activate(items) }
+                                .id(i)
                         }
                     }
                     .padding(6)
@@ -123,41 +108,45 @@ struct CommandPaletteView: View {
     }
 
     private var filteredItems: [Item] {
-        let sessions = store.snapshot.sessions.map { s in
-            Item(id: "s.\(s.id)", title: s.title,
-                 subtitle: [s.state.label, s.repo, HUDFormat.model(s.model), HUDFormat.relative(s.updatedAt)].compactMap { $0 }.joined(separator: " · "),
-                 icon: "circle", state: s.state) { AppDelegate.shared?.focusSession(s.id) }
-        }
-        let all = sessions + commands
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return Array((sessions.filter { $0.state == .needsInput || $0.state == .running } + commands).prefix(40)) }
-        return all
-            .compactMap { item -> (Item, Int)? in
-                guard let score = FuzzyMatch.score(q, item.title.lowercased() + " " + (item.subtitle ?? "").lowercased()) else { return nil }
-                return (item, score)
+        let sessions: [Item] = store.snapshot.sessions.map { s in
+            Item(id: "s.\(s.id)", title: s.title, subtitle: HUDFormat.paletteSubtitle(s), icon: "circle", state: s.state) {
+                AppDelegate.shared?.focusSession(s.id)
             }
-            .sorted { $0.1 > $1.1 }
-            .prefix(40)
-            .map(\.0)
+        }
+        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            let busy = sessions.filter { $0.state == .needsInput || $0.state == .running }
+            return Array((busy + commands).prefix(40))
+        }
+        return FuzzyMatch.rank(sessions + commands, query: query, limit: 40) { item in
+            item.title + " " + (item.subtitle ?? "")
+        }
     }
 }
 
-/// Subsequence fuzzy matching with bonuses for consecutive and word-start hits.
-enum FuzzyMatch {
-    static func score(_ needle: String, _ haystack: String) -> Int? {
-        if haystack.contains(needle) { return 1000 - haystack.count }
-        var score = 0
-        var hIndex = haystack.startIndex
-        var last: String.Index?
-        for ch in needle {
-            guard let found = haystack[hIndex...].firstIndex(of: ch) else { return nil }
-            if let last, haystack.index(after: last) == found { score += 5 }
-            if found == haystack.startIndex || haystack[haystack.index(before: found)] == " " { score += 3 }
-            score += 1
-            last = found
-            hIndex = haystack.index(after: found)
+private struct PaletteRow: View {
+    var item: CommandPaletteView.Item
+    var isSelected: Bool
+    var colors: ThemeColors
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let s = item.state {
+                PulsingDot(state: s)
+            } else {
+                Image(systemName: item.icon).frame(width: 14).foregroundStyle(colors.accent)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(colors.font(.body, weight: .medium)).foregroundStyle(colors.text).lineLimit(1)
+                if let sub = item.subtitle {
+                    Text(sub).font(colors.font(.caption)).foregroundStyle(colors.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if isSelected { Text("↩").foregroundStyle(colors.secondary) }
         }
-        return score
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(isSelected ? colors.accent.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
     }
 }
 #endif

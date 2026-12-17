@@ -211,7 +211,7 @@ struct ConnectionBadge: View {
                     Text("Offline · retry \(HUDFormat.shortAge(retryAt.timeIntervalSince(ctx.date)))")
                 }
             } else {
-                Text(state.isHealthy ? (lastUpdated.map { "Live · \(HUDFormat.relative($0))" } ?? state.label) : state.label)
+                Text(state.badgeText(lastUpdated: lastUpdated))
             }
         }
         .font(colors.font(.caption2, weight: .medium))

@@ -44,11 +44,7 @@ struct SessionDetailView: View {
     }
 
     private var visibleMessages: [SessionMessage] {
-        messages.filter { m in
-            if m.isToolResultOnly { return false }
-            if !showToolCalls && m.content.allSatisfy({ $0.type == "tool_use" }) { return false }
-            return !m.plainText.isEmpty
-        }
+        messages.filter { $0.isShownInTranscript(showToolCalls: showToolCalls) }
     }
 
     private func load() async {
@@ -84,17 +80,22 @@ struct SessionDetailView: View {
                 GridRow {
                     meta("Repo", session.repo ?? "—")
                     meta("Branch", session.branch ?? "—")
-                    meta("Model", [HUDFormat.model(session.model), session.reasoningEffort].compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? "—")
+                    meta("Model", HUDFormat.modelLabel(session.model, effort: session.reasoningEffort) ?? "—")
                     meta("Credits", HUDFormat.credits(session.credits))
                 }
                 GridRow {
-                    meta("Computer", session.computerName ?? session.computerId.map { String($0.prefix(8)) } ?? "—")
+                    meta("Computer", computerLabel)
                     meta("Role", session.role.rawValue.capitalized)
                     meta("Tokens", session.usage.map { HUDFormat.compact($0.totalTokens) } ?? "—")
                     meta("ID", String(session.id.prefix(13)))
                 }
             }
         }
+    }
+
+    private var computerLabel: String {
+        if let name = session.computerName { return name }
+        return session.computerId.map { String($0.prefix(8)) } ?? "—"
     }
 
     private func meta(_ label: String, _ value: String) -> some View {

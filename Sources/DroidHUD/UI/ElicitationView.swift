@@ -95,7 +95,7 @@ struct ElicitationView: View {
         HStack {
             Button("Send answer") { submit(a) }
                 .buttonStyle(.borderedProminent).controlSize(.small).tint(colors.accent)
-                .disabled(!a.questions.allSatisfy { answer(for: $0) != nil })
+                .disabled(a.answers(choices: choices, freeText: freeText) == nil)
             Button("Dismiss") {
                 busy = true
                 Task { _ = await store.dismiss(session.id, request: a); busy = false }
@@ -104,17 +104,8 @@ struct ElicitationView: View {
         }
     }
 
-    private func answer(for q: AskUserQuestion) -> String? {
-        if let t = freeText[q.index]?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
-        return choices[q.index]
-    }
-
     private func submit(_ a: AskUserRequest) {
-        var answers: [Int: String] = [:]
-        for q in a.questions {
-            guard let value = answer(for: q) else { return }
-            answers[q.index] = value
-        }
+        guard let answers = a.answers(choices: choices, freeText: freeText) else { return }
         busy = true
         Task { _ = await store.answer(session.id, request: a, answers: answers); busy = false }
     }

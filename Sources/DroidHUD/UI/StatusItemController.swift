@@ -9,8 +9,8 @@ import SwiftUI
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let store: HUDStore
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let popover = NSPopover()
+    private let item: NSStatusItem
+    private let popover: NSPopover
     private var cancellables = Set<AnyCancellable>()
     private var pulseTimer: Timer?
     private var pulsePhase = false
@@ -18,6 +18,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     init(store: HUDStore) {
         self.store = store
+        // Created in init rather than as property defaults so the main-actor AppKit calls run
+        // inside the main-actor initializer.
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        popover = NSPopover()
         super.init()
         popover.behavior = .transient
         popover.animates = true
@@ -64,12 +68,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let snap = store.snapshot
         let needs = snap.count(.needsInput)
         let running = snap.count(.running)
-        let symbol: String
-        switch store.connection {
-        case .noKey, .unauthorized: symbol = "key.slash"
-        case .offline: symbol = "antenna.radiowaves.left.and.right.slash"
-        default: symbol = needs > 0 ? "exclamationmark.bubble.fill" : (running > 0 ? "dot.radiowaves.left.and.right" : "circle.hexagongrid")
-        }
+        let symbol = store.connection.menuBarSymbol(needs: needs, running: running)
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Droid HUD")?.withSymbolConfiguration(config)
         image?.isTemplate = needs == 0
@@ -86,7 +85,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         button.attributedTitle = NSAttributedString(string: title, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
         ])
-        button.toolTip = "Droid HUD — " + HUDStats(snapshot: snap).summaryLine + " · " + store.connection.label
+        button.toolTip = "Droid HUD — \(HUDStats(snapshot: snap).summaryLine) · \(store.connection.label)"
         updatePulse(needs > 0 && store.settings.pulseMenuBar)
     }
 
@@ -125,19 +124,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(ActionMenuItem(title: "Command Palette…", key: "k") { [weak self] in self?.actions?.showPalette() })
         menu.addItem(ActionMenuItem(title: "Refresh Now", key: "r") { [weak self] in self?.store.refresh() })
         menu.addItem(ActionMenuItem(title: "Copy Today's Digest") { [weak self] in self?.store.copyDigest() })
-        let snoozeMenu = NSMenu()
-        if store.isSnoozed {
-            snoozeMenu.addItem(ActionMenuItem(title: "Resume Notifications") { [weak self] in self?.store.snooze(nil) })
-            snoozeMenu.addItem(.separator())
-        }
-        for option in SnoozeOption.allCases {
-            snoozeMenu.addItem(ActionMenuItem(title: option.label) { [weak self] in self?.store.snooze(option) })
-        }
-        let snoozeTitle = store.settings.notifications.snoozedUntil.flatMap { store.isSnoozed ? "Snoozed Until \(HUDFormat.timeOfDay($0))" : nil }
-            ?? "Snooze Notifications"
-        let snooze = NSMenuItem(title: snoozeTitle, action: nil, keyEquivalent: "")
-        snooze.submenu = snoozeMenu
-        menu.addItem(snooze)
+        menu.addItem(snoozeItem())
         menu.addItem(.separator())
         if store.settings.profiles.count > 1 {
             let sub = NSMenu()
@@ -164,6 +151,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(ActionMenuItem(title: "Settings…", key: ",") { [weak self] in self?.actions?.showSettings() })
         menu.addItem(ActionMenuItem(title: "Quit Droid HUD", key: "q") { NSApp.terminate(nil) })
         return menu
+    }
+
+    private func snoozeItem() -> NSMenuItem {
+        let submenu = NSMenu()
+        if store.isSnoozed {
+            submenu.addItem(ActionMenuItem(title: "Resume Notifications") { [weak self] in self?.store.snooze(nil) })
+            submenu.addItem(.separator())
+        }
+        for option in SnoozeOption.allCases {
+            submenu.addItem(ActionMenuItem(title: option.label) { [weak self] in self?.store.snooze(option) })
+        }
+        let title = HUDFormat.snoozeTitle(until: store.settings.notifications.snoozedUntil)
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        return item
     }
 }
 

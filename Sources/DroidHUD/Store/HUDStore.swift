@@ -321,8 +321,7 @@ final class HUDStore: ObservableObject {
     func export(_ format: ExportFormat) {
         guard let text = try? SnapshotExporter.export(snapshot, as: format) else { return }
         let panel = NSSavePanel()
-        let stamp = ISO8601DateFormatter().string(from: Date()).prefix(16).replacingOccurrences(of: ":", with: "")
-        panel.nameFieldStringValue = "droid-hud-\(stamp).\(format.fileExtension)"
+        panel.nameFieldStringValue = SnapshotExporter.suggestedFilename(format)
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             do { try text.write(to: url, atomically: true, encoding: .utf8); showToast("Exported \(format.label)") }

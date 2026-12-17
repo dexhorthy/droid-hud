@@ -91,8 +91,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         case "REPLY":
             if let text, !text.isEmpty { Task { _ = await store.reply(to: id, text: text) } }
         case "APPROVE_ONCE":
-            if case .permission(let p)? = store.snapshot.session(id)?.elicitations.first,
-               let once = p.options.first(where: { $0.value == "proceed_once" }) ?? p.options.first(where: { !$0.isCancel && !$0.isBroadGrant }) {
+            if case .permission(let p)? = store.snapshot.session(id)?.elicitations.first, let once = p.allowOnceOption {
                 Task { _ = await store.approve(id, request: p, option: once) }
             } else {
                 actions?.focusSession(id)
