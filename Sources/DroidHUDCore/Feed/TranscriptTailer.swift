@@ -73,7 +73,7 @@ public final class TranscriptTailer {
 
     /// Complete new lines in `path` since the last call. A file that shrank is read again from its seed.
     public func readNewLines(path: String) -> [Data] {
-        guard isTranscriptPath(path), let handle = Self.openRegular(path) else { files[path] = nil; return [] }
+        guard isTranscriptPath(path), let handle = openTranscript(path) else { files[path] = nil; return [] }
         defer { try? handle.close() }
         do {
             let size = try handle.seekToEnd()
@@ -96,7 +96,7 @@ public final class TranscriptTailer {
 
     /// The first line of `path` if it ends within `limit` bytes (the transcript's `session_start`).
     public func firstLine(path: String, limit: Int = 64 * 1024) -> Data? {
-        guard isTranscriptPath(path), let handle = Self.openRegular(path) else { return nil }
+        guard isTranscriptPath(path), let handle = openTranscript(path) else { return nil }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: limit), let nl = head.firstIndex(of: 0x0A) else { return nil }
         return head[head.startIndex..<nl]
@@ -130,9 +130,16 @@ public final class TranscriptTailer {
 
     // MARK: Files
 
-    /// Opens a regular file without following a final symlink and without blocking on a pipe.
-    static func openRegular(_ path: String) -> FileHandle? {
-        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    /// Opens `<root>/<folder>/<name>` as a regular file. The folder is opened first without following a
+    /// link and the file is opened relative to it, so neither part can be swapped for a symlink in between;
+    /// a pipe or device is refused without blocking.
+    private func openTranscript(_ path: String) -> FileHandle? {
+        let parts = path.dropFirst(root.count + 1).split(separator: "/")
+        guard parts.count == 2 else { return nil }
+        let dir = open(root + "/" + parts[0], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { return nil }
+        defer { close(dir) }
+        let fd = openat(dir, String(parts[1]), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return nil }
         var st = stat()
         guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG else { close(fd); return nil }

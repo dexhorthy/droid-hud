@@ -107,6 +107,14 @@ final class TranscriptWatcher: @unchecked Sendable {
         reader = TranscriptReader(root: root)
     }
 
+    /// The stream holds this watcher unretained, so it must not outlive it, even without `stop()`.
+    deinit {
+        guard let stream else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+    }
+
     private var isStopped: Bool {
         stateLock.lock(); defer { stateLock.unlock() }
         return stopped
