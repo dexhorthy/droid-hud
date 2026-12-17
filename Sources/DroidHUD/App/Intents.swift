@@ -41,7 +41,7 @@ struct DroidStatusIntent: AppIntent {
         let waiting = store.snapshot.needsInput.prefix(5).map { "• \($0.title)" }
         if !waiting.isEmpty { lines.append("Waiting on you:"); lines.append(contentsOf: waiting) }
         let text = lines.joined(separator: "\n")
-        return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+        return .result(value: text, dialog: "\(text)")
     }
 }
 

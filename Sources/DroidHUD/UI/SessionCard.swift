@@ -131,6 +131,10 @@ struct SessionCard: View {
                 }
                 if session.messageCount > 0 { Chip(text: "\(session.messageCount) msgs", systemImage: "bubble.left.and.bubble.right") }
                 if session.computerOnline == false { Chip(text: "computer offline", systemImage: "wifi.slash", tint: colors.danger) }
+                if let stall = store.settings.watch.stallAfter, session.isStalled(now: Date(), after: stall) {
+                    Chip(text: "quiet " + HUDFormat.shortAge(Date().timeIntervalSince(session.updatedAt)), systemImage: "hourglass", tint: colors.danger)
+                        .help("No activity since \(HUDFormat.timeOfDay(session.updatedAt)). It may be stuck.")
+                }
                 if session.role == .agent || session.role == .subagent, let ws = session.workstreamId,
                    let title = store.snapshot.workstreams.first(where: { $0.id == ws })?.title {
                     Chip(text: title, systemImage: "square.stack.3d.up")

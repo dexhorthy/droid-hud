@@ -104,6 +104,12 @@ Status legend:
 77. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
 78. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
 
+## Visibility
+
+81. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
+82. **done** Quiet count in the CLI status header.
+83. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
+
 ## Planned
 
 79. **planned** Desktop widget.

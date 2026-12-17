@@ -26,6 +26,7 @@ public final class DemoWorld: @unchecked Sendable {
 
     private var sessions: [String: Session] = [:]
     private var order: [String] = []
+    private var frozen: Set<String> = []
     private var workstreams: [String: (preview: String, needs: Int)] = [:]
     private var elicitations: [String: [Elicitation]] = [:]
     private var messages: [String: [SessionMessage]] = [:]
@@ -98,6 +99,11 @@ public final class DemoWorld: @unchecked Sendable {
                            created: created + Int64(ai + 1) * 60_000, updated: now - Int64(ai) * 45_000,
                            tags: [SessionTag(name: "mission-v2", metadata: ["kind": .string("agent"), "missionId": .string(wsId)])])
             }
+        }
+        // One droid that went quiet mid-run, so the stuck-droid watchdog has something to show.
+        if let id = order.first(where: { sessions[$0]?.title == Self.standaloneTitles[3] }) {
+            sessions[id]?.updatedAt = now - 26 * 60_000
+            frozen.insert(id)
         }
         // Start with one permission prompt and one question so the HUD has something to show.
         if let id = order.first(where: { sessions[$0]?.title == "Ledger migration" }) { requestPermission(id) }
@@ -182,7 +188,7 @@ public final class DemoWorld: @unchecked Sendable {
         step += 1
         let now = clock().epochMillis
         for id in order {
-            guard var s = sessions[id], s.archivedAt == nil else { continue }
+            guard var s = sessions[id], s.archivedAt == nil, !frozen.contains(id) else { continue }
             let isOrchestrator = s.missionKind == "orchestrator"
             if s.attention != nil { continue }
             switch s.status {
@@ -310,10 +316,12 @@ public final class DemoWorld: @unchecked Sendable {
                                                                 createdAt: now + 1, modelId: s.sessionSettings?.model))
                 if case .askUser? = elicitations[id]?.first { elicitations[id] = nil; s.attention = nil }
                 s.status = .running; s.completedAt = nil; s.updatedAt = now; s.messageCount = (s.messageCount ?? 0) + 2
+                frozen.remove(id)
                 sessions[id] = s
                 return ok(PostMessageResponse(messageId: mid, status: .running))
             case ("POST", "interrupt"):
                 s.status = .idle; s.completedAt = now; s.updatedAt = now
+                frozen.remove(id)
                 sessions[id] = s
                 return ok(InterruptResponse(status: .idle))
             default: return notFound()

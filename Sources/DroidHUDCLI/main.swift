@@ -133,8 +133,9 @@ func renderStatus(_ snap: HUDSnapshot, _ st: Style, query: SessionQuery, now: Da
     let stats = HUDStats(snapshot: snap, now: now)
     var out = ""
     let title = st.bold(st.magenta("◢◤ DROID HUD"))
+    let stalled = snap.sessions.filter { $0.isStalled(now: now, after: 20 * 60) }.count
     let line = [stats.needsInput > 0 ? st.yellow("◆ \(stats.needsInput) need you") : nil,
-                st.green("● \(stats.running) running"), stats.queued > 0 ? st.blue("◌ \(stats.queued) queued") : nil,
+                st.green("● \(stats.running) running"), stalled > 0 ? st.red("⌛ \(stalled) quiet 20m+") : nil, stats.queued > 0 ? st.blue("◌ \(stats.queued) queued") : nil,
                 st.dim("○ \(stats.idle) idle"), st.dim("⚡ \(HUDFormat.credits(stats.totalCredits))")]
         .compactMap { $0 }.joined(separator: "  ")
     out += "\(title)  \(line)\n"
