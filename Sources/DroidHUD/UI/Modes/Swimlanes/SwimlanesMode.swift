@@ -322,7 +322,7 @@ private struct LaneList: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
-            let ticks = model.ticks(width: width)
+            let ticks = model.ticks(width: width, minSpacing: max(56, width / 7))
             let bodyH = max(0, geo.size.height - 18)
             // Room for the note on the right ("2h 40m", "waiting 12m").
             let titleW = Double(width) - 92
@@ -373,11 +373,16 @@ private struct LaneList: View {
                 Text(model.title(d)).font(pal.sans(13)).foregroundStyle(pal.text)
                     .lineLimit(lines).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(model.note(d)).font(pal.mono(10)).monospacedDigit().foregroundStyle(noteInk)
-                    .lineLimit(1).fixedSize()
+                Group {
+                    if d.status == .error {
+                        Text(model.note(d)).dsLabel(noteInk, in: pal)
+                    } else {
+                        Text(model.note(d)).font(pal.mono(10)).monospacedDigit().foregroundStyle(noteInk)
+                    }
+                }
+                .lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 4)
-            .background(pal.bg.opacity(0.85))
             if let bar = model.bars[d.id] {
                 SwimBarView(droid: d, bar: bar, window: model.window, height: Self.barHeight)
                     .frame(width: width, height: Self.barHeight)
