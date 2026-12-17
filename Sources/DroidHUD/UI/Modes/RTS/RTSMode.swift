@@ -381,8 +381,9 @@ struct RTSField: View {
             if !parts.isEmpty, t.rect.maxY - t.base.maxY >= 16 {
                 g.draw(Text(parts.joined(separator: "  ")).font(pal.mono(10)).foregroundColor(pal.text2),
                        at: CGPoint(x: t.base.minX, y: t.base.maxY + 4), anchor: .topLeading)
+                return
             }
-            return
+            // No room for the line under a small tile's base: fall back to the count inside it.
         }
         if t.idle > 0 {
             g.draw(Text("\(t.idle)").font(pal.mono(idleSize(t.base.width))).monospacedDigit().foregroundColor(pal.text2),
