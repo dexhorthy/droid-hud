@@ -35,6 +35,7 @@ struct DashboardView: View {
             sidebar
         } detail: {
             VStack(spacing: 0) {
+                detailHeader(colors)
                 if !store.snapshot.sessions.isEmpty {
                     ConnectionNoticeBar(surface: (section ?? .overview).surface).padding(.horizontal, 16).padding(.top, 10)
                 }
@@ -42,7 +43,6 @@ struct DashboardView: View {
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(colors.background)
-                .toolbar { toolbarItems }
         }
         .overlay(alignment: .bottom) {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 16) }
@@ -59,33 +59,61 @@ struct DashboardView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $section) {
-            ForEach(SidebarItem.allCases) { s in
-                Label(s.rawValue, systemImage: s.icon)
-                    .badge(badge(for: s))
-                    .tag(s)
-            }
-            Section("Saved filters") {
-                ForEach(store.settings.savedFilters) { f in
-                    Button { store.filterText = f.query; section = .sessions } label: {
-                        Label(f.name, systemImage: "line.3.horizontal.decrease.circle")
+        let colors = ThemeColors(theme: store.theme)
+        return VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(SidebarItem.allCases) { s in
+                        sidebarRow(s.rawValue, count: badge(for: s), urgent: s == .needs, selected: section == s, colors) { section = s }
                     }
-                    .buttonStyle(.plain)
+                    if !store.settings.savedFilters.isEmpty {
+                        Text("Saved filters").hudLabel(colors, size: 9).foregroundStyle(colors.tertiary)
+                            .padding(.horizontal, 8).padding(.top, 20).padding(.bottom, 6)
+                        ForEach(store.settings.savedFilters) { f in
+                            sidebarRow(f.name, count: 0, urgent: false, selected: false, colors) {
+                                store.filterText = f.query
+                                section = .sessions
+                            }
+                        }
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
             }
-        }
-        .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-        .safeAreaInset(edge: .bottom) {
+            Rectangle().fill(colors.border).frame(height: 1)
             VStack(alignment: .leading, spacing: 4) {
                 ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
                 if let account = accountLine {
-                    Text(account).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(account).font(colors.font(size: 11)).foregroundStyle(colors.tertiary).lineLimit(1)
                 }
             }
-            .padding(10)
+            .padding(12)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(colors.background)
+        .navigationSplitViewColumnWidth(min: 190, ideal: 210)
     }
 
+    private func sidebarRow(_ title: String, count: Int, urgent: Bool, selected: Bool, _ colors: ThemeColors,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).hudLabel(colors, size: 10)
+                    .foregroundStyle(selected ? colors.text : colors.secondary)
+                Spacer(minLength: 4)
+                if count > 0 {
+                    Text("\(count)").font(colors.font(size: 10, mono: true)).monospacedDigit()
+                        .foregroundStyle(urgent ? colors.state(.needsInput) : colors.tertiary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(selected ? colors.selection : .clear, in: RoundedRectangle(cornerRadius: 4))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
     private var accountLine: String? {
         guard let me = store.snapshot.identity else { return nil }
         if store.settings.demoMode { return "Demo account" }
@@ -106,20 +134,36 @@ struct DashboardView: View {
         }
     }
 
-    private var toolbarItems: some ToolbarContent {
-        ToolbarItemGroup {
-            Picker("Sort", selection: $store.settings.sort) {
-                ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+    private func detailHeader(_ colors: ThemeColors) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text((section ?? .overview).rawValue)
+                .font(colors.font(size: 22))
+                .tracking(-0.44)
+                .foregroundStyle(colors.text)
+            Spacer()
+            Menu {
+                Picker("Sort", selection: $store.settings.sort) {
+                    ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Text("Sort · \(store.settings.sort.label)")
             }
+            .menuStyle(.button).buttonStyle(HUDTextButtonStyle(colors: colors)).menuIndicator(.hidden).fixedSize()
             .help("Sort droids")
             Menu {
                 ForEach(ExportFormat.allCases) { f in Button(f.label) { store.export(f) } }
-            } label: { Label("Export", systemImage: "square.and.arrow.up") }
-            Button { store.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+            } label: { Text("Export") }
+            .menuStyle(.button).buttonStyle(HUDTextButtonStyle(colors: colors)).menuIndicator(.hidden).fixedSize()
+            Button("Refresh") { store.refresh() }
                 .keyboardShortcut("r", modifiers: .command)
+                .buttonStyle(HUDTextButtonStyle(colors: colors))
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.border).frame(height: 1) }
     }
-
     private func badge(for s: SidebarItem) -> Int {
         switch s {
         case .needs: return store.snapshot.count(.needsInput)
@@ -166,12 +210,10 @@ struct OverviewView: View {
 
                 card("Fleet activity") {
                     VStack(alignment: .leading) {
-                        Picker("", selection: $window) {
-                            Text("15m").tag(900.0)
-                            Text("1h").tag(3600.0)
-                            Text("6h").tag(21600.0)
+                        HUDTabBar(selection: $window, tabs: [900.0, 3600.0, 21600.0]) { w in
+                            w == 900 ? "15m" : (w == 3600 ? "1h" : "6h")
                         }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 180)
+                        .frame(width: 180)
                         ActivityChart(history: store.history, window: window)
                             .frame(height: 180)
                     }
@@ -217,16 +259,16 @@ struct OverviewView: View {
         let colors = ThemeColors(theme: theme)
         VStack(alignment: .leading, spacing: 10) {
             if theme.usesUppercaseLabels {
-                Text(title).hudLabel(colors).foregroundStyle(colors.secondary)
+                Text(title).hudLabel(colors).foregroundStyle(colors.tertiary)
             } else {
                 Text(title).font(colors.font(.headline)).foregroundStyle(colors.text)
             }
             content()
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: theme.isFlat ? 1 : 0))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).strokeBorder(colors.border, lineWidth: 1))
     }
 }
 
@@ -239,9 +281,9 @@ private struct MetricGrid: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
             MetricTile(title: "Need you", value: "\(stats.needsInput)", systemImage: "hand.raised.fill",
-                       tint: colors.state(.needsInput), footnote: store.snapshot.needsInput.first?.title)
+                       tint: stats.needsInput > 0 ? colors.state(.needsInput) : colors.text, footnote: store.snapshot.needsInput.first?.title)
             MetricTile(title: "Running", value: "\(stats.running)", systemImage: "bolt.fill",
-                       tint: colors.state(.running), footnote: longestFootnote)
+                       tint: colors.text, footnote: longestFootnote)
             MetricTile(title: "Finished (1h)", value: "\(stats.finishedLastHour)", systemImage: "checkmark.circle.fill",
                        tint: colors.accent, footnote: "\(stats.activeToday) active today")
             MetricTile(title: "Credits", value: HUDFormat.compact(stats.totalCredits), systemImage: "bolt.horizontal.circle",
@@ -249,9 +291,9 @@ private struct MetricGrid: View {
             MetricTile(title: "Workstreams", value: "\(stats.workstreams)", systemImage: "square.stack.3d.up.fill",
                        tint: colors.accent, footnote: "\(stats.activeWorkstreams) active")
             MetricTile(title: "Automations", value: "\(stats.automationsActive)", systemImage: "clock.arrow.2.circlepath",
-                       tint: colors.theme.isFlat ? colors.text : colors.state(.queued), footnote: automationFootnote)
+                       tint: colors.text, footnote: automationFootnote)
             MetricTile(title: "Computers", value: "\(stats.computersOnline)/\(stats.computersTotal)", systemImage: "desktopcomputer",
-                       tint: computersTint, footnote: "online")
+                       tint: colors.text, footnote: computersFootnote)
             MetricTile(title: "Linked PRs", value: "\(stats.openPullRequests)", systemImage: "arrow.triangle.pull",
                        tint: colors.accent, footnote: "\(stats.totalMessages) messages")
         }
@@ -270,9 +312,9 @@ private struct MetricGrid: View {
         stats.automationSuccessRate.map { "\(HUDFormat.percent($0)) success (7d)" }
     }
 
-    private var computersTint: Color {
-        if colors.theme.isFlat { return stats.computersOnline < stats.computersTotal ? colors.danger : colors.text }
-        return stats.computersOnline < stats.computersTotal ? colors.state(.needsInput) : colors.state(.running)
+    private var computersFootnote: String {
+        let offline = stats.computersTotal - stats.computersOnline
+        return offline > 0 ? "online · \(offline) offline" : "online"
     }
 }
 
@@ -385,16 +427,37 @@ struct ActivityChart: View {
     }
 
     private func chart(_ points: [ActivityPoint], colors: ThemeColors) -> some View {
-        Chart(points) { p in
-            AreaMark(x: .value("Time", p.date), y: .value("Droids", p.count))
+        let latest = points.last?.date
+        return Chart(points) { p in
+            LineMark(x: .value("Time", p.date), y: .value("Droids", p.count))
                 .foregroundStyle(by: .value("State", p.series))
+                .lineStyle(StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.monotone)
+            // A line needs two samples; right after launch the latest sample is still shown as a dot.
+            if p.date == latest {
+                PointMark(x: .value("Time", p.date), y: .value("Droids", p.count))
+                    .foregroundStyle(by: .value("State", p.series))
+                    .symbolSize(10)
+            }
         }
         .chartForegroundStyleScale([
             ActivityPoint.needsYou: colors.state(.needsInput),
-            ActivityPoint.running: colors.chartFill(colors.state(.running)),
-            ActivityPoint.queued: theme.isFlat ? colors.text.opacity(0.3) : colors.state(.queued),
+            ActivityPoint.running: colors.text,
+            ActivityPoint.queued: colors.tertiary,
         ])
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(colors.border)
+                AxisValueLabel().font(colors.font(size: 9, mono: true)).foregroundStyle(colors.tertiary)
+            }
+        }
+        .chartYAxis {
+            AxisMarks { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(colors.border)
+                AxisValueLabel().font(colors.font(size: 9, mono: true)).foregroundStyle(colors.tertiary)
+            }
+        }
+        .chartLegend(position: .bottom, alignment: .leading)
     }
 }
 
@@ -430,9 +493,9 @@ struct SessionsBrowser: View {
         HSplitView {
             VStack(spacing: 0) {
                 HStack {
-                    Image(systemName: "line.3.horizontal.decrease").foregroundStyle(colors.secondary)
-                    TextField("is:running repo:web model:opus -is:idle \"exact title\"", text: $store.filterText)
-                        .textFieldStyle(.plain)
+                    TextField("", text: $store.filterText,
+                              prompt: Text("Filter · is:running repo:web model:opus -is:idle").foregroundStyle(colors.tertiary))
+                        .hudField(colors, mono: true)
                     if !store.filterText.isEmpty {
                         Button { store.filterText = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
                         Menu("Save") {
@@ -442,8 +505,7 @@ struct SessionsBrowser: View {
                     }
                 }
                 .padding(10)
-                .background(colors.panel)
-                Text("\(sessions.count) droids").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                Text("\(sessions.count) droids").hudLabel(colors, size: 9).foregroundStyle(colors.tertiary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 4)
                 ScrollView {
                     LazyVStack(spacing: 6) {
@@ -487,6 +549,7 @@ struct AutomationsView: View {
                     AutomationRow(info: info, colors: colors)
                         .padding(12)
                         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).strokeBorder(colors.border, lineWidth: 1))
                 }
             }
             .padding(16)
@@ -590,6 +653,7 @@ struct ComputersView: View {
                     ComputerRow(computer: c, colors: colors, metrics: selected == c.id ? metrics : nil)
                         .padding(12)
                         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).strokeBorder(colors.border, lineWidth: 1))
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(c.id) }
                 }
