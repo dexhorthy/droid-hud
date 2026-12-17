@@ -226,9 +226,17 @@ The macOS items in this section were written against the macOS 14 SDK and review
 156. **done** Every app theme in truecolor or 256 colors, a live-preview theme picker (`t`), and a monochrome mode (`--color none`, `NO_COLOR`).
 157. **done** Session details with recent messages (`v`), open in Factory (`o`).
 158. **done** Demo mode replays ten minutes of the simulated fleet so the charts have history on first draw.
-159. **done** 49 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
+159. **done** 67 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
 160. **done** `scripts/tui-screenshots.sh`: real PNG captures of `droidhud top` running in demo mode (tmux, rendered in headless Chrome).
 
 ## Tests and API coverage, continued
 
 161. **done** CLI retries: one-shot commands retry a 429, 5xx or network error up to twice (waiting out `Retry-After` up to 10 s, otherwise 0.5 s then 1 s). Only GETs and writes that carry an `Idempotency-Key` are retried, reusing the same key as the API asks, so a reply is never sent twice; interrupt is never retried. The HUD and `droidhud watch` keep their own poll backoff and don't retry inside a request.
+
+## Terminal dashboard, continued
+
+162. **done** Window title shows how many droids need you (the old title comes back on exit), and an opt-in bell (`--bell`) rings when a droid starts waiting on you. Checked in tmux: title set and restored, bell only with `--bell`.
+163. **done** `droidhud top --once [--size WxH]`: one frame to stdout for pipes, CI and status scripts; plain text when piped, exit 1 when nothing could load.
+164. **done** Header chips drop whole, lowest priority first, so "need you" survives on narrow terminals; a failed first load shows the error instead of "Loading…"; monochrome workstream bars use a distinct shape per segment.
+165. **done** Mouse: click selects a row in any pane, a second click opens it like `Enter`, the wheel scrolls the pane under the pointer; modals ignore the mouse. `--no-mouse` leaves the mouse to the terminal. Checked in tmux with raw SGR mouse reports; mouse mode is switched off on exit.
+166. **done** Message search (`f`): searches every session's messages through `POST /api/v0/sessions/search`, lists matches with snippets, opens a match's details, or opens Factory for sessions outside the current list. Run in demo mode only; not tried with the live key.

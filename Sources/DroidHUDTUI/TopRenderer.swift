@@ -369,7 +369,8 @@ public struct TopRenderer {
                 let colors = [p.accent, p.running, p.needs, p.border]
                 for (k, n) in cells.enumerated() where n > 0 {
                     // Without color the segments need distinct shapes: done, working, waiting, not started.
-                    let fill: Character = mono ? ["█", "▓", "▒", "░"][k] : (k == 3 ? "░" : "█")
+                    let monoShapes: [Character] = ["█", "▓", "▒", "░"]
+                    let fill: Character = mono ? monoShapes[k] : (k == 3 ? "░" : "█")
                     bx = buf.put(String(repeating: fill, count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
                 }
                 if prog.total == 0 { bx = buf.put(String(repeating: "░", count: barWidth), x: bx, y: y + 1, style: st(ink(p.border))) }

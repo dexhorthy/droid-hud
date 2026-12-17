@@ -66,6 +66,10 @@ public struct Rect: Hashable, Sendable, CustomStringConvertible {
     public var maxX: Int { x + width }
     public var maxY: Int { y + height }
     public var isEmpty: Bool { width <= 0 || height <= 0 }
+    public func contains(x px: Int, y py: Int) -> Bool {
+        let inX = px >= x && px < maxX
+        return inX && py >= y && py < maxY
+    }
     /// The area inside a one-cell border.
     public var inner: Rect { Rect(x: x + 1, y: y + 1, width: width - 2, height: height - 2) }
     public func inset(dx: Int, dy: Int) -> Rect { Rect(x: x + dx, y: y + dy, width: width - 2 * dx, height: height - 2 * dy) }
@@ -90,7 +94,7 @@ public struct ScreenBuffer: Hashable, Sendable {
     public var hits: [HitRegion] = []
 
     public func hit(x: Int, y: Int) -> HitTarget? {
-        hits.last { $0.rect.x <= x && x < $0.rect.maxX && $0.rect.y <= y && y < $0.rect.maxY }?.target
+        hits.last { $0.rect.contains(x: x, y: y) }?.target
     }
 
     public let width: Int
