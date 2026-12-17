@@ -213,7 +213,9 @@ struct CompactHUDList: View {
                     Spacer(minLength: 4)
                     if s.needsInput {
                         Text(s.attention?.kind == .permission ? "APPROVE" : "ANSWER")
-                            .font(.system(size: 9, weight: .heavy)).foregroundStyle(colors.state(.needsInput))
+                            .font(theme.usesUppercaseLabels ? colors.font(size: 9, weight: .medium, mono: true) : .system(size: 9, weight: .heavy))
+                            .tracking(theme.usesUppercaseLabels ? 0.6 : 0)
+                            .foregroundStyle(colors.state(.needsInput))
                     } else if s.isActive {
                         ElapsedText(since: s.createdAt).font(colors.font(.caption2)).foregroundStyle(colors.state(s.state))
                     } else {
@@ -280,14 +282,25 @@ struct AllClearBanner: View {
         let colors = ThemeColors(theme: theme)
         VStack(spacing: 4) {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 34)).foregroundStyle(colors.state(.running))
-                .hudGlow(colors.state(.running), enabled: true, radius: 12)
-            Text(theme.monospaced ? "ALL CLEAR" : "All droids done")
-                .font(.system(size: 14, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
-                .tracking(theme.monospaced ? 3 : 0)
-                .foregroundStyle(colors.text)
+                .hudGlow(colors.state(.running), enabled: !theme.isFlat, radius: 12)
+            if theme.isFlat {
+                Text("All droids done").hudLabel(colors, size: 11).foregroundStyle(colors.text)
+            } else {
+                Text(theme.monospaced ? "ALL CLEAR" : "All droids done")
+                    .font(.system(size: 14, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .tracking(theme.monospaced ? 3 : 0)
+                    .foregroundStyle(colors.text)
+            }
         }
         .padding(18)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background {
+            if theme.isFlat {
+                RoundedRectangle(cornerRadius: theme.cornerRadius).fill(colors.panel)
+                    .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: 1))
+            } else {
+                RoundedRectangle(cornerRadius: 16).fill(.ultraThinMaterial)
+            }
+        }
         .padding(.bottom, 40)
     }
 }

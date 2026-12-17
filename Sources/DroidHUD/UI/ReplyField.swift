@@ -42,7 +42,7 @@ struct ReplyField: View {
                         .font(colors.font(.caption2))
                         .foregroundStyle(colors.secondary)
                         .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(colors.secondary.opacity(0.12), in: Capsule())
+                        .background(colors.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: theme.isFlat ? 3 : 8))
                         .lineLimit(1)
                 }
             }

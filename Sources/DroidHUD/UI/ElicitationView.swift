@@ -43,7 +43,7 @@ struct ElicitationView: View {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: icon(for: t.confirmationType)).foregroundStyle(colors.state(.needsInput))
                 Text(t.summary)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(colors.font(size: 11, mono: true))
                     .foregroundStyle(colors.text)
                     .lineLimit(compact ? 1 : 3)
                     .textSelection(.enabled)

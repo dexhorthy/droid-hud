@@ -184,7 +184,14 @@ struct ToastView: View {
         Label(toast.text, systemImage: toast.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
             .font(colors.font(.caption, weight: .semibold))
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(.ultraThinMaterial, in: Capsule())
+            .background {
+                if theme.isFlat {
+                    RoundedRectangle(cornerRadius: theme.cornerRadius).fill(colors.panel)
+                        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: 1))
+                } else {
+                    Capsule().fill(.ultraThinMaterial)
+                }
+            }
             .foregroundStyle(toast.isError ? colors.danger : colors.state(.running))
             .transition(.move(edge: .bottom).combined(with: .opacity))
     }

@@ -29,6 +29,8 @@ struct ThemeColors {
     var border: Color { theme.border.map { Color(hex: $0) } ?? secondary.opacity(0.2) }
     /// Fill for a selected row: a faint wash of the text color on flat themes, the accent elsewhere.
     var selection: Color { theme.isFlat ? text.opacity(0.08) : accent.opacity(0.18) }
+    /// Chart and bar fill. Flat themes draw data in neutral ink and keep color for state.
+    func chartFill(_ tint: Color) -> Color { theme.isFlat ? text.opacity(0.72) : tint }
 
     func font(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         if theme.monospaced { return .system(style, design: .monospaced).weight(weight) }

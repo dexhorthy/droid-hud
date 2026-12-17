@@ -220,7 +220,7 @@ private struct MetricGrid: View {
             MetricTile(title: "Workstreams", value: "\(stats.workstreams)", systemImage: "square.stack.3d.up.fill",
                        tint: colors.accent, footnote: "\(stats.activeWorkstreams) active")
             MetricTile(title: "Automations", value: "\(stats.automationsActive)", systemImage: "clock.arrow.2.circlepath",
-                       tint: colors.state(.queued), footnote: automationFootnote)
+                       tint: colors.theme.isFlat ? colors.text : colors.state(.queued), footnote: automationFootnote)
             MetricTile(title: "Computers", value: "\(stats.computersOnline)/\(stats.computersTotal)", systemImage: "desktopcomputer",
                        tint: computersTint, footnote: "online")
             MetricTile(title: "Linked PRs", value: "\(stats.openPullRequests)", systemImage: "arrow.triangle.pull",
@@ -242,7 +242,8 @@ private struct MetricGrid: View {
     }
 
     private var computersTint: Color {
-        stats.computersOnline < stats.computersTotal ? colors.state(.needsInput) : colors.state(.running)
+        if colors.theme.isFlat { return stats.computersOnline < stats.computersTotal ? colors.danger : colors.text }
+        return stats.computersOnline < stats.computersTotal ? colors.state(.needsInput) : colors.state(.running)
     }
 }
 
@@ -261,7 +262,8 @@ struct RankList: View {
                 HStack {
                     Text(row.name).font(colors.font(.caption)).foregroundStyle(colors.text).lineLimit(1).frame(width: 130, alignment: .leading)
                     GeometryReader { geo in
-                        Capsule().fill(tint.opacity(0.8)).frame(width: max(4, geo.size.width * CGFloat(row.count) / CGFloat(maxCount)))
+                        RoundedRectangle(cornerRadius: theme.isFlat ? 1 : 3).fill(colors.chartFill(tint.opacity(0.8)))
+                            .frame(width: max(4, geo.size.width * CGFloat(row.count) / CGFloat(maxCount)))
                     }
                     .frame(height: 6)
                     Text("\(row.count)").font(colors.font(.caption2)).foregroundStyle(colors.secondary).frame(width: 28, alignment: .trailing)
@@ -293,7 +295,8 @@ struct SpendList: View {
                     Text(row.name).font(colors.font(.caption)).foregroundStyle(colors.text).lineLimit(1)
                         .frame(width: 160, alignment: .leading)
                     GeometryReader { geo in
-                        Capsule().fill(tint.opacity(0.8)).frame(width: max(4, geo.size.width * CGFloat(row.credits / top)))
+                        RoundedRectangle(cornerRadius: theme.isFlat ? 1 : 3).fill(colors.chartFill(tint.opacity(0.8)))
+                            .frame(width: max(4, geo.size.width * CGFloat(row.credits / top)))
                     }
                     .frame(height: 6)
                     Text(HUDFormat.credits(row.credits)).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
@@ -360,8 +363,8 @@ struct ActivityChart: View {
         }
         .chartForegroundStyleScale([
             ActivityPoint.needsYou: colors.state(.needsInput),
-            ActivityPoint.running: colors.state(.running),
-            ActivityPoint.queued: colors.state(.queued),
+            ActivityPoint.running: colors.chartFill(colors.state(.running)),
+            ActivityPoint.queued: theme.isFlat ? colors.text.opacity(0.3) : colors.state(.queued),
         ])
     }
 }
@@ -376,7 +379,7 @@ struct RunStatsChart: View {
             let day = String(d.date.suffix(5))
             let failed = d.failed ?? 0
             BarMark(x: .value("Day", day), y: .value("Runs", d.total - failed))
-                .foregroundStyle(colors.state(.running))
+                .foregroundStyle(colors.chartFill(colors.state(.running)))
             if failed > 0 {
                 BarMark(x: .value("Day", day), y: .value("Runs", failed))
                     .foregroundStyle(colors.danger)

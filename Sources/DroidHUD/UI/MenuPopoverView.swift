@@ -54,11 +54,11 @@ struct MenuPopoverView: View {
                     .help("Settings")
             }
             .buttonStyle(.borderless)
-            .font(colors.font(.caption))
+            .hudLabel(colors, size: 10)
             .padding(10)
         }
         .frame(width: 400, height: 560)
-        .background(colors.background.opacity(0.4))
+        .background(theme.isFlat ? colors.background : colors.background.opacity(0.4))
         .overlay(alignment: .bottom) {
             if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 44) }
         }
