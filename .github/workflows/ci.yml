@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -43,6 +44,9 @@ jobs:
   macos-app:
     name: macOS app
     runs-on: macos-15
+    # The macOS runner pool is the bottleneck; drafts get Linux checks only and
+    # run the macOS job once marked ready for review.
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode
@@ -67,8 +71,10 @@ jobs:
           path: renders/
           if-no-files-found: warn
       - name: Bundle app
+        if: github.event_name == 'push'
         run: scripts/bundle-app.sh
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
         with:
           name: DroidHUD-app
           path: dist/DroidHUD.zip
