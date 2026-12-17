@@ -141,6 +141,14 @@ jobs:
           mkdir -p /tmp/cli && tar -xzf "dist/droidhud-${VERSION}-linux-x86_64.tar.gz" -C /tmp/cli
           /tmp/cli/droidhud --demo --no-color status > /dev/null
           /tmp/cli/droidhud --demo --json needs > /dev/null
+      - name: Smoke test against the mock API
+        run: |
+          if [ -f Tests/tools/cli_smoke.sh ]; then
+            if ! command -v python3 >/dev/null || ! command -v curl >/dev/null; then
+              apt-get update -qq && apt-get install -y -qq python3 curl >/dev/null
+            fi
+            bash Tests/tools/cli_smoke.sh /tmp/cli/droidhud
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux
