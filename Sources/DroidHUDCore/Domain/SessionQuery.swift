@@ -19,7 +19,14 @@ public enum SessionSort: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .attention:
             if a.state != b.state { return a.state < b.state }
-            return a.updatedAt > b.updatedAt
+            // Working droids bump updatedAt on nearly every refresh, so ordering them by it
+            // reshuffles the list constantly. Their start time never changes.
+            if a.state == .running || a.state == .queued {
+                if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+                return a.id < b.id
+            }
+            if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+            return a.id < b.id
         case .recent: return a.updatedAt > b.updatedAt
         case .oldest: return a.createdAt < b.createdAt
         case .title: return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
