@@ -3,22 +3,55 @@ import SwiftUI
 import AppKit
 import DroidHUDCore
 
+/// A sidebar rather than a TabView: on macOS 26 a TabView's tab bar can't fit seven
+/// labelled tabs in this width and hides all of them behind a ">>" overflow menu.
 struct SettingsView: View {
     @EnvironmentObject var store: HUDStore
+    @State private var pane: Pane? = .general
+
+    enum Pane: String, CaseIterable, Identifiable {
+        case general = "General", apiKeys = "API Keys", hud = "HUD", look = "Look & Sound"
+        case notifications = "Notifications", integrations = "Integrations", advanced = "Advanced"
+        var id: String { rawValue }
+        var icon: String {
+            switch self {
+            case .general: return "gearshape"
+            case .apiKeys: return "key"
+            case .hud: return "rectangle.on.rectangle"
+            case .look: return "paintpalette"
+            case .notifications: return "bell"
+            case .integrations: return "square.grid.2x2"
+            case .advanced: return "slider.horizontal.3"
+            }
+        }
+    }
 
     var body: some View {
-        TabView {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-            APIKeySettings().tabItem { Label("API Keys", systemImage: "key") }
-            HUDSettings().tabItem { Label("HUD", systemImage: "rectangle.on.rectangle") }
-            AppearanceSettings().tabItem { Label("Look & Sound", systemImage: "paintpalette") }
-            NotificationSettingsTab().tabItem { Label("Notifications", systemImage: "bell") }
-            IntegrationsSettings().tabItem { Label("Integrations", systemImage: "square.grid.2x2") }
-            AdvancedSettings().tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
+        HStack(spacing: 0) {
+            List(Pane.allCases, selection: $pane) { p in
+                Label(p.rawValue, systemImage: p.icon).tag(p)
+            }
+            .listStyle(.sidebar)
+            .frame(width: 180)
+            Divider()
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
         }
-        .frame(width: 560, height: 480)
-        .padding()
+        .frame(width: 740, height: 500)
         .hudVisuals()
+    }
+
+    @ViewBuilder private var content: some View {
+        switch pane ?? .general {
+        case .general: GeneralSettings()
+        case .apiKeys: APIKeySettings()
+        case .hud: HUDSettings()
+        case .look: AppearanceSettings()
+        case .notifications: NotificationSettingsTab()
+        case .integrations: IntegrationsSettings()
+        case .advanced: AdvancedSettings()
+        }
     }
 }
 

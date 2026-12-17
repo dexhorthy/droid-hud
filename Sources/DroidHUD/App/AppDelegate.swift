@@ -122,8 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
             let panel = HUDPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380))
             panel.level = .modalPanel
             panel.hidesOnDeactivate = true
-            panel.contentView = NSHostingView(rootView: CommandPaletteView(close: { [weak panel] in panel?.orderOut(nil) })
-                .environmentObject(store))
+            panel.host(CommandPaletteView(close: { [weak panel] in panel?.orderOut(nil) }).environmentObject(store))
             paletteWindow = panel
         }
         guard let panel = paletteWindow else { return }

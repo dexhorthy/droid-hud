@@ -29,6 +29,15 @@ final class HUDPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// Hosts SwiftUI edge to edge. The panel is titled (so it can resize) with a hidden,
+    /// transparent titlebar; left alone, NSHostingView keeps that titlebar's ~28pt as a
+    /// safe area and leaves a see-through strip across the top of the panel.
+    func host<V: View>(_ view: V) {
+        let host = NSHostingView(rootView: view)
+        host.safeAreaRegions = []
+        contentView = host
+    }
 }
 
 @MainActor
@@ -89,7 +98,7 @@ final class HUDPanelController {
         let panel = HUDPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 520))
         let root = HUDRootView(onClose: { [weak self] in self?.store.settings.hudVisible = false })
             .environmentObject(store)
-        panel.contentView = NSHostingView(rootView: root)
+        panel.host(root)
         if !panel.setFrameUsingName(Self.frameName) {
             self.panel = panel
             snap(to: store.settings.hudCorner)
