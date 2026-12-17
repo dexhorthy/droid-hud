@@ -296,9 +296,11 @@ struct KartView: View {
         }
     }
 
-    private func row(_ k: KartLayout.Kart) -> some View {
-        HStack(spacing: 6) {
-            Text(String(format: "P%-2d", k.position)).font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit().fixedSize()
+    private func row(_ s: KartLayout.Standing) -> some View {
+        let k = s.kart
+        return HStack(spacing: 6) {
+            Text(s.label).font(DS.Typeface.micro).foregroundStyle(k.status == .waiting ? p.accent : p.text3).monospacedDigit()
+                .frame(width: 24, alignment: .leading)
             kartIcon(k)
             Text(k.title).font(DS.Typeface.micro).foregroundStyle(p.text2).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
@@ -314,12 +316,7 @@ struct KartView: View {
     }
 
     private func standings(_ race: [KartLayout.Kart], maxRows: Int) -> some View {
-        // Needs-you rows first, then the live race, then finishers; positions stay as raced.
-        let rank: (KartLayout.Kart) -> Int = { k in k.status == .waiting ? 0 : (k.status == .done ? 2 : 1) }
-        let ordered = race.enumerated().sorted { a, b in
-            rank(a.element) != rank(b.element) ? rank(a.element) < rank(b.element) : a.offset < b.offset
-        }.map(\.element)
-        let shown = Array(ordered.prefix(maxRows))
+        let shown = Array(KartLayout.standings(race).prefix(maxRows))
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("STANDINGS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
@@ -328,8 +325,8 @@ struct KartView: View {
             }
             .padding(.bottom, 6)
             Rectangle().fill(p.line).frame(height: DS.Stroke.line)
-            ForEach(shown) { k in
-                row(k).padding(.vertical, sc == .column ? 4 : 5)
+            ForEach(shown, id: \.kart.id) { s in
+                row(s).padding(.vertical, sc == .column ? 4 : 5)
                     .overlay(alignment: .bottom) { Rectangle().fill(p.line).frame(height: DS.Stroke.hairline) }
             }
             if race.count > shown.count {
@@ -367,7 +364,7 @@ struct KartView: View {
     /// A straight drag strip: start on the left, finish on the right, pit box before the start.
     private func strip(_ race: [KartLayout.Kart], byId: [String: ModeDroid]) -> some View {
         let pit = race.filter { $0.status == .waiting }
-        let top3 = race.prefix(3)
+        let top3 = KartLayout.standings(race).filter { $0.kart.status != .waiting }.prefix(3)
         let pitShown = min(pit.count, 5)
         return HStack(spacing: 12) {
             Text("Kart").dsLabel(p.text2).lineLimit(1).fixedSize()
@@ -423,9 +420,10 @@ struct KartView: View {
                 if race.isEmpty {
                     Text("NO KARTS ON TRACK").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
                 }
-                ForEach(Array(top3)) { k in
+                ForEach(Array(top3), id: \.kart.id) { s in
+                    let k = s.kart
                     HStack(spacing: 4) {
-                        Text("P\(k.position)").font(DS.Typeface.micro).foregroundStyle(p.text3)
+                        Text(s.label).font(DS.Typeface.micro).foregroundStyle(p.text3)
                         Text(k.title.count > 12 ? String(k.title.prefix(11)) + "…" : k.title)
                             .font(DS.Typeface.micro).foregroundStyle(p.text2).lineLimit(1)
                         Text(KartLayout.statText(k)).font(DS.Typeface.micro)

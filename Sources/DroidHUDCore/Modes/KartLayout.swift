@@ -189,6 +189,25 @@ public enum KartLayout {
         return Double(h % 360) * .pi / 180
     }
 
+    public struct Standing: Equatable, Sendable {
+        /// "PIT" for karts in the pit box, otherwise "P1", "P2"… counted down the list.
+        public let label: String
+        public let kart: Kart
+    }
+
+    /// Standings rows in display order: karts in the pit first (they need you), then the race by
+    /// position, then finishers. Numbered from the top so P1 is the first numbered row.
+    public static func standings(_ race: [Kart]) -> [Standing] {
+        let rank: (Kart) -> Int = { k in k.status == .waiting ? 0 : (k.status == .done ? 2 : 1) }
+        let ordered = race.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : a.position < b.position }
+        var n = 0
+        return ordered.map { k in
+            if k.status == .waiting { return Standing(label: "PIT", kart: k) }
+            n += 1
+            return Standing(label: "P\(n)", kart: k)
+        }
+    }
+
     /// Right-hand stat in the standings: "62%", "PIT ?", "OFF", "IDLE", "FIN".
     public static func statText(_ k: Kart) -> String {
         switch k.status {

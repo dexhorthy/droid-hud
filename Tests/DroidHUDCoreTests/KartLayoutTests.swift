@@ -102,6 +102,15 @@ final class KartLayoutTests: XCTestCase {
         }
     }
 
+    func testStandingsNumberedFromTheTop() {
+        let race = KartLayout.race([d("w1", .working, p: 0.3), d("w2", .working, p: 0.8), d("fin", .done, ago: 10),
+                                    d("q", .waiting), d("x", .error, p: 0.5)], now: now)
+        let rows = KartLayout.standings(race)
+        XCTAssertEqual(rows.map(\.kart.id), ["q", "w2", "x", "w1", "fin"])
+        XCTAssertEqual(rows.map(\.label), ["PIT", "P1", "P2", "P3", "P4"])
+        XCTAssertTrue(KartLayout.standings([]).isEmpty)
+    }
+
     func testStatText() {
         let race = KartLayout.race([d("a", .working, p: 0.62), d("b", .waiting)], now: now)
         XCTAssertEqual(KartLayout.statText(race[0]), "62%")
