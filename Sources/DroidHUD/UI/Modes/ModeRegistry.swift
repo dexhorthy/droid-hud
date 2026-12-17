@@ -4,6 +4,7 @@ enum ModeRegistry {
         CardsMode.descriptor,
         DotsMode.descriptor,
         ListMode.descriptor,
+        PetsMode.descriptor,
         ScoreboardMode.descriptor,
         StripMode.descriptor,
     ]
