@@ -50,7 +50,7 @@ struct MazeView: View {
             VStack(alignment: .leading, spacing: DS.space(2)) {
                 MazeHUD(ctx: ctx, maze: maze, dense: ctx.sizeClass == .compact, stacked: ctx.sizeClass == .column)
                     .frame(height: hudH, alignment: .top)
-                MazeBoard(ctx: ctx, maze: maze, tile: tile, labels: ctx.sizeClass != .compact)
+                MazeBoard(ctx: ctx, maze: maze, tile: tile, labels: true)
                     .frame(maxWidth: .infinity)
             }
             .padding(pad)
@@ -69,7 +69,7 @@ struct MazeHUD: View {
         let waiting = ctx.droids.filter { $0.status == .waiting }.count
         let size: CGFloat = dense ? 12 : 16
         let row1 = HStack(alignment: .top, spacing: DS.space(dense ? 3 : 5)) {
-            stat("Score", MZ.score(ctx.droids), size)
+            stat("Score", ctx.droids.contains { $0.tokens != nil } ? MZ.score(ctx.droids) : "—", size)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Lives").dsLabel(DS.textFaint, size: 9)
                 MazeLives(lives: MZ.lives(ctx.droids), size: dense ? 7 : 9).frame(height: size + 2)
