@@ -8,6 +8,7 @@ enum ModeRegistry {
         FogOfWarMode.descriptor,
         HighScoresMode.descriptor,
         ListMode.descriptor,
+        MissionControlMode.descriptor,
         OrbitsMode.descriptor,
         PetsMode.descriptor,
         ScoreboardMode.descriptor,
