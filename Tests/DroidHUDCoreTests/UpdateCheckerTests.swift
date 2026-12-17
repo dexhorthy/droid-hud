@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 @testable import DroidHUDCore
 
-private func release(_ tag: String, prerelease: Bool = false, draft: Bool = false, assets: [String] = ["DroidHUD-x.dmg", "DroidHUD-x.zip"]) -> String {
+private func releaseJSON(_ tag: String, prerelease: Bool = false, draft: Bool = false, assets: [String] = ["DroidHUD-x.dmg", "DroidHUD-x.zip"]) -> String {
     let a = assets.map { #"{"name":"\#($0)","size":10,"browser_download_url":"https://github.com/dexhorthy/droid-hud/releases/download/\#(tag)/\#($0)"}"# }
     return ##"{"tag_name":"\##(tag)","name":"Droid HUD \##(tag)","body":"Highlights\n## Added\r\n- Thing one\n\n\n\n- Thing two","html_url":"https://github.com/dexhorthy/droid-hud/releases/tag/\##(tag)","draft":\##(draft),"prerelease":\##(prerelease),"published_at":"2026-12-01T10:00:00Z","assets":[\##(a.joined(separator: ","))]}"##
 }
@@ -30,19 +30,19 @@ final class UpdateCheckerTests: XCTestCase {
     }
 
     func testDecodesReleaseAndPicksDMG() throws {
-        let r = try JSONDecoder().decode(GitHubRelease.self, from: Data(release("v1.2.0").utf8))
+        let r = try JSONDecoder().decode(GitHubRelease.self, from: Data(releaseJSON("v1.2.0").utf8))
         XCTAssertEqual(r.version, AppVersion("1.2.0"))
         XCTAssertEqual(r.preferredDownload?.name, "DroidHUD-x.dmg")
         XCTAssertNotNil(r.publishedAt)
         XCTAssertEqual(r.notesExcerpt(), "Highlights\nAdded\n- Thing one\n\n- Thing two")
         XCTAssertTrue(r.notesExcerpt(limit: 10).hasSuffix("…"))
         XCTAssertLessThanOrEqual(r.notesExcerpt(limit: 10).count, 10)
-        let zipOnly = try JSONDecoder().decode(GitHubRelease.self, from: Data(release("v1.2.0", assets: ["SHA256SUMS.txt", "DroidHUD-1.2.0.zip"]).utf8))
+        let zipOnly = try JSONDecoder().decode(GitHubRelease.self, from: Data(releaseJSON("v1.2.0", assets: ["SHA256SUMS.txt", "DroidHUD-1.2.0.zip"]).utf8))
         XCTAssertEqual(zipOnly.preferredDownload?.name, "DroidHUD-1.2.0.zip")
     }
 
     func testLatestEndpointAndHeaders() async throws {
-        let t = MockTransport { _ in (200, release("v0.2.0"), [:]) }
+        let t = MockTransport { _ in (200, releaseJSON("v0.2.0"), [:]) }
         let result = try await UpdateChecker(currentVersion: "0.1.0", transport: t).check()
         guard case .available(let r, let current) = result else { return XCTFail("\(result)") }
         XCTAssertEqual(r.tagName, "v0.2.0")
@@ -56,7 +56,7 @@ final class UpdateCheckerTests: XCTestCase {
     }
 
     func testUpToDateAndSkipped() async throws {
-        let t = MockTransport { _ in (200, release("v0.2.0"), [:]) }
+        let t = MockTransport { _ in (200, releaseJSON("v0.2.0"), [:]) }
         let same = try await UpdateChecker(currentVersion: "0.2.0", transport: t).check()
         XCTAssertEqual(same, .upToDate(latest: AppVersion("0.2.0"), current: AppVersion("0.2.0")!))
         let newer = try await UpdateChecker(currentVersion: "0.3.0-beta.1", transport: t).check()
@@ -87,7 +87,7 @@ final class UpdateCheckerTests: XCTestCase {
     }
 
     func testPrereleasesOnlyWhenAskedFor() async throws {
-        let list = "[\(release("v0.3.0-beta.1", prerelease: true)),\(release("v0.4.0", draft: true)),\(release("v0.2.0")),\(release("nightly"))]"
+        let list = "[\(releaseJSON("v0.3.0-beta.1", prerelease: true)),\(releaseJSON("v0.4.0", draft: true)),\(releaseJSON("v0.2.0")),\(releaseJSON("nightly"))]"
         let t = MockTransport { _ in (200, list, [:]) }
         let result = try await UpdateChecker(currentVersion: "0.2.0", includePrereleases: true, transport: t).check()
         guard case .available(let r, _) = result else { return XCTFail("\(result)") }
