@@ -90,11 +90,14 @@ public enum RhythmLayout {
     /// at least `gap` of depth from the next so none overlap.
     public static func notes(_ droids: [ModeDroid], now: Date) -> [Note] {
         let waiting = droids.filter { $0.status == .waiting }.sorted { $0.id < $1.id }
-        let done = droids.filter { $0.status == .done }
-            .sorted { ($0.lastActivity ?? .distantPast) > ($1.lastActivity ?? .distantPast) || (($0.lastActivity == $1.lastActivity) && $0.id < $1.id) }
-        let rest = droids.filter { $0.status != .waiting && $0.status != .done }
-            .map { ($0, baseDepth($0, now: now)) }
-            .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : $0.0.id < $1.0.id }
+        let done: [ModeDroid] = droids.filter { $0.status == .done }.sorted { a, b in
+            let ta = a.lastActivity ?? .distantPast, tb = b.lastActivity ?? .distantPast
+            return ta != tb ? ta > tb : a.id < b.id
+        }
+        let others: [ModeDroid] = droids.filter { $0.status != .waiting && $0.status != .done }
+        let rest: [(ModeDroid, Double)] = others.map { ($0, baseDepth($0, now: now)) }.sorted { a, b in
+            a.1 != b.1 ? a.1 < b.1 : a.0.id < b.0.id
+        }
 
         var out: [Note] = waiting.enumerated().map { i, d in
             Note(id: d.id, status: d.status, depth: 0, slot: slotOrder(i), perfect: false)
