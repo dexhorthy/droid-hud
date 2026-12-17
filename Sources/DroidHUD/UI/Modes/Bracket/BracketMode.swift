@@ -10,6 +10,7 @@ enum BracketMode {
 }
 
 struct BracketView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -45,7 +46,7 @@ struct BracketView: View {
                 winners(board, droids: droids)
                 if board.summary != .zero { summary(board).place(board.summary) }
                 if ctx.droids.isEmpty && board.arrangement != .strip {
-                    Text("No droids entered").dsLabel(DS.textFaint, size: 9)
+                    Text("No droids entered").dsLabel(palette.faint, size: 9, in: palette)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
@@ -62,40 +63,40 @@ struct BracketView: View {
                 p.move(to: s.from)
                 p.addLine(to: s.to)
             }
-            gc.stroke(p, with: .color(DS.line), lineWidth: DS.Stroke.line)
+            gc.stroke(p, with: .color(palette.line), lineWidth: DS.Stroke.line)
         }
         .allowsHitTesting(false)
     }
 
     private func roundHeader(_ r: BracketRound, short: Bool) -> some View {
         HStack(spacing: 4) {
-            Text(short ? r.shortName : r.name).dsLabel(DS.textDim, size: 9)
-            Text("\(r.droids)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+            Text(short ? r.shortName : r.name).dsLabel(palette.text2, size: 9, in: palette)
+            Text("\(r.droids)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
             Spacer(minLength: 0)
-            if r.awaitingRef > 0 { Text("Ref \(r.awaitingRef)").dsLabel(DS.accent, size: 8) }
+            if r.awaitingRef > 0 { Text("Ref \(r.awaitingRef)").dsLabel(palette.accent, size: 8, in: palette) }
         }
         .lineLimit(1)
     }
 
     private func moreLabel(_ n: Int, matches: Bool) -> some View {
-        Text(matches ? "+\(n) matches" : "+\(n)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+        Text(matches ? "+\(n) matches" : "+\(n)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: matches ? .leading : .center)
             .padding(.leading, matches ? 4 : 0)
     }
 
     private func barColor(_ s: ModeStatus) -> Color {
         switch s {
-        case .waiting: return DS.accent
-        case .working, .error: return DS.status(s)
-        default: return DS.textFaint
+        case .waiting: return palette.accent
+        case .working, .error: return palette.status(s)
+        default: return palette.faint
         }
     }
 
     private func score(_ d: ModeDroid) -> (String, Color) {
         switch d.status {
-        case .waiting: return ("REF", DS.accent)
-        case .error: return ("DQ", DS.status(.error))
-        default: return (d.progress.map { "\(Int(($0 * 100).rounded()))" } ?? "–", DS.textFaint)
+        case .waiting: return ("REF", palette.accent)
+        case .error: return ("DQ", palette.status(.error))
+        default: return (d.progress.map { "\(Int(($0 * 100).rounded()))" } ?? "–", palette.faint)
         }
     }
 
@@ -105,13 +106,13 @@ struct BracketView: View {
         return Button { ctx.open(d.id) } label: {
             HStack(spacing: 5) {
                 Rectangle().fill(barColor(d.status)).frame(width: 2)
-                Text(d.title).font(DS.sans(size)).lineLimit(1).truncationMode(.middle)
-                    .foregroundStyle(d.status == .idle ? DS.textDim : DS.text)
+                Text(d.title).font(palette.sans(size)).lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(d.status == .idle ? palette.text2 : palette.text)
                 Spacer(minLength: 0)
-                Text(s).font(DS.mono(8)).monospacedDigit().foregroundStyle(c)
+                Text(s).font(palette.mono(8)).monospacedDigit().foregroundStyle(c)
             }
             .padding(.horizontal, 4).padding(.vertical, 2)
-            .background(isHover ? DS.text.opacity(0.06) : .clear)
+            .background(isHover ? palette.text.opacity(0.06) : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -127,13 +128,13 @@ struct BracketView: View {
         return VStack(spacing: 0) {
             ForEach(members, id: \.id) { d in row(d, size: chip ? 11 : 10).frame(maxHeight: .infinity) }
             if members.count == 1 {
-                Text("bye").font(DS.mono(8)).foregroundStyle(DS.textFaint)
+                Text("bye").font(palette.mono(8)).foregroundStyle(palette.faint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).padding(.leading, 11)
             }
         }
-        .background(DS.surface, in: shape)
-        .overlay(shape.strokeBorder(m.awaitingRef ? DS.accent : DS.lineStrong, lineWidth: DS.Stroke.line))
-        .overlay(alignment: .center) { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline).padding(.horizontal, 4) }
+        .background(palette.surface, in: shape)
+        .overlay(shape.strokeBorder(m.awaitingRef ? palette.accent : palette.lineStrong, lineWidth: DS.Stroke.line))
+        .overlay(alignment: .center) { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline).padding(.horizontal, 4) }
         .clipShape(shape)
     }
 
@@ -143,18 +144,18 @@ struct BracketView: View {
         case .bracket where board.winnersInFooter:
             let names = board.winners.prefix(6).compactMap { droids[$0]?.title }.joined(separator: " · ")
             HStack(spacing: 6) {
-                Text("Winners").dsLabel(DS.textDim, size: 9)
-                Text("\(board.winners.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
-                Text(names).font(DS.sans(10)).foregroundStyle(DS.textFaint).truncationMode(.tail)
+                Text("Winners").dsLabel(palette.text2, size: 9, in: palette)
+                Text("\(board.winners.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
+                Text(names).font(palette.sans(10)).foregroundStyle(palette.faint).truncationMode(.tail)
                 Spacer(minLength: 0)
             }
             .lineLimit(1)
-            .overlay(alignment: .top) { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline).offset(y: -4) }
+            .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline).offset(y: -4) }
             .place(board.winnersHeader)
         case .bracket, .ladder:
             HStack(spacing: 4) {
-                Text("Winners").dsLabel(DS.textDim, size: 9)
-                Text("\(board.winners.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text("Winners").dsLabel(palette.text2, size: 9, in: palette)
+                Text("\(board.winners.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                 Spacer(minLength: 0)
             }
             .place(board.winnersHeader)
@@ -162,14 +163,14 @@ struct BracketView: View {
                 if let d = droids[board.winners[i]] {
                     Button { ctx.open(d.id) } label: {
                         HStack(spacing: 5) {
-                            Text("W").font(DS.mono(8)).foregroundStyle(DS.textFaint)
-                            Text(d.title).font(DS.sans(10)).foregroundStyle(hovered == d.id ? DS.text : DS.textDim)
+                            Text("W").font(palette.mono(8)).foregroundStyle(palette.faint)
+                            Text(d.title).font(palette.sans(10)).foregroundStyle(hovered == d.id ? palette.text : palette.text2)
                                 .lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 4)
                         .frame(maxHeight: .infinity)
-                        .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline) }
+                        .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline) }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -181,7 +182,7 @@ struct BracketView: View {
                 }
             }
             if board.winnersMore != .zero {
-                Text("+\(board.winnersHidden)").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                Text("+\(board.winnersHidden)").font(palette.mono(9)).foregroundStyle(palette.faint)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 4)
                     .place(board.winnersMore)
             }
@@ -190,26 +191,26 @@ struct BracketView: View {
             HStack(spacing: 8) {
                 ForEach(board.rounds, id: \.index) { r in
                     HStack(spacing: 3) {
-                        Text(r.shortName).dsLabel(r.index == board.current ? DS.text : DS.textFaint, size: 8)
-                        Text("\(r.droids)").font(DS.mono(8)).monospacedDigit()
-                            .foregroundStyle(r.awaitingRef > 0 ? DS.accent : DS.textFaint)
+                        Text(r.shortName).dsLabel(r.index == board.current ? palette.text : palette.faint, size: 8, in: palette)
+                        Text("\(r.droids)").font(palette.mono(8)).monospacedDigit()
+                            .foregroundStyle(r.awaitingRef > 0 ? palette.accent : palette.faint)
                     }
                 }
                 Spacer(minLength: 0)
-                Text("W \(board.winners.count)").dsLabel(DS.textDim, size: 8)
+                Text("W \(board.winners.count)").dsLabel(palette.text2, size: 8, in: palette)
             }
             .lineLimit(1)
             .place(board.winnersHeader)
         case .strip:
             let latest = board.winners.first.flatMap { droids[$0] }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Winners \(board.winners.count)").dsLabel(DS.textDim, size: 9)
-                Text(latest?.title ?? "–").font(DS.sans(10)).foregroundStyle(DS.textFaint)
+                Text("Winners \(board.winners.count)").dsLabel(palette.text2, size: 9, in: palette)
+                Text(latest?.title ?? "–").font(palette.sans(10)).foregroundStyle(palette.faint)
                     .lineLimit(2).truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.leading, 8)
-            .overlay(alignment: .leading) { Rectangle().fill(DS.line).frame(width: DS.Stroke.line) }
+            .overlay(alignment: .leading) { Rectangle().fill(palette.line).frame(width: DS.Stroke.line) }
             .place(board.winnersHeader)
         }
     }
@@ -218,19 +219,19 @@ struct BracketView: View {
         let r = board.rounds[board.current]
         let strip = board.arrangement == .strip
         let stats = Text(strip ? "\(r.droids) droids · \(r.matchCount) matches" : "\(r.matchCount) matches")
-            .font(DS.mono(9)).foregroundStyle(DS.textFaint)
-        let ref = Text(strip ? "\(r.awaitingRef) awaiting ref" : "Ref \(r.awaitingRef)").dsLabel(DS.accent, size: 8)
+            .font(palette.mono(9)).foregroundStyle(palette.faint)
+        let ref = Text(strip ? "\(r.awaitingRef) awaiting ref" : "Ref \(r.awaitingRef)").dsLabel(palette.accent, size: 8, in: palette)
         return Group {
             if board.arrangement == .strip {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(r.name).dsLabel(DS.text, size: 10)
+                    Text(r.name).dsLabel(palette.text, size: 10, in: palette)
                     stats
                     if r.awaitingRef > 0 { ref }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 6) {
-                    Text(r.name).dsLabel(DS.text, size: 9).layoutPriority(1)
+                    Text(r.name).dsLabel(palette.text, size: 9, in: palette).layoutPriority(1)
                     stats
                     Spacer(minLength: 0)
                     if r.awaitingRef > 0 { ref }
@@ -254,3 +255,4 @@ private extension View {
 #Preview("Bracket · large") { BracketView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Bracket · 60") { BracketView(ctx: .demo(.large, droids: ModeDroid.demo(count: 60))).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Bracket · empty") { BracketView(ctx: .demo(.regular, droids: [])).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Bracket · regular · light") { BracketView(ctx: .demo(.regular, palette: .light)).frame(width: 420, height: 520).background(DS.Palette.light.bg) }
