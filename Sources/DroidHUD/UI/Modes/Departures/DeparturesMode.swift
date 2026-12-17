@@ -66,6 +66,7 @@ struct DeparturesStripGeometry {
 // MARK: - Root view
 
 struct DeparturesView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     @State private var memory = SplitFlapMemory()
@@ -84,7 +85,7 @@ struct DeparturesView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(palette.bg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -127,7 +128,7 @@ struct DeparturesView: View {
             DeparturesHeader(flights: inputs.count, gateCalls: waiting, pages: pages,
                              narrow: ctx.size.width < 300)
                 .frame(height: headerH)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             DeparturesCanvas(inputs: inputs, help: help, metrics: metrics, strip: false,
                              reduceMotion: ctx.reduceMotion, memory: memory, revision: revision,
                              hoverID: $hoverID, open: ctx.open)
@@ -149,7 +150,7 @@ struct DeparturesView: View {
                 DeparturesStripPanel(flights: inputs.count, gateCalls: waiting, pages: pages,
                                      tall: ctx.size.height >= 84)
                     .frame(width: panelW)
-                Rectangle().fill(DS.line).frame(width: DS.hairline)
+                Rectangle().fill(palette.line).frame(width: DS.hairline)
             }
             DeparturesCanvas(inputs: inputs, help: help, metrics: metrics, strip: true,
                              reduceMotion: ctx.reduceMotion, memory: memory, revision: revision,
@@ -194,6 +195,7 @@ struct DeparturesSchedule: TimelineSchedule {
 
 /// The flap grid for both the board and the strip, drawn in one Canvas.
 struct DeparturesCanvas: View {
+    @Environment(\.modePalette) private var palette
     let inputs: [DepartureInput]
     let help: [String: String]
     let metrics: DeparturesMetrics
@@ -272,19 +274,19 @@ struct DeparturesCanvas: View {
         let all = rows(now: now)
         let slots = pageRows(all, perPage: geo.rowsPerPage, now: now)
         let phase = Int((now.timeIntervalSince1970 / DeparturesBoard.pagePeriod).rounded(.down))
-        var glyphs = FlapGlyphCache(font: DS.mono(metrics.font))
+        var glyphs = FlapGlyphCache(font: palette.mono(metrics.font))
 
         for col in columns {
             let label = Self.heading(col)
-            let headingFont = DS.mono(9)
+            let headingFont = palette.mono(9)
             let x = geo.cellX(col.start)
-            gc.draw(Text(label).font(headingFont).tracking(1.2).foregroundColor(DS.textFaint),
+            gc.draw(Text(label).font(headingFont).tracking(1.2).foregroundColor(palette.faint),
                     at: CGPoint(x: x + 1, y: geo.headingsH / 2 + 1), anchor: .leading)
         }
 
         if all.isEmpty {
             let y = geo.rowY(0)
-            gc.draw(Text("NO SCHEDULED DEPARTURES").font(DS.mono(10)).tracking(1.4).foregroundColor(DS.textFaint),
+            gc.draw(Text("NO SCHEDULED DEPARTURES").font(palette.mono(10)).tracking(1.4).foregroundColor(palette.faint),
                     at: CGPoint(x: geo.charsX, y: y + metrics.cellH / 2), anchor: .leading)
         }
 
@@ -294,12 +296,12 @@ struct DeparturesCanvas: View {
             if let row, row.id == hoverID {
                 let r = CGRect(x: geo.pad - 4, y: y - metrics.rowGap / 2, width: size.width - geo.pad * 2 + 8,
                                height: metrics.pitch)
-                gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(DS.surface2))
+                gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(palette.hover))
             }
             if let row {
                 let d: CGFloat = 6
                 gc.fill(Path(ellipseIn: CGRect(x: geo.pad + 1, y: y + metrics.cellH / 2 - d / 2, width: d, height: d)),
-                        with: .color(DS.status(ModeStatus(rawValue: row.status.rawValue) ?? .idle)))
+                        with: .color(palette.status(ModeStatus(rawValue: row.status.rawValue) ?? .idle)))
             }
             if all.isEmpty && slot == 0 { continue }
             for col in columns {
@@ -308,8 +310,8 @@ struct DeparturesCanvas: View {
                 let text = row.map { Self.text(for: col, row: $0, phase: phase) }
                     ?? String(repeating: " ", count: col.width)
                 memory.set(key, text, now: now, animate: !reduceMotion)
-                let color = row.map { Self.color(for: col.column, row: $0) } ?? DS.text
-                let tile = row == nil ? DS.sunken : DS.surface
+                let color = row.map { Self.color(for: col.column, row: $0, palette) } ?? palette.text
+                let tile = row == nil ? palette.sunken : palette.surface
                 drawCells(memory.glyphs(key, now: now), in: &gc, x: geo.cellX(col.start), y: y,
                           tile: tile, color: color, glyphs: &glyphs)
             }
@@ -323,9 +325,9 @@ struct DeparturesCanvas: View {
         let geo = DeparturesStripGeometry(metrics: metrics, size: size)
         let layout = geo.layout
         let all = rows(now: now)
-        var glyphs = FlapGlyphCache(font: DS.mono(metrics.font))
+        var glyphs = FlapGlyphCache(font: palette.mono(metrics.font))
         if all.isEmpty {
-            gc.draw(Text("NO SCHEDULED DEPARTURES").font(DS.mono(10)).tracking(1.4).foregroundColor(DS.textFaint),
+            gc.draw(Text("NO SCHEDULED DEPARTURES").font(palette.mono(10)).tracking(1.4).foregroundColor(palette.faint),
                     at: CGPoint(x: geo.pad, y: size.height / 2), anchor: .leading)
             return
         }
@@ -338,7 +340,7 @@ struct DeparturesCanvas: View {
             if let row, row.id == hoverID {
                 let r = CGRect(x: geo.cellX(start) - 4, y: y - 4,
                                width: CGFloat(layout.segmentWidth) * metrics.cellW + 7, height: metrics.cellH + 10)
-                gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(DS.surface2))
+                gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(palette.hover))
             }
             if layout.showTime {
                 let timeKey = "s\(i).t"
@@ -346,16 +348,16 @@ struct DeparturesCanvas: View {
                 let time = row.map { DeparturesBoard.fit($0.time, 5) } ?? String(repeating: " ", count: 5)
                 memory.set(timeKey, time, now: now, animate: !reduceMotion)
                 drawCells(memory.glyphs(timeKey, now: now), in: &gc, x: geo.cellX(start), y: y,
-                          tile: row == nil ? DS.sunken : DS.surface, color: DS.textDim, glyphs: &glyphs)
+                          tile: row == nil ? palette.sunken : palette.surface, color: palette.text2, glyphs: &glyphs)
             }
             let destKey = "s\(i).d"
             keys.insert(destKey)
             let dest = row.map { DeparturesBoard.fit($0.destination, layout.destinationWidth) }
                 ?? String(repeating: " ", count: layout.destinationWidth)
             memory.set(destKey, dest, now: now, animate: !reduceMotion)
-            let destColor = row.map { $0.status == .done ? DS.textDim : DS.text } ?? DS.text
+            let destColor = row.map { $0.status == .done ? palette.text2 : palette.text } ?? palette.text
             drawCells(memory.glyphs(destKey, now: now), in: &gc, x: geo.cellX(start + layout.destinationStart), y: y,
-                      tile: row == nil ? DS.sunken : DS.surface, color: destColor, glyphs: &glyphs)
+                      tile: row == nil ? palette.sunken : palette.surface, color: destColor, glyphs: &glyphs)
 
             let statusKey = "s\(i).s"
             keys.insert(statusKey)
@@ -363,13 +365,13 @@ struct DeparturesCanvas: View {
                 ?? String(repeating: " ", count: layout.statusWidth)
             memory.set(statusKey, status, now: now, animate: !reduceMotion)
             let statusX = geo.cellX(start + layout.statusStart)
-            let statusColor = row.map { Self.color(for: .status, row: $0) } ?? DS.text
+            let statusColor = row.map { Self.color(for: .status, row: $0, palette) } ?? palette.text
             drawCells(memory.glyphs(statusKey, now: now), in: &gc, x: statusX, y: y,
-                      tile: row == nil ? DS.sunken : DS.surface, color: statusColor, glyphs: &glyphs)
+                      tile: row == nil ? palette.sunken : palette.surface, color: statusColor, glyphs: &glyphs)
             if let row {
                 let bar = CGRect(x: statusX, y: y + metrics.cellH + 2,
                                  width: CGFloat(layout.statusWidth) * metrics.cellW - 1, height: 2)
-                gc.fill(Path(bar), with: .color(DS.status(ModeStatus(rawValue: row.status.rawValue) ?? .idle)))
+                gc.fill(Path(bar), with: .color(palette.status(ModeStatus(rawValue: row.status.rawValue) ?? .idle)))
             }
         }
         memory.retain(keys)
@@ -383,7 +385,7 @@ struct DeparturesCanvas: View {
         let h = metrics.cellH
         for (i, g) in cells.enumerated() {
             let rect = CGRect(x: x + CGFloat(i) * metrics.cellW, y: y, width: w, height: h)
-            FlapCell.draw(g, in: &gc, rect: rect, tile: tile, color: color, glyphs: &glyphs)
+            FlapCell.draw(g, in: &gc, rect: rect, tile: tile, color: color, palette: palette, glyphs: &glyphs)
         }
     }
 
@@ -414,12 +416,12 @@ struct DeparturesCanvas: View {
         }
     }
 
-    static func color(for column: DepartureColumn, row: DepartureRow) -> Color {
-        if column == .status && row.status == .waiting { return DS.accent }
-        if row.status == .done { return DS.textDim }
+    static func color(for column: DepartureColumn, row: DepartureRow, _ palette: DS.Palette) -> Color {
+        if column == .status && row.status == .waiting { return palette.accent }
+        if row.status == .done { return palette.text2 }
         switch column {
-        case .time, .flight, .gate, .remark: return DS.textDim
-        case .destination, .status: return DS.text
+        case .time, .flight, .gate, .remark: return palette.text2
+        case .destination, .status: return palette.text
         }
     }
 }
@@ -445,7 +447,7 @@ struct FlapGlyphCache {
 /// One split-flap unit: a flat tile split by a hairline, with the falling half drawn squashed while it turns.
 enum FlapCell {
     static func draw(_ g: FlapGlyph, in gc: inout GraphicsContext, rect: CGRect, tile: Color, color: Color,
-                     glyphs: inout FlapGlyphCache) {
+                     palette: DS.Palette, glyphs: inout FlapGlyphCache) {
         gc.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(tile))
         let mid = rect.midY
         let top = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: mid - rect.minY)
@@ -459,16 +461,16 @@ enum FlapCell {
             if g.phase < 0.5 {
                 let s = CGFloat(1 - g.phase * 2)
                 let flap = CGRect(x: top.minX, y: mid - top.height * s, width: top.width, height: top.height * s)
-                gc.fill(Path(flap), with: .color(DS.surface2))
+                gc.fill(Path(flap), with: .color(palette.hover))
                 glyph(g.current, in: gc, rect: rect, color: color, clip: flap, scaleY: s, glyphs: &glyphs)
             } else {
                 let s = CGFloat(g.phase * 2 - 1)
                 let flap = CGRect(x: bottom.minX, y: mid, width: bottom.width, height: bottom.height * s)
-                gc.fill(Path(flap), with: .color(DS.surface2))
+                gc.fill(Path(flap), with: .color(palette.hover))
                 glyph(g.next, in: gc, rect: rect, color: color, clip: flap, scaleY: s, glyphs: &glyphs)
             }
         }
-        gc.fill(Path(CGRect(x: rect.minX, y: mid - 0.5, width: rect.width, height: 1)), with: .color(DS.bg))
+        gc.fill(Path(CGRect(x: rect.minX, y: mid - 0.5, width: rect.width, height: 1)), with: .color(palette.bg))
     }
 
     private static func glyph(_ ch: Character, in gc: GraphicsContext, rect: CGRect, color: Color,
@@ -489,6 +491,7 @@ enum FlapCell {
 // MARK: - Header and panel
 
 struct DeparturesHeader: View {
+    @Environment(\.modePalette) private var palette
     let flights: Int
     let gateCalls: Int
     let pages: Int
@@ -496,11 +499,11 @@ struct DeparturesHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "airplane.departure").font(.system(size: 10)).foregroundStyle(DS.textDim)
-            Text("DEPARTURES").dsLabel(DS.textDim).lineLimit(1).truncationMode(.tail)
+            Image(systemName: "airplane.departure").font(.system(size: 10)).foregroundStyle(palette.text2)
+            Text("DEPARTURES").dsLabel(palette.text2, in: palette).lineLimit(1).truncationMode(.tail)
             if gateCalls > 0 {
                 Text(narrow ? "\(gateCalls) CALL" : "\(gateCalls) GATE CALL\(gateCalls == 1 ? "" : "S")")
-                    .dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1)
+                    .dsLabel(palette.accent, size: 9, in: palette).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 4)
             DeparturesClock(pages: pages, showPage: true)
@@ -511,6 +514,7 @@ struct DeparturesHeader: View {
 
 /// The station clock and page counter. Both change only on page boundaries.
 struct DeparturesClock: View {
+    @Environment(\.modePalette) private var palette
     let pages: Int
     let showPage: Bool
 
@@ -519,10 +523,10 @@ struct DeparturesClock: View {
             HStack(spacing: 8) {
                 if showPage && pages > 1 {
                     let page = DeparturesBoard.page(at: tl.date.addingTimeInterval(0.01), pages: pages)
-                    Text("\(page + 1)/\(pages)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                    Text("\(page + 1)/\(pages)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                         .lineLimit(1)
                 }
-                Text(DeparturesBoard.clock(tl.date)).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
+                Text(DeparturesBoard.clock(tl.date)).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text)
                     .lineLimit(1)
             }
         }
@@ -530,6 +534,7 @@ struct DeparturesClock: View {
 }
 
 struct DeparturesStripPanel: View {
+    @Environment(\.modePalette) private var palette
     let flights: Int
     let gateCalls: Int
     let pages: Int
@@ -538,8 +543,8 @@ struct DeparturesStripPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: tall ? 4 : 2) {
             HStack(spacing: 6) {
-                Image(systemName: "airplane.departure").font(.system(size: 9)).foregroundStyle(DS.textDim)
-                Text("DEPARTURES").dsLabel(DS.textDim, size: 9).lineLimit(1)
+                Image(systemName: "airplane.departure").font(.system(size: 9)).foregroundStyle(palette.text2)
+                Text("DEPARTURES").dsLabel(palette.text2, size: 9, in: palette).lineLimit(1)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -558,14 +563,14 @@ struct DeparturesStripPanel: View {
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 
     @ViewBuilder private var countLabel: some View {
         if gateCalls > 0 {
-            Text("\(gateCalls) CALL").dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1).fixedSize()
+            Text("\(gateCalls) CALL").dsLabel(palette.accent, size: 9, in: palette).monospacedDigit().lineLimit(1).fixedSize()
         } else {
-            Text("\(flights) FLT").dsLabel(DS.textFaint, size: 9).monospacedDigit().lineLimit(1).fixedSize()
+            Text("\(flights) FLT").dsLabel(palette.faint, size: 9, in: palette).monospacedDigit().lineLimit(1).fixedSize()
         }
     }
 }

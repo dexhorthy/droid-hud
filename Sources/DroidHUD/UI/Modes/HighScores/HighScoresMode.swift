@@ -25,6 +25,7 @@ extension HighScoresLayout.Row {
 // MARK: - Root
 
 struct HighScoresView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     @State private var picked: HighScoresLayout.Metric?
 
@@ -49,7 +50,7 @@ struct HighScoresView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(palette.bg)
     }
 
     private func board(rows: [HighScoresLayout.Row], metric: HighScoresLayout.Metric,
@@ -60,7 +61,7 @@ struct HighScoresView: View {
         return VStack(spacing: 0) {
             if size == .compact {
                 HStack(spacing: DS.space(2)) {
-                    Text("HIGH SCORES").dsLabel(DS.text, size: 10).lineLimit(1)
+                    Text("HIGH SCORES").dsLabel(palette.text, size: 10, in: palette).lineLimit(1)
                     Spacer(minLength: DS.space(1))
                     HighScoresMetricButton(metric: metric) { picked = metric.next }
                 }
@@ -68,7 +69,7 @@ struct HighScoresView: View {
                 .frame(height: 34)
             } else {
                 VStack(spacing: DS.space(2) + 2) {
-                    HighScoresPixelText(text: "HIGH SCORES", pitch: pitch, color: DS.text)
+                    HighScoresPixelText(text: "HIGH SCORES", pitch: pitch, color: palette.text)
                     HighScoresMetricTabs(metric: metric) { picked = $0 }
                 }
                 .frame(maxWidth: .infinity)
@@ -84,7 +85,7 @@ struct HighScoresView: View {
         }
     }
 
-    private var hairline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hairline: some View { Rectangle().fill(palette.line).frame(height: DS.hairline) }
 }
 
 // MARK: - Header
@@ -111,6 +112,7 @@ struct HighScoresPixelText: View {
 }
 
 struct HighScoresMetricTabs: View {
+    @Environment(\.modePalette) private var palette
     let metric: HighScoresLayout.Metric
     let select: (HighScoresLayout.Metric) -> Void
 
@@ -118,11 +120,11 @@ struct HighScoresMetricTabs: View {
         HStack(spacing: DS.space(4)) {
             ForEach(HighScoresLayout.Metric.allCases, id: \.self) { m in
                 let on = m == metric
-                Text(m.label).dsLabel(on ? DS.text : DS.textFaint, size: 9)
+                Text(m.label).dsLabel(on ? palette.text : palette.faint, size: 9, in: palette)
                     .lineLimit(1)
                     .padding(.bottom, 3)
                     .overlay(alignment: .bottom) {
-                        if on { Rectangle().fill(DS.text).frame(height: DS.hairline) }
+                        if on { Rectangle().fill(palette.text).frame(height: DS.hairline) }
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { select(m) }
@@ -133,11 +135,12 @@ struct HighScoresMetricTabs: View {
 }
 
 struct HighScoresMetricButton: View {
+    @Environment(\.modePalette) private var palette
     let metric: HighScoresLayout.Metric
     let next: () -> Void
 
     var body: some View {
-        Text("BY \(metric.label)").dsLabel(DS.textDim, size: 9)
+        Text("BY \(metric.label)").dsLabel(palette.text2, size: 9, in: palette)
             .lineLimit(1).fixedSize()
             .contentShape(Rectangle())
             .onTapGesture(perform: next)
@@ -148,6 +151,7 @@ struct HighScoresMetricButton: View {
 // MARK: - Table
 
 struct HighScoresTable: View {
+    @Environment(\.modePalette) private var palette
     let rows: [HighScoresLayout.Row]
     let metric: HighScoresLayout.Metric
     let ctx: ModeContext
@@ -197,7 +201,7 @@ struct HighScoresTable: View {
                 }
             }
             if last && fit.overflow > 0 && !rows.isEmpty {
-                Text("+\(fit.overflow) MORE").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text("+\(fit.overflow) MORE").dsLabel(palette.faint, size: 9, in: palette).monospacedDigit()
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, showRank ? 44 : 14)
@@ -215,25 +219,27 @@ enum HighScoresColumns {
 }
 
 struct HighScoresHeading: View {
+    @Environment(\.modePalette) private var palette
     let showTitle: Bool
     let showRank: Bool
 
     var body: some View {
         HStack(spacing: HighScoresColumns.gap) {
             if showRank {
-                Text("RANK").dsLabel(DS.textFaint, size: 8).frame(width: HighScoresColumns.rank, alignment: .leading)
+                Text("RANK").dsLabel(palette.faint, size: 8, in: palette).frame(width: HighScoresColumns.rank, alignment: .leading)
             }
-            Text("NAME").dsLabel(DS.textFaint, size: 8).padding(.leading, 14)
+            Text("NAME").dsLabel(palette.faint, size: 8, in: palette).padding(.leading, 14)
             Spacer(minLength: 0)
-            Text("SCORE").dsLabel(DS.textFaint, size: 8)
+            Text("SCORE").dsLabel(palette.faint, size: 8, in: palette)
         }
         .lineLimit(1)
         .padding(.horizontal, DS.space(1))
-        .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.hairline) }
     }
 }
 
 struct HighScoresRowView: View {
+    @Environment(\.modePalette) private var palette
     let row: HighScoresLayout.Row
     let metric: HighScoresLayout.Metric
     let ctx: ModeContext
@@ -245,26 +251,26 @@ struct HighScoresRowView: View {
         let top = row.rank == 1 && row.score != nil
         HStack(spacing: HighScoresColumns.gap) {
             if showRank {
-                Text(HS.ordinal(row.rank)).font(DS.mono(11)).monospacedDigit()
-                    .foregroundStyle(top ? DS.text : DS.textDim)
+                Text(HS.ordinal(row.rank)).font(palette.mono(11)).monospacedDigit()
+                    .foregroundStyle(top ? palette.text : palette.text2)
                     .lineLimit(1)
                     .frame(width: HighScoresColumns.rank, alignment: .leading)
             }
-            Circle().fill(DS.status(row.entry.status.mode)).frame(width: 6, height: 6)
-            Text(row.initials).font(DS.mono(13)).tracking(2).foregroundStyle(DS.text)
+            Circle().fill(palette.status(row.entry.status.mode)).frame(width: 6, height: 6)
+            Text(row.initials).font(palette.mono(13)).tracking(2).foregroundStyle(palette.text)
                 .lineLimit(1).fixedSize()
             if showTitle {
-                Text(row.entry.title).font(DS.sans(12)).foregroundStyle(DS.textDim)
+                Text(row.entry.title).font(palette.sans(12)).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: DS.space(1))
-            Text(HS.scoreText(row.score, metric: metric)).font(DS.mono(12)).monospacedDigit()
-                .foregroundStyle(row.score == nil ? DS.textFaint : (top ? DS.text : DS.textDim))
+            Text(HS.scoreText(row.score, metric: metric)).font(palette.mono(12)).monospacedDigit()
+                .foregroundStyle(row.score == nil ? palette.faint : (top ? palette.text : palette.text2))
                 .lineLimit(1).fixedSize()
         }
         .padding(.horizontal, DS.space(1))
         .frame(maxHeight: .infinity)
-        .background(hovered ? DS.surface2 : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+        .background(hovered ? palette.hover : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { ctx.open(row.entry.id) }
@@ -276,6 +282,7 @@ struct HighScoresRowView: View {
 
 /// An unclaimed slot on an empty table.
 struct HighScoresBlankRow: View {
+    @Environment(\.modePalette) private var palette
     let rank: Int
     let metric: HighScoresLayout.Metric
     let showRank: Bool
@@ -283,13 +290,13 @@ struct HighScoresBlankRow: View {
     var body: some View {
         HStack(spacing: HighScoresColumns.gap) {
             if showRank {
-                Text(HS.ordinal(rank)).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text(HS.ordinal(rank)).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.faint)
                     .frame(width: HighScoresColumns.rank, alignment: .leading)
             }
-            Circle().strokeBorder(DS.textFaint, lineWidth: DS.hairline).frame(width: 6, height: 6)
-            Text("---").font(DS.mono(13)).tracking(2).foregroundStyle(DS.textFaint)
+            Circle().strokeBorder(palette.faint, lineWidth: DS.hairline).frame(width: 6, height: 6)
+            Text("---").font(palette.mono(13)).tracking(2).foregroundStyle(palette.faint)
             Spacer(minLength: DS.space(1))
-            Text(HS.scoreText(nil, metric: metric)).font(DS.mono(12)).foregroundStyle(DS.textFaint)
+            Text(HS.scoreText(nil, metric: metric)).font(palette.mono(12)).foregroundStyle(palette.faint)
         }
         .lineLimit(1)
         .padding(.horizontal, DS.space(1))
@@ -301,6 +308,7 @@ struct HighScoresBlankRow: View {
 
 /// INSERT COIN when nobody is playing; orange credits when droids are waiting on you.
 struct HighScoresCreditLine: View {
+    @Environment(\.modePalette) private var palette
     let credit: HighScoresLayout.Credit
     let rows: [HighScoresLayout.Row]
     let ctx: ModeContext
@@ -311,12 +319,12 @@ struct HighScoresCreditLine: View {
         HStack(spacing: DS.space(2)) {
             switch credit {
             case .needsYou:
-                Circle().fill(DS.accent).frame(width: 6, height: 6)
-                Text(credit.text).dsLabel(DS.accent, size: size)
+                Circle().fill(palette.accent).frame(width: 6, height: 6)
+                Text(credit.text).dsLabel(palette.accent, size: size, in: palette)
             case .playing:
-                Text(credit.text).dsLabel(DS.textDim, size: size)
+                Text(credit.text).dsLabel(palette.text2, size: size, in: palette)
             case .insertCoin:
-                Text(credit.text).dsLabel(DS.text, size: size)
+                Text(credit.text).dsLabel(palette.text, size: size, in: palette)
             }
         }
         .lineLimit(1).truncationMode(.tail)
@@ -332,6 +340,7 @@ struct HighScoresCreditLine: View {
 
 /// The top ten on one line: it scrolls slowly when it doesn't fit, and stops under the pointer.
 struct HighScoresStrip: View {
+    @Environment(\.modePalette) private var palette
     let rows: [HighScoresLayout.Row]
     let metric: HighScoresLayout.Metric
     let credit: HighScoresLayout.Credit
@@ -342,7 +351,7 @@ struct HighScoresStrip: View {
         let tall = ctx.size.height >= 90
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("HIGH SCORES").dsLabel(DS.text, size: tall ? 11 : 10).lineLimit(1)
+                Text("HIGH SCORES").dsLabel(palette.text, size: tall ? 11 : 10, in: palette).lineLimit(1)
                 HighScoresMetricButton(metric: metric, next: cycleMetric)
             }
             .padding(.horizontal, DS.space(3))
@@ -359,11 +368,12 @@ struct HighScoresStrip: View {
     }
 
     private var vline: some View {
-        Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+        Rectangle().fill(palette.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
     }
 }
 
 struct HighScoresMarquee: View {
+    @Environment(\.modePalette) private var palette
     let rows: [HighScoresLayout.Row]
     let metric: HighScoresLayout.Metric
     let fontSize: CGFloat
@@ -458,11 +468,11 @@ struct HighScoresMarquee: View {
                       offset: Double, scrolls: Bool) {
         let midY = size.height / 2
         guard !rows.isEmpty else {
-            gc.draw(Text("NO SCORES YET").font(DS.mono(10)).tracking(1.4).foregroundColor(DS.textFaint),
+            gc.draw(Text("NO SCORES YET").font(palette.mono(10)).tracking(1.4).foregroundColor(palette.faint),
                     at: CGPoint(x: 12, y: midY), anchor: .leading)
             return
         }
-        let font = DS.mono(fontSize)
+        let font = palette.mono(fontSize)
         let ps = placements(lap: lap, offset: offset, scrolls: scrolls, width: Double(size.width))
         for p in ps {
             let r = rows[p.index]
@@ -471,24 +481,24 @@ struct HighScoresMarquee: View {
             if r.entry.id == hoverID {
                 let box = CGRect(x: x - 6, y: midY - fontSize * 0.5 - 6, width: CGFloat(itemWidth(r)) + 4,
                                  height: fontSize + 12)
-                gc.stroke(Path(roundedRect: box, cornerRadius: DS.radius), with: .color(DS.line), lineWidth: 1)
+                gc.stroke(Path(roundedRect: box, cornerRadius: DS.radius), with: .color(palette.line), lineWidth: 1)
             }
             let top = r.rank == 1 && r.score != nil
-            gc.draw(Text(t.rank).font(font).foregroundColor(top ? DS.text : DS.textFaint),
+            gc.draw(Text(t.rank).font(font).foregroundColor(top ? palette.text : palette.faint),
                     at: CGPoint(x: x, y: midY), anchor: .leading)
             x += CGFloat(Double(t.rank.count) * advance + 8)
             gc.fill(Path(ellipseIn: CGRect(x: x, y: midY - 3, width: 6, height: 6)),
-                    with: .color(DS.status(r.entry.status.mode)))
+                    with: .color(palette.status(r.entry.status.mode)))
             x += CGFloat(dotRoom)
-            gc.draw(Text(t.name).font(font).foregroundColor(DS.text), at: CGPoint(x: x, y: midY), anchor: .leading)
+            gc.draw(Text(t.name).font(font).foregroundColor(palette.text), at: CGPoint(x: x, y: midY), anchor: .leading)
             x += CGFloat(Double(t.name.count + 2) * advance)
-            gc.draw(Text(t.score).font(font).foregroundColor(top ? DS.text : DS.textDim),
+            gc.draw(Text(t.score).font(font).foregroundColor(top ? palette.text : palette.text2),
                     at: CGPoint(x: x, y: midY), anchor: .leading)
         }
         if !(scrolls && !reduceMotion) {
             let hidden = rows.count - ps.count
             if hidden > 0 {
-                gc.draw(Text("+\(hidden)").font(DS.mono(10)).foregroundColor(DS.textFaint),
+                gc.draw(Text("+\(hidden)").font(palette.mono(10)).foregroundColor(palette.faint),
                         at: CGPoint(x: size.width - 8, y: midY), anchor: .trailing)
             }
         }

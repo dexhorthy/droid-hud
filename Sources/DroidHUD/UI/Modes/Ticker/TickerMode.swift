@@ -44,10 +44,10 @@ struct TickerQuote: Identifiable, Equatable {
         return quotes.map(\.quote)
     }
 
-    var changeColor: Color {
+    func changeColor(_ palette: DS.Palette) -> Color {
         switch trend {
-        case .up, .halt, .down: return DS.status(droid.status)
-        case .flat, .settled: return DS.textDim
+        case .up, .halt, .down: return palette.status(droid.status)
+        case .flat, .settled: return palette.text2
         }
     }
 }
@@ -110,6 +110,7 @@ struct TickerGlyphView: View {
 // MARK: - Root view
 
 struct TickerView: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     @State private var clock = TickerLayout.Clock(speed: 28, start: Date())
@@ -128,7 +129,7 @@ struct TickerView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(palette.bg)
         .onChange(of: ctx.droids) { old, new in registerChanges(old: old, new: new) }
     }
 
@@ -143,7 +144,7 @@ struct TickerView: View {
                 TickerIndexPanel(quotes: quotes, hovered: quotes.first { $0.id == hoverID },
                                  now: ctx.now, tall: h >= 84)
                     .frame(width: panelWidth)
-                Rectangle().fill(DS.line).frame(width: DS.hairline)
+                Rectangle().fill(palette.line).frame(width: DS.hairline)
             }
             tape(quotes, fontSize: h >= 84 ? 13 : 12, showTitles: h >= 84)
         }
@@ -160,12 +161,12 @@ struct TickerView: View {
         let priced = quotes.contains { !$0.price.isEmpty }
         return VStack(spacing: 0) {
             TickerBoardHeader(quotes: quotes, showTitle: ctx.sizeClass != .column && w >= 240)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             if !quotes.isEmpty {
                 tape(quotes, fontSize: 11, showTitles: false)
                     .frame(height: 30)
-                    .background(DS.surface)
-                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                    .background(palette.surface)
+                Rectangle().fill(palette.line).frame(height: DS.hairline)
             }
             if quotes.isEmpty {
                 TickerEmpty()
@@ -186,7 +187,7 @@ struct TickerView: View {
                 }
             }
             if showLegend {
-                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                Rectangle().fill(palette.line).frame(height: DS.hairline)
                 TickerLegend()
             }
         }
@@ -224,6 +225,7 @@ struct TickerView: View {
 /// The scrolling tape, drawn in one Canvas. It stands still when every listing fits, and
 /// halts while the pointer is over it so a listing can be read and clicked.
 struct TickerTapeView: View {
+    @Environment(\.modePalette) private var palette
     let quotes: [TickerQuote]
     let fontSize: CGFloat
     let showTitles: Bool
@@ -308,14 +310,14 @@ struct TickerTapeView: View {
 
     private func draw(in gc: inout GraphicsContext, size: CGSize, model: TickerLayout.Tape, date: Date) {
         guard !quotes.isEmpty else {
-            gc.draw(Text("NO LISTINGS · MARKET CLOSED").font(DS.mono(10)).tracking(1.4)
-                        .foregroundColor(DS.textFaint),
+            gc.draw(Text("NO LISTINGS · MARKET CLOSED").font(palette.mono(10)).tracking(1.4)
+                        .foregroundColor(palette.faint),
                     at: CGPoint(x: size.width / 2, y: size.height / 2), anchor: .center)
             return
         }
         let (placements, hidden) = layout(model: model, width: Double(size.width), date: date)
         let lineY = showTitles ? size.height / 2 - fontSize * 0.55 : size.height / 2
-        let font = DS.mono(fontSize)
+        let font = palette.mono(fontSize)
         for p in placements {
             let q = quotes[p.index]
             let x = CGFloat(p.x)
@@ -327,17 +329,17 @@ struct TickerTapeView: View {
                 let level = TickerLayout.flashLevel(elapsed: date.timeIntervalSince(start))
                 if level > 0 {
                     gc.fill(Path(roundedRect: box, cornerRadius: DS.radius),
-                            with: .color(DS.status(q.droid.status).opacity(0.14 * level)))
+                            with: .color(palette.status(q.droid.status).opacity(0.14 * level)))
                 }
             }
             if q.id == hoverID {
-                gc.stroke(Path(roundedRect: box, cornerRadius: DS.radius), with: .color(DS.text), lineWidth: 1)
+                gc.stroke(Path(roundedRect: box, cornerRadius: DS.radius), with: .color(palette.text), lineWidth: 1)
             }
 
             let glyph: CGFloat = 7
             TickerGlyph.draw(q.trend, in: &gc,
                              rect: CGRect(x: x, y: lineY - glyph / 2, width: glyph, height: glyph),
-                             color: DS.status(q.droid.status))
+                             color: palette.status(q.droid.status))
             var cx = x + glyph + 6
             // Advance by the measured width: Geist Mono is a little wider than `advance` estimates.
             func put(_ text: Text, gap: CGFloat) {
@@ -346,31 +348,31 @@ struct TickerTapeView: View {
                 gc.draw(resolved, at: CGPoint(x: cx, y: lineY), anchor: .leading)
                 cx += resolved.measure(in: size).width
             }
-            put(Text(q.symbol).font(font).foregroundColor(DS.text), gap: 0)
+            put(Text(q.symbol).font(font).foregroundColor(palette.text), gap: 0)
             if !q.price.isEmpty {
-                put(Text(q.price).font(font).monospacedDigit().foregroundColor(DS.textDim), gap: 9)
+                put(Text(q.price).font(font).monospacedDigit().foregroundColor(palette.text2), gap: 9)
             }
             if !q.delta.isEmpty {
-                put(Text(q.delta).font(font).monospacedDigit().foregroundColor(DS.textFaint), gap: 4)
+                put(Text(q.delta).font(font).monospacedDigit().foregroundColor(palette.faint), gap: 4)
             }
             cx += 9
-            gc.draw(Text(q.change).font(font).foregroundColor(q.changeColor),
+            gc.draw(Text(q.change).font(font).foregroundColor(q.changeColor(palette)),
                     at: CGPoint(x: cx, y: lineY), anchor: .leading)
 
             if showTitles {
                 let cols = Int((p.width) / (Double(titleSize) * 0.6))
                 gc.draw(Text(TickerLayout.truncate(q.droid.title, maxChars: max(cols, 1)))
-                            .font(DS.mono(titleSize)).foregroundColor(DS.textFaint),
+                            .font(palette.mono(titleSize)).foregroundColor(palette.faint),
                         at: CGPoint(x: x, y: lineY + fontSize * 0.5 + 4 + titleSize / 2), anchor: .leading)
             }
 
             // Hairline tick between listings, as on an exchange tape.
             let sepX = x + w + CGFloat(gap) / 2
             gc.fill(Path(CGRect(x: sepX, y: size.height / 2 - fontSize * 0.5, width: DS.hairline, height: fontSize)),
-                    with: .color(DS.line))
+                    with: .color(palette.line))
         }
         if hidden > 0 {
-            gc.draw(Text("+\(hidden) MORE").font(DS.mono(10)).tracking(1.4).foregroundColor(DS.textFaint),
+            gc.draw(Text("+\(hidden) MORE").font(palette.mono(10)).tracking(1.4).foregroundColor(palette.faint),
                     at: CGPoint(x: size.width - 8, y: lineY), anchor: .trailing)
         }
     }
@@ -380,6 +382,7 @@ struct TickerTapeView: View {
 
 /// The strip's fixed left panel: the exchange index, or the hovered listing's full quote.
 struct TickerIndexPanel: View {
+    @Environment(\.modePalette) private var palette
     let quotes: [TickerQuote]
     let hovered: TickerQuote?
     let now: Date
@@ -389,18 +392,18 @@ struct TickerIndexPanel: View {
         VStack(alignment: .leading, spacing: tall ? 4 : 2) {
             if let q = hovered {
                 HStack(spacing: 6) {
-                    TickerGlyphView(trend: q.trend, color: DS.status(q.droid.status), size: 7)
-                    Text("\(q.symbol) · \(q.trend.tag)").font(DS.mono(10)).tracking(1.4)
-                        .foregroundStyle(DS.textDim).lineLimit(1)
+                    TickerGlyphView(trend: q.trend, color: palette.status(q.droid.status), size: 7)
+                    Text("\(q.symbol) · \(q.trend.tag)").font(palette.mono(10)).tracking(1.4)
+                        .foregroundStyle(palette.text2).lineLimit(1)
                 }
-                Text(q.droid.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(q.droid.title).font(palette.sans(12, weight: .medium)).foregroundStyle(palette.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(detail(q)).font(DS.mono(9)).foregroundStyle(DS.textFaint).lineLimit(1)
+                Text(detail(q)).font(palette.mono(9)).foregroundStyle(palette.faint).lineLimit(1)
             } else {
-                Text("DROID EXCHANGE").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textDim).lineLimit(1)
+                Text("DROID EXCHANGE").font(palette.mono(10)).tracking(1.4).foregroundStyle(palette.text2).lineLimit(1)
                 Text(totalTokens > 0 ? TickerLayout.price(totalTokens) : "\(quotes.count) listed")
-                    .font(DS.sans(tall ? 18 : 15, weight: .regular))
-                    .monospacedDigit().foregroundStyle(DS.text)
+                    .font(palette.sans(tall ? 18 : 15, weight: .regular))
+                    .monospacedDigit().foregroundStyle(palette.text)
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: totalTokens)
                     .help(totalTokens > 0 ? "Total tokens across listings" : "No token usage reported")
@@ -410,7 +413,7 @@ struct TickerIndexPanel: View {
         }
         .padding(.horizontal, DS.space(3))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(DS.surface)
+        .background(palette.surface)
     }
 
     private var totalTokens: Int { quotes.reduce(0) { $0 + ($1.droid.tokens ?? 0) } }
@@ -425,6 +428,7 @@ struct TickerIndexPanel: View {
 
 /// Market breadth: how many listings are rising, halted, falling and flat.
 struct TickerBreadth: View {
+    @Environment(\.modePalette) private var palette
     let quotes: [TickerQuote]
 
     var body: some View {
@@ -432,8 +436,8 @@ struct TickerBreadth: View {
             ForEach(shown, id: \.self) { t in
                 HStack(spacing: 3) {
                     TickerGlyphView(trend: t, color: color(t), size: 6)
-                    Text("\(count(t))").font(DS.mono(9)).monospacedDigit()
-                        .foregroundStyle(t == .halt ? DS.accent : DS.textDim)
+                    Text("\(count(t))").font(palette.mono(9)).monospacedDigit()
+                        .foregroundStyle(t == .halt ? palette.accent : palette.text2)
                 }
             }
         }
@@ -447,18 +451,19 @@ struct TickerBreadth: View {
     private func count(_ t: TickerLayout.Trend) -> Int { quotes.filter { $0.trend == t }.count }
 
     private func color(_ t: TickerLayout.Trend) -> Color {
-        quotes.first { $0.trend == t }.map { DS.status($0.droid.status) } ?? DS.textFaint
+        quotes.first { $0.trend == t }.map { palette.status($0.droid.status) } ?? palette.faint
     }
 }
 
 struct TickerBoardHeader: View {
+    @Environment(\.modePalette) private var palette
     let quotes: [TickerQuote]
     var showTitle = true
 
     var body: some View {
         HStack(spacing: 8) {
             if showTitle {
-                Text("DROID EXCHANGE").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textDim)
+                Text("DROID EXCHANGE").font(palette.mono(10)).tracking(1.4).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 0)
@@ -470,6 +475,7 @@ struct TickerBoardHeader: View {
 }
 
 struct TickerRow: View {
+    @Environment(\.modePalette) private var palette
     let quote: TickerQuote
     let now: Date
     let twoLine: Bool
@@ -483,34 +489,34 @@ struct TickerRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                TickerGlyphView(trend: quote.trend, color: DS.status(quote.droid.status), size: 7)
-                Text(quote.symbol).font(DS.mono(11)).foregroundStyle(DS.text)
+                TickerGlyphView(trend: quote.trend, color: palette.status(quote.droid.status), size: 7)
+                Text(quote.symbol).font(palette.mono(11)).foregroundStyle(palette.text)
                     .frame(width: 34, alignment: .leading)
                 if showTitle {
-                    Text(quote.droid.title).font(DS.sans(12, weight: .regular)).foregroundStyle(DS.textDim)
+                    Text(quote.droid.title).font(palette.sans(12, weight: .regular)).foregroundStyle(palette.text2)
                         .lineLimit(1).truncationMode(.tail)
                 }
                 Spacer(minLength: 4)
                 if showAge {
                     Text(TickerLayout.age(since: quote.droid.startedAt, now: now))
-                        .font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
+                        .font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.faint)
                         .frame(width: 30, alignment: .trailing)
                 }
                 if showPrice {
                     if showDelta && !quote.delta.isEmpty {
-                        Text(quote.delta).font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                        Text(quote.delta).font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                             .lineLimit(1)
                     }
-                    Text(quote.price).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
+                    Text(quote.price).font(palette.mono(11)).monospacedDigit().foregroundStyle(palette.text)
                         .contentTransition(.numericText())
                         .animation(.easeOut(duration: 0.2), value: quote.price)
                         .frame(minWidth: 40, alignment: .trailing)
                 }
-                Text(quote.change).font(DS.mono(10)).monospacedDigit().foregroundStyle(quote.changeColor)
+                Text(quote.change).font(palette.mono(10)).monospacedDigit().foregroundStyle(quote.changeColor(palette))
                     .frame(minWidth: 38, alignment: .trailing)
             }
             if twoLine {
-                Text(quote.droid.title).font(DS.sans(11, weight: .regular)).foregroundStyle(DS.textDim)
+                Text(quote.droid.title).font(palette.sans(11, weight: .regular)).foregroundStyle(palette.text2)
                     .lineLimit(1).truncationMode(.tail)
                     .padding(.leading, 15)
             }
@@ -520,9 +526,9 @@ struct TickerRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background)
         .overlay(alignment: .leading) {
-            if hovered { Rectangle().fill(DS.text).frame(width: 1.5) }
+            if hovered { Rectangle().fill(palette.text).frame(width: 1.5) }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.hairline) }
     }
 
     @ViewBuilder private var background: some View {
@@ -530,26 +536,27 @@ struct TickerRow: View {
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
                 let level = TickerLayout.flashLevel(elapsed: tl.date.timeIntervalSince(start))
                 Rectangle().fill(level > 0
-                                 ? DS.status(quote.droid.status).opacity(0.14 * level)
-                                 : (hovered ? DS.surface2 : Color.clear))
+                                 ? palette.status(quote.droid.status).opacity(0.14 * level)
+                                 : (hovered ? palette.hover : Color.clear))
             }
         } else {
-            Rectangle().fill(hovered ? DS.surface2 : Color.clear)
+            Rectangle().fill(hovered ? palette.hover : Color.clear)
         }
     }
 }
 
 struct TickerLegend: View {
+    @Environment(\.modePalette) private var palette
     var body: some View {
         HStack(spacing: 12) {
             ForEach(TickerLayout.Trend.allCases, id: \.self) { t in
                 HStack(spacing: 4) {
-                    TickerGlyphView(trend: t, color: DS.status(status(t)), size: 6)
-                    Text(t.tag).font(DS.mono(9)).tracking(0.7).foregroundStyle(DS.textFaint)
+                    TickerGlyphView(trend: t, color: palette.status(status(t)), size: 6)
+                    Text(t.tag).font(palette.mono(9)).tracking(0.7).foregroundStyle(palette.faint)
                 }
             }
             Spacer(minLength: 0)
-            Text("PRICE = TOKENS").font(DS.mono(9)).tracking(0.7).foregroundStyle(DS.textFaint)
+            Text("PRICE = TOKENS").font(palette.mono(9)).tracking(0.7).foregroundStyle(palette.faint)
                 .lineLimit(1)
         }
         .padding(.horizontal, DS.space(3))
@@ -568,8 +575,9 @@ struct TickerLegend: View {
 }
 
 struct TickerEmpty: View {
+    @Environment(\.modePalette) private var palette
     var body: some View {
-        Text("NO LISTINGS · MARKET CLOSED").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textFaint)
+        Text("NO LISTINGS · MARKET CLOSED").font(palette.mono(10)).tracking(1.4).foregroundStyle(palette.faint)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
