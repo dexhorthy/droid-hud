@@ -40,6 +40,8 @@ final class HUDStore: ObservableObject {
     private(set) var demoWorld: DemoWorld?
     /// Cycles the HUD through view modes while `settings.attract.enabled`.
     let attract = AttractController()
+    /// Recent tool calls for view modes that show activity.
+    let toolFeed = ToolEventFeed()
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -121,6 +123,11 @@ final class HUDStore: ObservableObject {
         snapshot = .empty
         history = ActivityHistory()
         lastError = nil
+        if settings.demoMode {
+            toolFeed.setSource(.demo { [weak self] in self?.modeDroids ?? [] })
+        } else {
+            toolFeed.setSource(.live(root: ToolEventFeed.defaultRoot))
+        }
 
         let newClient: FactoryClient
         if settings.demoMode {

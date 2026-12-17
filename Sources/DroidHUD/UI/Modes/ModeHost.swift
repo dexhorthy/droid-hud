@@ -59,26 +59,48 @@ struct ModeHost: View {
         }
     }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        let stripFallback = windowClass.needsStripFallback(supported: mode.sizes)
+        let shown = stripFallback ? StripMode.descriptor : mode
+        if shown.usesEvents {
+            EventsReader(feed: store.toolFeed) { frame(shown, stripFallback: stripFallback, events: $0) }
+        } else {
+            frame(shown, stripFallback: stripFallback, events: [])
+        }
+    }
+
+    private func frame(_ shown: ModeDescriptor, stripFallback: Bool, events: [ToolEvent]) -> some View {
         GeometryReader { geo in
-            let stripFallback = windowClass.needsStripFallback(supported: mode.sizes)
-            let shown = stripFallback ? StripMode.descriptor : mode
             let palette = DS.Palette(theme: theme)
+            let droids = store.modeDroids
+            let ids = Set(droids.map(\.id))
             let ctx = ModeContext(
-                droids: store.modeDroids,
+                droids: droids,
                 sizeClass: stripFallback ? .strip : windowClass.nearest(in: mode.sizes),
                 size: geo.size,
                 now: Date(),
                 reduceMotion: systemReduceMotion || store.settings.visuals.effectiveMotion(systemReduceMotion: systemReduceMotion) == .off,
                 open: { [weak store] id in store?.openInFactory(id) },
                 focus: { [weak store] id in store?.selectedSessionId = id },
-                palette: palette)
+                palette: palette,
+                events: events.isEmpty ? [] : events.filter { ids.contains($0.sessionId) })
             shown.make(ctx)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .environment(\.hudStore, store)
                 .environment(\.modePalette, palette)
                 .environment(\.colorScheme, palette.colorScheme)
         }
+    }
+}
+
+/// Redraws its content when the tool feed publishes, so only modes that show events pay for it.
+private struct EventsReader<Content: View>: View {
+    @ObservedObject var feed: ToolEventFeed
+    @ViewBuilder let content: ([ToolEvent]) -> Content
+    var body: some View {
+        content(feed.events)
+            .onAppear { feed.acquire() }
+            .onDisappear { feed.release() }
     }
 }
 

@@ -8,6 +8,7 @@ typealias HUDSizePreset = DroidHUDCore.HUDSizePreset
 typealias ModeStatus = DroidHUDCore.ModeStatus
 typealias ModeCategory = DroidHUDCore.ModeCategory
 typealias ModeDroid = DroidHUDCore.ModeDroid
+typealias ToolEvent = DroidHUDCore.ToolEvent
 
 /// Everything a view mode gets to draw with.
 struct ModeContext {
@@ -26,6 +27,9 @@ struct ModeContext {
     /// rather than the fixed `DS.bg` / `DS.text` constants so the mode follows the theme; subviews without
     /// the context read `@Environment(\.modePalette)`.
     var palette: DS.Palette = .dark
+    /// Recent tool calls by the droids in `droids`, oldest first (at most 2000). Filled only for modes
+    /// registered with `usesEvents`; empty when there are no local transcripts, so draw a fallback.
+    var events: [ToolEvent] = []
     /// Backs `title(_:)`; not part of the memberwise initializer.
     let titleCache = DroidTitleCache()
 
@@ -36,7 +40,9 @@ struct ModeContext {
 
     static func demo(_ size: HUDSizeClass, droids: [ModeDroid], palette: DS.Palette = .dark) -> ModeContext {
         ModeContext(droids: droids, sizeClass: size, size: size.presetSize, now: ModeDroid.demoNow,
-                    reduceMotion: false, open: { _ in }, focus: { _ in }, palette: palette)
+                    reduceMotion: false, open: { _ in }, focus: { _ in }, palette: palette,
+                    events: DemoToolEvents.events(for: droids, from: ModeDroid.demoNow.addingTimeInterval(-120),
+                                                  to: ModeDroid.demoNow))
     }
 }
 
@@ -53,6 +59,8 @@ struct ModeDescriptor: Identifiable {
     /// Supported size classes; the HUD falls back to the nearest one.
     let sizes: Set<HUDSizeClass>
     let make: (ModeContext) -> AnyView
+    /// The mode reads `ModeContext.events`; others are not redrawn as tool calls arrive.
+    var usesEvents = false
 }
 
 extension HUDSizeClass {
