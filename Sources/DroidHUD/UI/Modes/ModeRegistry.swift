@@ -25,6 +25,7 @@ enum ModeRegistry {
         RTSMode.descriptor,
         ScoreboardMode.descriptor,
         SkylineMode.descriptor,
+        SonarMode.descriptor,
         StackMode.descriptor,
         StarMapMode.descriptor,
         StripMode.descriptor,
