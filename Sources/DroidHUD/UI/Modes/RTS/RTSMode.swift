@@ -174,19 +174,20 @@ struct RTSField: View {
             let m = RTSLayout.map(units, size: geo.size, now: ctx.now,
                                   header: named ? Self.nameHeader : RTSLayout.badgeHeader, pitch: 12 * glyphScale,
                                   garrison: detailed)
+            let shown = shownUnits(m)
             Canvas { g, _ in draw(m, in: g) }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let p):
-                        hoveredUnit = RTSLayout.hitTest(m.units, at: p, tolerance: 8 * glyphScale)
+                        hoveredUnit = RTSLayout.hitTest(shown, at: p, tolerance: 8 * glyphScale)
                         hoveredTerritory = RTSLayout.territory(m, at: p)
                     case .ended:
                         hoveredUnit = nil; hoveredTerritory = nil
                     }
                 }
                 .onTapGesture { p in
-                    if let id = RTSLayout.hitTest(m.units, at: p, tolerance: 8 * glyphScale) {
+                    if let id = RTSLayout.hitTest(shown, at: p, tolerance: 8 * glyphScale) {
                         ctx.open(id)
                     } else if let n = RTSLayout.territory(m, at: p) {
                         selected = selected == n ? nil : n
@@ -244,10 +245,7 @@ struct RTSField: View {
             g.stroke(Path(t.rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
         }
         for t in m.territories { drawBase(t, in: g) }
-        let crowded = Set(m.territories.filter { !countFitsUnderBase($0) }.map(\.number))
-        for u in m.units {
-            // A base too short for the count line under it shows the number inside instead of its squares.
-            if detailed, u.status == .idle, crowded.contains(u.number) { continue }
+        for u in shownUnits(m) {
             // Garrisoned idle squares stay small so a grid of them fits inside the base.
             let k = u.status == .idle ? 1 : glyphScale
             RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: k, pal: pal, in: g)
@@ -366,6 +364,14 @@ struct RTSField: View {
     /// The idle count grows with its base, on the HUD's type scale: label, body, title, numeral.
     private func idleSize(_ side: CGFloat) -> CGFloat {
         side >= 72 ? 28 : side >= 44 ? 15 : side >= 30 ? 13 : 10
+    }
+
+    /// The units drawn and hit-tested: a base too short for the count line under it shows the number inside
+    /// instead of its garrison squares.
+    private func shownUnits(_ m: RTSMap) -> [RTSPlacedUnit] {
+        guard detailed else { return m.units }
+        let crowded = Set(m.territories.filter { !countFitsUnderBase($0) }.map(\.number))
+        return m.units.filter { $0.status != .idle || !crowded.contains($0.number) }
     }
 
     private func countFitsUnderBase(_ t: RTSTerritory) -> Bool { t.rect.maxY - t.base.maxY >= 16 }
