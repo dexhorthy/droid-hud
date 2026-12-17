@@ -10,8 +10,9 @@ public enum FPSLayout {
     public static let dailyTokenBudget = 50_000_000
     /// Shield bar segments.
     public static let shieldSegments = 12
-    /// Seconds between motion-tracker pulses.
-    public static let pulsePeriod: TimeInterval = 2
+    /// Seconds between motion-tracker pulses. Mirrors `DS.Motion.workingArcPeriod` (the UI passes
+    /// that directly): no loop in the design language may run faster than the working arc.
+    public static let pulsePeriod: TimeInterval = 2.8
 
     // MARK: Target and objective
 
@@ -132,13 +133,13 @@ public enum FPSLayout {
 
     /// Pulse ring radius 0..<1 and the blip brightness step for a blip at `range`, at time `t`.
     /// Blips light when the pulse passes them and dim in two steps until the next pass.
-    public static func pulse(t: Double) -> Double {
-        let p = (t / pulsePeriod).truncatingRemainder(dividingBy: 1)
+    public static func pulse(t: Double, period: Double = pulsePeriod) -> Double {
+        let p = (t / period).truncatingRemainder(dividingBy: 1)
         return p < 0 ? p + 1 : p
     }
 
-    public static func blipBrightness(range: Double, t: Double) -> Double {
-        let since = pulse(t: t) - range
+    public static func blipBrightness(range: Double, t: Double, period: Double = pulsePeriod) -> Double {
+        let since = pulse(t: t, period: period) - range
         let s = since < 0 ? since + 1 : since
         return s < 0.33 ? 1 : (s < 0.66 ? 0.7 : 0.45)
     }

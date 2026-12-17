@@ -351,14 +351,14 @@ struct FPSTracker: View {
         fwd.move(to: CGPoint(x: c.x - 4, y: c.y - r - 1)); fwd.addLine(to: CGPoint(x: c.x, y: c.y - r + 5)); fwd.addLine(to: CGPoint(x: c.x + 4, y: c.y - r - 1))
         g.stroke(fwd, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
         if !ctx.reduceMotion {
-            let pr = CGFloat(FPSLayout.pulse(t: t)) * r
+            let pr = CGFloat(FPSLayout.pulse(t: t, period: DS.Motion.workingArcPeriod)) * r
             g.stroke(Path(ellipseIn: CGRect(x: c.x - pr, y: c.y - pr, width: pr * 2, height: pr * 2)),
                      with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
         }
         let br: CGFloat = blips.count > 24 ? 2.2 : 3
         for (i, b) in blips.enumerated() {
             let range = Double(hypot(b.position.x, b.position.y))
-            let o = ctx.reduceMotion ? 1 : FPSLayout.blipBrightness(range: range, t: t)
+            let o = ctx.reduceMotion ? 1 : FPSLayout.blipBrightness(range: range, t: t, period: DS.Motion.workingArcPeriod)
             let col = fpsColour(b.status)
             let box = CGRect(x: pts[i].x - br, y: pts[i].y - br, width: br * 2, height: br * 2)
             if b.status == .idle {

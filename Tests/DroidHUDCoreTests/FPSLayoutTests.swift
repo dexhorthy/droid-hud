@@ -57,7 +57,9 @@ final class FPSLayoutTests: XCTestCase {
             let p = L.pulse(t: t); XCTAssertGreaterThanOrEqual(p, 0); XCTAssertLessThan(p, 1)
             XCTAssertTrue([1, 0.7, 0.45].contains(L.blipBrightness(range: 0.5, t: t)))
         }
-        XCTAssertEqual(L.blipBrightness(range: 0.5, t: 1.1), 1, "just after the pulse passes")
+        XCTAssertEqual(L.blipBrightness(range: 0.5, t: L.pulsePeriod * 0.55), 1, "just after the pulse passes")
+        XCTAssertGreaterThanOrEqual(L.pulsePeriod, 2.8, "no loop faster than the working arc")
+        XCTAssertEqual(L.pulse(t: 1.4, period: 2.8), 0.5, accuracy: 1e-9)
     }
 
     func testWaypointsTargetCentredOthersClearOfReticle() {
