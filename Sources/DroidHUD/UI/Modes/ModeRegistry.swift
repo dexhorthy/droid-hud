@@ -20,6 +20,7 @@ enum ModeRegistry {
         StripMode.descriptor,
         TargetingMode.descriptor,
         TickerMode.descriptor,
+        TimingTowerMode.descriptor,
         VersusMode.descriptor,
         ZenMode.descriptor,
     ]
