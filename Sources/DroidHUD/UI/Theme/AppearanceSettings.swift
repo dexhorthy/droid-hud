@@ -126,10 +126,13 @@ struct ThemeSwatch: View {
         .padding(8)
         .background { HUDBackdrop(theme: theme) }
         .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(selected ? selectionColor : colors.border, lineWidth: selected ? 1.5 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(colors.border, lineWidth: 1))
         .hudTheme(theme)
         .environment(\.colorScheme, theme.prefersDark ? .dark : .light)
+        // High-contrast swatches carry a strong border of their own, so the selection is a
+        // separate ring outside the swatch rather than a recoloured edge.
+        .padding(3)
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? selectionColor : .clear, lineWidth: 1.5))
         .contentShape(Rectangle())
     }
 }
