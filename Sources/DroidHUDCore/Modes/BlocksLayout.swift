@@ -4,7 +4,7 @@ import CoreGraphics
 import Foundation
 
 /// Pure maths for the Blocks HUD mode: a falling-blocks well. Every working or errored droid is a
-/// piece (bigger pieces for more tokens) dropped into a stack, oldest first. Droids that need you are
+/// piece (bigger pieces for heavier droids) dropped into a stack, oldest first. Droids that need you are
 /// orange pieces pinned in a danger zone at the top, idle droids queue for the next-piece preview,
 /// and done droids count as cleared lines. Cells count up from the floor (`y == 0` is the bottom row).
 public enum BlocksLayout {
@@ -81,16 +81,39 @@ public enum BlocksLayout {
 
     // MARK: Pieces
 
-    /// Piece for a droid. Token use picks the size; the id picks among shapes of that size, so a droid
-    /// keeps its piece from run to run: under 60K a domino, under 150K a tromino, under 280K an
-    /// O, T, S or Z, and above that an I, J or L.
-    public static func kind(_ d: ModeDroid) -> Kind {
+    /// Piece for every droid, sized by how heavy it is next to the others, so any fleet shows the full
+    /// mix of shapes: the lightest quarter get dominoes, then trominoes, then O, T, S or Z, and the
+    /// heaviest quarter I, J or L. The id picks among shapes of a size.
+    public static func kinds(_ droids: [ModeDroid]) -> [Kind] {
+        let r = ranks(droids)
+        return droids.indices.map { kind(droids[$0], rank: r[$0]) }
+    }
+
+    /// Piece for a droid at `rank` (0 lightest, 1 heaviest) within its set.
+    public static func kind(_ d: ModeDroid, rank: Double) -> Kind {
         let h = stableHash(d.id)
-        let t = d.tokens ?? 0
-        if t < 60_000 { return .d2 }
-        if t < 150_000 { return [Kind.i3, .v3][h % 2] }
-        if t < 280_000 { return [Kind.o, .t, .s, .z][h % 4] }
+        if rank < 0.25 { return .d2 }
+        if rank < 0.5 { return [Kind.i3, .v3][h % 2] }
+        if rank < 0.75 { return [Kind.o, .t, .s, .z][h % 4] }
         return [Kind.i, .j, .l][h % 3]
+    }
+
+    /// Mid-rank quantile of each droid that isn't done. Droids with token data rank by tokens; the rest
+    /// (sessions often report none) rank by how long they've been running. Ties share a rank; a lone
+    /// droid sits in the middle.
+    static func ranks(_ droids: [ModeDroid]) -> [Double] {
+        var out = Array(repeating: 0.5, count: droids.count)
+        let live = droids.indices.filter { droids[$0].status != .done }
+        func rank(_ idx: [Int], by value: (ModeDroid) -> Double) {
+            let vals = idx.map { value(droids[$0]) }
+            for (k, i) in idx.enumerated() {
+                let below = vals.filter { $0 < vals[k] }.count, same = vals.filter { $0 == vals[k] }.count
+                out[i] = (Double(below) + Double(same) / 2) / Double(idx.count)
+            }
+        }
+        rank(live.filter { (droids[$0].tokens ?? 0) > 0 }) { Double($0.tokens ?? 0) }
+        rank(live.filter { (droids[$0].tokens ?? 0) <= 0 }) { -($0.startedAt?.timeIntervalSince1970 ?? .infinity) }
+        return out
     }
 
     static func normalized(_ cells: [Cell]) -> [Cell] {
@@ -159,7 +182,9 @@ public enum BlocksLayout {
     public static func fit(for droids: [ModeDroid], width: CGFloat, height: CGFloat, cols range: ClosedRange<Int>,
                            maxCell: CGFloat, minCell: CGFloat = 6) -> (cols: Int, rows: Int, cell: CGFloat) {
         guard width > 0, height > 0 else { return (0, 0, 0) }
-        let needed = droids.filter { $0.status != .done && $0.status != .idle }.reduce(0) { $0 + kind($1).cellCount }
+        let ks = kinds(droids)
+        let needed = droids.indices.filter { droids[$0].status != .done && droids[$0].status != .idle }
+            .reduce(0) { $0 + ks[$1].cellCount }
         var last = (cols: 0, rows: 0, cell: CGFloat(0))
         for c in range {
             let cell = max(minCell, min(maxCell, floor(width / CGFloat(c))))
@@ -175,6 +200,7 @@ public enum BlocksLayout {
     /// Lay out every droid in a `cols` x `rows` well.
     public static func build(_ droids: [ModeDroid], cols: Int, rows: Int) -> Well {
         var well = Well(cols: cols, rows: rows)
+        let ks = kinds(droids)
         well.lines = droids.filter { $0.status == .done }.count
         well.next = droids.indices.filter { droids[$0].status == .idle }
         let active = droids.indices.filter { droids[$0].status == .working || droids[$0].status == .error }
@@ -193,7 +219,7 @@ public enum BlocksLayout {
         var dangerGrid = Grid(cols: cols, ceiling: maxDanger)
         var dangerUp: [Piece] = []
         for i in waiting {
-            if let p = dangerGrid.drop(kind(droids[i]), droid: i, preferred: stableHash(droids[i].id)) {
+            if let p = dangerGrid.drop(ks[i], droid: i, preferred: stableHash(droids[i].id)) {
                 dangerUp.append(p)
             } else {
                 well.overflow += 1
@@ -207,7 +233,7 @@ public enum BlocksLayout {
 
         var grid = Grid(cols: cols, ceiling: well.ceiling)
         for i in active {
-            if let p = grid.drop(kind(droids[i]), droid: i, preferred: stableHash(droids[i].id)) {
+            if let p = grid.drop(ks[i], droid: i, preferred: stableHash(droids[i].id)) {
                 well.stack.append(p)
             } else {
                 well.overflow += 1
