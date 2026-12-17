@@ -373,9 +373,12 @@ struct RadarScope: View {
             guard let d = droids[id], let plot = plots[id] else { continue }
             let title = ctx.title(d)
             let color = d.status == .waiting ? pal.accent : pal.text
-            guard let t = radarFit(title, font: pal.sans(11, weight: .medium), color: color, maxWidth: maxW, in: g) else { continue }
-            let sz = t.measure(in: CGSize(width: 2000, height: 40))
             let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
+            // Labels only grow outward, so a blip near the window edge gets a shorter title, not none.
+            let room = (p.x >= center.x ? bounds.maxX - p.x : p.x - bounds.minX) - 7 - 4
+            guard let t = radarFit(title, font: pal.sans(11, weight: .medium), color: color,
+                                   maxWidth: min(maxW, room), in: g) else { continue }
+            let sz = t.measure(in: CGSize(width: 2000, height: 40))
             texts[id] = t
             anchors[id] = p
             requests.append(RadarLabelRequest(id: id, anchor: p, size: CGSize(width: sz.width + 4, height: sz.height + 2),
