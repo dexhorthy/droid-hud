@@ -3,6 +3,7 @@ enum ModeRegistry {
     static let all: [ModeDescriptor] = [
         AirTrafficMode.descriptor,
         CardsMode.descriptor,
+        ConveyorMode.descriptor,
         DeparturesMode.descriptor,
         DotsMode.descriptor,
         FogOfWarMode.descriptor,
