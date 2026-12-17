@@ -10,6 +10,7 @@ enum FPSMode {
 }
 
 struct FPSView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -53,7 +54,7 @@ struct FPSView: View {
                     FPSTracker(ctx: ctx, hovered: $hovered, radius: (ctx.size.width - 48) / 2, showLabel: true)
                         .frame(width: ctx.size.width - 32, height: ctx.size.width - 32)
                     FPSAmmo(ctx: ctx, compact: true)
-                    Rectangle().fill(DS.line).frame(height: DS.hairline)
+                    Rectangle().fill(pal.line).frame(height: DS.hairline)
                     FPSFeed(ctx: ctx, limit: 10, alignment: .leading)
                     Spacer(minLength: 0)
                 }
@@ -61,16 +62,16 @@ struct FPSView: View {
             case .strip:
                 HStack(spacing: DS.space(3)) {
                     FPSShield(health: FPSLayout.shield(ctx.droids), width: 150, showLabel: true)
-                    Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+                    Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
                     FPSObjective(droids: ctx.droids, size: 10).fixedSize()
-                    Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+                    Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
                     FPSFeedTicker(ctx: ctx)
                 }
                 .padding(.horizontal, DS.space(3))
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 }
 
@@ -78,11 +79,12 @@ private func fpsTime(_ d: Date, _ reduceMotion: Bool) -> Double {
     reduceMotion ? 0 : d.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400)
 }
 
-private func fpsColour(_ s: ModeStatus) -> Color { s == .waiting ? DS.accent : DS.status(s) }
+private func fpsColour(_ s: ModeStatus, _ pal: DS.Palette) -> Color { s == .waiting ? pal.accent : pal.status(s) }
 
 // MARK: - Full HUD
 
 struct FPSFullHUD: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @Binding var hovered: String?
 
@@ -131,6 +133,7 @@ struct FPSFullHUD: View {
 
 /// A thin visor outline: shallow curves top and bottom, straight sides, clipped corners.
 struct FPSVisor: View {
+    @Environment(\.modePalette) private var pal
     let inset: CGFloat
     var body: some View {
         Canvas { g, size in
@@ -145,7 +148,7 @@ struct FPSVisor: View {
             p.addLine(to: CGPoint(x: i, y: h - i - 6 - c))
             p.addLine(to: CGPoint(x: i, y: i + 6 + c))
             p.closeSubpath()
-            g.stroke(p, with: .color(DS.line), lineWidth: DS.Stroke.line)
+            g.stroke(p, with: .color(pal.line), lineWidth: DS.Stroke.line)
         }
     }
 }
@@ -153,6 +156,7 @@ struct FPSVisor: View {
 // MARK: - Shield and objective
 
 struct FPSShield: View {
+    @Environment(\.modePalette) private var pal
     let health: Double
     let width: CGFloat
     let showLabel: Bool
@@ -160,18 +164,18 @@ struct FPSShield: View {
     var body: some View {
         let lit = FPSLayout.shieldLit(health)
         let n = FPSLayout.shieldSegments
-        let colour = health < 0.5 ? DS.status(.error) : DS.text
+        let colour = health < 0.5 ? pal.status(.error) : pal.text
         HStack(spacing: DS.space(2)) {
-            if showLabel { Text("Shield").dsLabel(DS.textFaint, size: 9).fixedSize() }
+            if showLabel { Text("Shield").dsLabel(pal.faint, size: 9, in: pal).fixedSize() }
             HStack(spacing: 2) {
                 ForEach(0..<n, id: \.self) { i in
                     Rectangle()
                         .fill(i < lit ? colour : Color.clear)
-                        .overlay(Rectangle().strokeBorder(i < lit ? colour : DS.line, lineWidth: DS.Stroke.line))
+                        .overlay(Rectangle().strokeBorder(i < lit ? colour : pal.line, lineWidth: DS.Stroke.line))
                         .frame(height: 7)
                 }
             }
-            Text("\(Int((health * 100).rounded()))%").font(DS.Typeface.micro).monospacedDigit().foregroundStyle(health < 0.5 ? DS.status(.error) : DS.textDim).fixedSize()
+            Text("\(Int((health * 100).rounded()))%").font(pal.mono(9)).monospacedDigit().foregroundStyle(health < 0.5 ? pal.status(.error) : pal.text2).fixedSize()
         }
         .frame(width: width)
         .help("Fleet health: errors drain the shield")
@@ -179,17 +183,19 @@ struct FPSShield: View {
 }
 
 struct FPSObjective: View {
+    @Environment(\.modePalette) private var pal
     let droids: [ModeDroid]
     let size: CGFloat
     var body: some View {
         let waiting = droids.contains { $0.status == .waiting }
-        Text(FPSLayout.objective(droids)).dsLabel(waiting ? DS.accent : DS.textDim, size: size).lineLimit(1).truncationMode(.tail)
+        Text(FPSLayout.objective(droids)).dsLabel(waiting ? pal.accent : pal.text2, size: size, in: pal).lineLimit(1).truncationMode(.tail)
     }
 }
 
 // MARK: - Reticle
 
 struct FPSReticle: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let target: ModeDroid?
     let radius: CGFloat
@@ -197,7 +203,7 @@ struct FPSReticle: View {
     var showTitle = true
 
     var body: some View {
-        let colour = target.map { fpsColour($0.status) } ?? DS.textDim
+        let colour = target.map { fpsColour($0.status, pal) } ?? pal.text2
         VStack(spacing: 6) {
             Canvas { g, size in
                 let c = CGPoint(x: size.width / 2, y: size.height / 2), r = radius
@@ -236,10 +242,10 @@ struct FPSReticle: View {
                 Button { ctx.open(t.id) } label: {
                     VStack(spacing: 2) {
                         if showTitle {
-                            Text(t.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                            Text(t.title).font(pal.sans(11)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
                         }
                         Text(t.status == .waiting ? "Needs you · \(FPSLayout.minutes(t, now: ctx.now))m" : "Down · \(FPSLayout.minutes(t, now: ctx.now))m")
-                            .dsLabel(colour, size: 9)
+                            .dsLabel(colour, size: 9, in: pal)
                     }
                     .frame(maxWidth: labelWidth)
                     .contentShape(Rectangle())
@@ -248,7 +254,7 @@ struct FPSReticle: View {
                 .help("\(t.title) · \(t.status.label)")
             } else if let t = FPSLayout.tracking(ctx.droids) {
                 Button { ctx.open(t.id) } label: {
-                    Text("Tracking · \(t.title)").dsLabel(DS.textDim, size: 9)
+                    Text("Tracking · \(t.title)").dsLabel(pal.text2, size: 9, in: pal)
                         .lineLimit(1).truncationMode(.tail)
                         .frame(maxWidth: labelWidth)
                         .contentShape(Rectangle())
@@ -256,7 +262,7 @@ struct FPSReticle: View {
                 .buttonStyle(.plain)
                 .help("\(t.title) · running longest")
             } else {
-                Text("No target").dsLabel(DS.textFaint, size: 9)
+                Text("No target").dsLabel(pal.faint, size: 9, in: pal)
             }
         }
         .fixedSize()
@@ -266,6 +272,7 @@ struct FPSReticle: View {
 // MARK: - Waypoints
 
 struct FPSWaypoint: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let waypoint: FPSLayout.Waypoint
     @Binding var hovered: String?
@@ -274,15 +281,15 @@ struct FPSWaypoint: View {
         let d = ctx.droids.first { $0.id == waypoint.id }
         Button { ctx.open(waypoint.id) } label: {
             VStack(spacing: 2) {
-                Text("Needs you · \(waypoint.minutes)m").dsLabel(DS.accent, size: 9).fixedSize()
+                Text("Needs you · \(waypoint.minutes)m").dsLabel(pal.accent, size: 9, in: pal).fixedSize()
                 Canvas { g, size in
                     var p = Path()
                     p.move(to: CGPoint(x: 1, y: 1)); p.addLine(to: CGPoint(x: size.width / 2, y: size.height - 1))
                     p.addLine(to: CGPoint(x: size.width - 1, y: 1))
-                    g.stroke(p, with: .color(DS.accent), lineWidth: hovered == waypoint.id ? DS.Stroke.emphasis : DS.Stroke.line)
+                    g.stroke(p, with: .color(pal.accent), lineWidth: hovered == waypoint.id ? DS.Stroke.emphasis : DS.Stroke.line)
                 }
                 .frame(width: 12, height: 7)
-                Text(d?.title ?? "").font(DS.Typeface.micro).foregroundStyle(hovered == waypoint.id ? DS.text : DS.textDim)
+                Text(d?.title ?? "").font(pal.mono(9)).foregroundStyle(hovered == waypoint.id ? pal.text : pal.text2)
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: 120)
             }
             .contentShape(Rectangle())
@@ -296,6 +303,7 @@ struct FPSWaypoint: View {
 // MARK: - Motion tracker
 
 struct FPSTracker: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @Binding var hovered: String?
     let radius: CGFloat
@@ -331,7 +339,7 @@ struct FPSTracker: View {
             }
             .frame(width: radius * 2 + 4, height: radius * 2 + 4)
             if showLabel {
-                Text("Tracker · \(blips.count)").dsLabel(DS.textFaint, size: 9)
+                Text("Tracker · \(blips.count)").dsLabel(pal.faint, size: 9, in: pal)
             }
         }
     }
@@ -339,27 +347,27 @@ struct FPSTracker: View {
     private func draw(_ g: GraphicsContext, c: CGPoint, blips: [FPSLayout.Blip], pts: [CGPoint], t: Double) {
         let r = radius
         let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-        g.fill(disc, with: .color(DS.sunken))
-        g.stroke(disc, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
-        g.stroke(Path(ellipseIn: CGRect(x: c.x - r / 2, y: c.y - r / 2, width: r, height: r)), with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+        g.fill(disc, with: .color(pal.sunken))
+        g.stroke(disc, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
+        g.stroke(Path(ellipseIn: CGRect(x: c.x - r / 2, y: c.y - r / 2, width: r, height: r)), with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         var cross = Path()
         cross.move(to: CGPoint(x: c.x - r, y: c.y)); cross.addLine(to: CGPoint(x: c.x + r, y: c.y))
         cross.move(to: CGPoint(x: c.x, y: c.y - r)); cross.addLine(to: CGPoint(x: c.x, y: c.y + r))
-        g.stroke(cross, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+        g.stroke(cross, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         // Forward marker.
         var fwd = Path()
         fwd.move(to: CGPoint(x: c.x - 4, y: c.y - r - 1)); fwd.addLine(to: CGPoint(x: c.x, y: c.y - r + 5)); fwd.addLine(to: CGPoint(x: c.x + 4, y: c.y - r - 1))
-        g.stroke(fwd, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+        g.stroke(fwd, with: .color(pal.text2), lineWidth: DS.Stroke.line)
         if !ctx.reduceMotion {
             let pr = CGFloat(FPSLayout.pulse(t: t, period: DS.Motion.workingArcPeriod)) * r
             g.stroke(Path(ellipseIn: CGRect(x: c.x - pr, y: c.y - pr, width: pr * 2, height: pr * 2)),
-                     with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+                     with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
         }
         let br: CGFloat = blips.count > 24 ? 2.2 : 3
         for (i, b) in blips.enumerated() {
             let range = Double(hypot(b.position.x, b.position.y))
             let o = ctx.reduceMotion ? 1 : FPSLayout.blipBrightness(range: range, t: t, period: DS.Motion.workingArcPeriod)
-            let col = fpsColour(b.status)
+            let col = fpsColour(b.status, pal)
             let box = CGRect(x: pts[i].x - br, y: pts[i].y - br, width: br * 2, height: br * 2)
             if b.status == .idle {
                 g.stroke(Path(ellipseIn: box.insetBy(dx: 0.5, dy: 0.5)), with: .color(col.opacity(o)), lineWidth: DS.Stroke.line)
@@ -367,17 +375,18 @@ struct FPSTracker: View {
                 g.fill(Path(ellipseIn: box), with: .color(col.opacity(o)))
             }
             if b.id == hovered {
-                g.stroke(Path(ellipseIn: box.insetBy(dx: -4, dy: -4)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                g.stroke(Path(ellipseIn: box.insetBy(dx: -4, dy: -4)), with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         // Own position.
-        g.fill(Path(CGRect(x: c.x - 1.5, y: c.y - 1.5, width: 3, height: 3)), with: .color(DS.text))
+        g.fill(Path(CGRect(x: c.x - 1.5, y: c.y - 1.5, width: 3, height: 3)), with: .color(pal.text))
     }
 }
 
 // MARK: - Ammo
 
 struct FPSAmmo: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let compact: Bool
 
@@ -386,14 +395,14 @@ struct FPSAmmo: View {
         let ticks = compact ? 16 : 24
         let lit = Int((a.fraction * Double(ticks)).rounded())
         VStack(alignment: .trailing, spacing: 3) {
-            Text("Tokens left").dsLabel(DS.textFaint, size: 9)
-            Text(FPSLayout.tokens(a.left)).font(DS.mono(compact ? 20 : 26)).monospacedDigit().foregroundStyle(DS.text)
+            Text("Tokens left").dsLabel(pal.faint, size: 9, in: pal)
+            Text(FPSLayout.tokens(a.left)).font(pal.mono(compact ? 20 : 26)).monospacedDigit().foregroundStyle(pal.text)
             HStack(spacing: 2) {
                 ForEach(0..<ticks, id: \.self) { i in
-                    Rectangle().fill(i < lit ? DS.text : DS.line).frame(width: 2, height: compact ? 8 : 10)
+                    Rectangle().fill(i < lit ? pal.text : pal.line).frame(width: 2, height: compact ? 8 : 10)
                 }
             }
-            Text("\(FPSLayout.tokens(a.used)) used today").font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
+            Text("\(FPSLayout.tokens(a.used)) used today").font(pal.mono(9)).foregroundStyle(pal.faint)
         }
         .help("Tokens used today against a \(FPSLayout.tokens(a.budget)) daily budget")
     }
@@ -402,6 +411,7 @@ struct FPSAmmo: View {
 // MARK: - Kill feed
 
 struct FPSFeed: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let limit: Int
     let alignment: HorizontalAlignment
@@ -412,9 +422,9 @@ struct FPSFeed: View {
             ForEach(feed, id: \.id) { f in
                 Button { ctx.open(f.id) } label: {
                     HStack(spacing: DS.space(1)) {
-                        Text(f.mark).font(DS.Typeface.micro).foregroundStyle(DS.status(f.status))
-                        Text(f.text).font(DS.Typeface.caption).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
-                        Text(f.age).font(DS.Typeface.micro).foregroundStyle(DS.textFaint).fixedSize()
+                        Text(f.mark).font(pal.mono(9)).foregroundStyle(pal.status(f.status))
+                        Text(f.text).font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
+                        Text(f.age).font(pal.mono(9)).foregroundStyle(pal.faint).fixedSize()
                     }
                     .contentShape(Rectangle())
                 }
@@ -425,6 +435,7 @@ struct FPSFeed: View {
 }
 
 struct FPSFeedTicker: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var width: CGFloat = 0
 
@@ -432,13 +443,13 @@ struct FPSFeedTicker: View {
         let feed = FPSLayout.killFeed(ctx.droids, now: ctx.now, limit: 8)
         GeometryReader { geo in
             if feed.isEmpty {
-                Text("Feed quiet").dsLabel(DS.textFaint, size: 9).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("Feed quiet").dsLabel(pal.faint, size: 9, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let row = HStack(spacing: DS.space(5)) {
                     ForEach(feed, id: \.id) { f in
                         HStack(spacing: DS.space(1)) {
-                            Text(f.mark).font(DS.Typeface.micro).foregroundStyle(DS.status(f.status))
-                            Text(f.text).font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+                            Text(f.mark).font(pal.mono(9)).foregroundStyle(pal.status(f.status))
+                            Text(f.text).font(pal.sans(11)).foregroundStyle(pal.text2)
                         }
                     }
                 }
