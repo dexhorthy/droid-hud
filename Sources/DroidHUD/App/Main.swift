@@ -9,6 +9,7 @@ enum DroidHUDMain {
 
     static func main() {
         let args = CommandLine.arguments
+        FontLoader.registerBundledFonts()
         if args.contains("--list-modes") {
             ModeRegistry.modes.forEach { print($0.id) }
             exit(0)

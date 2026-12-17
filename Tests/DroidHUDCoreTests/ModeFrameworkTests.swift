@@ -117,4 +117,22 @@ final class ModeFrameworkTests: XCTestCase {
         XCTAssertEqual(d.tokens, 150)
         XCTAssertEqual(d.startedAt, t)
     }
+
+    func testStripFitCountShowsEverythingThatFits() {
+        XCTAssertEqual(StripLayout.fitCount(widths: [], available: 100, spacing: 8, overflowWidth: 30), 0)
+        XCTAssertEqual(StripLayout.fitCount(widths: [40, 40], available: 88, spacing: 8, overflowWidth: 30), 2)
+    }
+
+    func testStripFitCountLeavesRoomForTheOverflowBadge() {
+        // 3 x 40 + 2 x 8 = 136 > 120, so the badge needs room: 30 + (40 + 8) = 78 fits, 126 does not.
+        XCTAssertEqual(StripLayout.fitCount(widths: [40, 40, 40], available: 120, spacing: 8, overflowWidth: 30), 1)
+        XCTAssertEqual(StripLayout.fitCount(widths: [200, 10], available: 100, spacing: 8, overflowWidth: 30), 0)
+    }
+
+    func testStripWindowNeedsStripFallbackOnlyForModesWithoutStrip() {
+        XCTAssertTrue(HUDSizeClass.strip.needsStripFallback(supported: [.column, .regular]))
+        XCTAssertFalse(HUDSizeClass.strip.needsStripFallback(supported: [.strip, .regular]))
+        XCTAssertFalse(HUDSizeClass.strip.needsStripFallback(supported: []))
+        XCTAssertFalse(HUDSizeClass.column.needsStripFallback(supported: [.regular]))
+    }
 }

@@ -132,15 +132,11 @@ struct SlimHUDBar: View {
         let colors = ThemeColors(theme: theme)
         let needs = store.stats.needsInput
         HStack(spacing: 8) {
-            Text(theme.style.brandTitle)
-                .font(colors.font(size: 10, weight: .medium, mono: true))
-                .tracking(1.2)
-                .lineLimit(1)
-                .foregroundStyle(colors.accent)
-                .accessibilityAddTraits(.isHeader)
-            if needs > 0 {
-                Text("\(needs) need you").hudLabel(colors, size: 9).foregroundStyle(colors.state(.needsInput))
-                    .lineLimit(1)
+            // A narrow column can't fit the brand and the "need you" count; drop the brand first, never cut it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { brand(colors); needsLabel(needs, colors) }
+                if needs > 0 { needsLabel(needs, colors) } else { brand(colors) }
+                Color.clear.frame(width: 0, height: 0)
             }
             Spacer(minLength: 4)
             ModeSwitcherMenu(tint: colors.secondary)
@@ -151,6 +147,24 @@ struct SlimHUDBar: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+    }
+
+    private func brand(_ colors: ThemeColors) -> some View {
+        Text(theme.style.brandTitle)
+            .font(colors.font(size: 10, weight: .medium, mono: true))
+            .tracking(1.2)
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(colors.accent)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func needsLabel(_ needs: Int, _ colors: ThemeColors) -> some View {
+        if needs > 0 {
+            Text("\(needs) need you").hudLabel(colors, size: 9).foregroundStyle(colors.state(.needsInput))
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 }
 

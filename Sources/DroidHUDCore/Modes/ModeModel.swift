@@ -37,6 +37,12 @@ public enum HUDSizeClass: String, CaseIterable, Codable, Sendable {
         if supported.isEmpty || supported.contains(self) { return self }
         return fallbackOrder.first(where: supported.contains) ?? self
     }
+
+    /// A strip window is too short for any other size class's layout, so a mode without strip
+    /// support is replaced there by the built-in strip summary instead of falling back.
+    public func needsStripFallback(supported: Set<HUDSizeClass>) -> Bool {
+        self == .strip && !supported.isEmpty && !supported.contains(.strip)
+    }
 }
 
 /// Window size presets offered by the HUD's view switcher. `free` keeps whatever size the user dragged to.
