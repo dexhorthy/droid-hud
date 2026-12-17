@@ -14,7 +14,7 @@ import SwiftUI
 // Motion: none of its own. Units step outward as their time working grows, on each refresh.
 // Large: idle droids are small squares in their base's garrison with the count under it, and each field or waiting
 //   unit carries its short title.
-// Labels: in a regular window where every territory has room, each territory carries its workstream's full name and
+// Labels: in a regular or large window where every territory has room, each territory carries its workstream's full name and
 //   there is no list. Otherwise territories carry a number and the control-group list (beside the map at large,
 //   below it elsewhere) is the legend: number, full workstream name, non-zero counts. Click a row or a territory to
 //   highlight it; click a unit to open its droid.
@@ -44,10 +44,11 @@ struct RTSView: View {
                 switch ctx.sizeClass {
                 case .strip:
                     roster(names, horizontal: true).padding(.horizontal, DS.space(3))
-                case .regular where named:
+                case .regular where named, .large where named:
                     VStack(spacing: 0) {
                         callout
-                        RTSField(ctx: ctx, units: units, named: true, selected: $selected, hoveredGroup: hoveredGroup)
+                        RTSField(ctx: ctx, units: units, named: true, detailed: ctx.sizeClass == .large,
+                                 selected: $selected, hoveredGroup: hoveredGroup)
                     }
                 case .large:
                     HStack(spacing: 0) {
@@ -81,14 +82,16 @@ struct RTSView: View {
                  selected: $selected, hoveredGroup: hoveredGroup)
     }
 
-    /// Whether every territory of a full-window regular map is big enough to carry its name, so the list can go.
-    /// Large windows always keep the side-column list.
+    /// Whether every territory of a full-window map is big enough to carry its name, so the list can go and the map
+    /// gets the whole window.
     private var namesFitOnMap: Bool {
-        guard ctx.sizeClass == .regular else { return false }
+        guard ctx.sizeClass == .regular || ctx.sizeClass == .large else { return false }
         let callout: CGFloat = ctx.droids.contains { $0.status == .waiting } ? 24 : 0
         let m = RTSLayout.map(units, size: CGSize(width: ctx.size.width, height: ctx.size.height - callout),
                               now: ctx.now, header: RTSField.nameHeader)
-        return m.territories.allSatisfy { $0.rect.width >= 150 && $0.rect.height >= 110 }
+        // Large names may drop to body size and wrap to two lines, so a smaller tile still holds one.
+        let (w, h): (CGFloat, CGFloat) = ctx.sizeClass == .large ? (120, 100) : (150, 110)
+        return m.territories.allSatisfy { $0.rect.width >= w && $0.rect.height >= h }
     }
 
     private func divider(vertical: Bool) -> some View {
@@ -225,9 +228,10 @@ struct RTSField: View {
     private func draw(_ m: RTSMap, in g: GraphicsContext) {
         let focus = selected ?? hoveredGroup
         let largest = m.territories.max { $0.rect.width * $0.rect.height < $1.rect.width * $1.rect.height }
+        var ringLabels: [CGRect] = []
         for t in m.territories {
             if t.number == focus { g.fill(Path(t.rect), with: .color(pal.hover)) }
-            if t.number == largest?.number, t.working + t.error > 0 { drawRings(t, in: g) }
+            if t.number == largest?.number, t.working + t.error > 0 { ringLabels = drawRings(t, in: g) }
         }
         // Territory borders: hairlines between neighbours, plus the focused one in the strong line colour.
         var borders = Path()
@@ -240,7 +244,10 @@ struct RTSField: View {
             g.stroke(Path(t.rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
         }
         for t in m.territories { drawBase(t, in: g) }
+        let crowded = Set(m.territories.filter { !countFitsUnderBase($0) }.map(\.number))
         for u in m.units {
+            // A base too short for the count line under it shows the number inside instead of its squares.
+            if detailed, u.status == .idle, crowded.contains(u.number) { continue }
             // Garrisoned idle squares stay small so a grid of them fits inside the base.
             let k = u.status == .idle ? 1 : glyphScale
             RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: k, pal: pal, in: g)
@@ -250,13 +257,13 @@ struct RTSField: View {
                          with: .color(pal.text), lineWidth: DS.Stroke.line)
             }
         }
-        if detailed { drawUnitLabels(m, in: g) }
+        if detailed { drawUnitLabels(m, avoiding: ringLabels, in: g) }
     }
 
     /// Each field and waiting unit's short title beside it, in 13pt secondary ink, cut at the tail to fit its
     /// territory. Tried on the roomier side first, then the other; a label that would overlap a unit, a base, a territory label
     /// or another unit label is left out (the tooltip still has it).
-    private func drawUnitLabels(_ m: RTSMap, in g: GraphicsContext) {
+    private func drawUnitLabels(_ m: RTSMap, avoiding ringLabels: [CGRect], in g: GraphicsContext) {
         let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let r = 6 * glyphScale
         let glyphs = m.units.filter { $0.status != .idle }
@@ -264,7 +271,7 @@ struct RTSField: View {
         var blocked: [CGRect] = m.territories.flatMap { t in
             [labelRect(t).insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2),
              CGRect(x: t.base.minX, y: t.base.maxY + 2, width: 90, height: 16)]
-        }
+        } + ringLabels.map { $0.insetBy(dx: -2, dy: -1) }
         let font = pal.sans(13)
         for u in m.units where u.status != .idle {
             guard let d = droids[u.id], let t = m.territories.first(where: { $0.number == u.number }) else { continue }
@@ -317,9 +324,11 @@ struct RTSField: View {
     }
 
     /// Faint 15m / 1h / 4h rings around the biggest base, so distance reads as time. Each label goes at the first
-    /// of its ring's top end, bottom end or middle that doesn't collide with a label already placed.
-    private func drawRings(_ t: RTSTerritory, in g: GraphicsContext) {
-        guard t.rect.width >= 150, t.rect.height >= 130 else { return }
+    /// of its ring's top end, bottom end or middle that doesn't collide with a label already placed. Returns the
+    /// ring labels' boxes so unit titles can keep clear of them.
+    @discardableResult
+    private func drawRings(_ t: RTSTerritory, in g: GraphicsContext) -> [CGRect] {
+        guard t.rect.width >= 150, t.rect.height >= 130 else { return [] }
         var placed: [CGRect] = [labelRect(t).insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2)]
         for r in RTSLayout.rings {
             let ring = RTSLayout.ring(territory: t, seconds: r.seconds)
@@ -351,12 +360,15 @@ struct RTSField: View {
                 break
             }
         }
+        return Array(placed.dropFirst(2))
     }
 
     /// The idle count grows with its base, on the HUD's type scale: label, body, title, numeral.
     private func idleSize(_ side: CGFloat) -> CGFloat {
         side >= 72 ? 28 : side >= 44 ? 15 : side >= 30 ? 13 : 10
     }
+
+    private func countFitsUnderBase(_ t: RTSTerritory) -> Bool { t.rect.maxY - t.base.maxY >= 16 }
 
     private func drawBase(_ t: RTSTerritory, in g: GraphicsContext) {
         if named {
@@ -378,7 +390,7 @@ struct RTSField: View {
             var parts: [String] = []
             if t.idle > 0 { parts.append("\(t.idle) idle") }
             if t.done > 0 { parts.append("✓ \(t.done)") }
-            if !parts.isEmpty, t.rect.maxY - t.base.maxY >= 16 {
+            if !parts.isEmpty, countFitsUnderBase(t) {
                 g.draw(Text(parts.joined(separator: "  ")).font(pal.mono(10)).foregroundColor(pal.text2),
                        at: CGPoint(x: t.base.minX, y: t.base.maxY + 4), anchor: .topLeading)
                 return
