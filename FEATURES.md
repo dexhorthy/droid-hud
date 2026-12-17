@@ -3,7 +3,7 @@
 Status legend:
 
 - **done**: built and verified (tests, or run against the live API or demo data).
-- **built**: code complete in the macOS app, not yet compiled or run on a Mac.
+- **built**: code complete in the macOS app and compiled by CI on macOS, not yet run on a Mac.
 - **partial**: works with a known gap, noted inline.
 - **planned**: not started.
 
@@ -23,7 +23,7 @@ Status legend:
 12. **done** Query language: `is:`, `repo:`, `model:`, `computer:`, `ws:`, `id:`, `branch:`, negation and quoted text.
 13. **done** Six sort orders (attention, recent, oldest, title, credits, messages).
 14. **done** Export to JSON, CSV (formula-safe) and Markdown.
-15. **done** `droidhud://` deep links (toggle, show, dashboard, next, needs, session, open, reply, search, filter, demo, theme). A reply link never sends on its own: the app asks first. Parsing is strict (see 109).
+15. **done** `droidhud://` deep links (toggle, show, dashboard, next, needs, session, open, reply, search, filter, demo, theme). A reply link never sends on its own: the app asks first. Parsing is strict (see 108).
 16. **done** Notification policy: per-event choices, quiet hours, urgent override, pinned-only, mutes, coalescing bursts.
 17. **done** Credential resolution: Keychain, then `FACTORY_API_KEY`, then config file; keys are masked in all output.
 18. **done** Multiple API profiles (account, org, base URL, web URL).
@@ -48,123 +48,124 @@ Status legend:
 31. **built** Right-click menu with quick actions.
 32. **built** Floating HUD panel that stays on top, on every Space and over full-screen apps.
 33. **built** Compact and expanded HUD layouts.
-34. **built** Six themes, including a retro phosphor theme with scanlines and glow.
-35. **built** HUD opacity, click-through and corner snapping, with a remembered position.
-36. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
-37. **partial** Allow or deny permission prompts from the HUD (`POST …/elicitations/{requestId}`), with a confirmation for broad grants such as auto-run. Persistent "always" options aren't accepted by the API, so the HUD doesn't offer them; it shows "More in Factory…" instead. Not yet run against live sessions.
-38. **partial** Answer ask-user questions (options, multi-select and free text), one answer per question as the API requires. Not yet run against live sessions.
-39. **partial** Reply to a droid, with quick-reply chips (`POST …/messages`). Factory enables this for selected orgs only; if it is refused, the HUD says so and opens the session in Factory.
-40. **partial** Interrupt a running droid (`POST …/interrupt`). Enabled for selected orgs only; if refused, the HUD says so and opens the session in Factory.
-41. **built** Session detail with recent messages.
-42. **built** Pin and mute droids.
-43. **built** Keyboard navigation in the HUD (`j`, `k`, `a` allow once, `o`, `p`, `m`, `c`, `f`, `/`, `Esc`).
-44. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
-45. **built** Command palette with fuzzy search over droids and actions.
-46. **built** Notifications with actions: Allow once, Reply inline, Open, Mute. Allow once and Reply share the HUD's write paths and fallbacks above.
-47. **built** Notification sounds per event and optional spoken alerts.
-48. **built** All-clear celebration when every droid is done.
-49. **built** Dashboard overview: metric tiles, state mix, activity chart, top repos and models.
-50. **built** Session browser with saved filters.
-51. **built** Automations view with schedules, recent runs and 7-day run stats chart.
-52. **built** Computers view with online status and metrics.
-53. **built** Message search across sessions.
-54. **built** Export from the app (JSON, CSV, Markdown) via a save panel.
-55. **built** Settings: API keys in the Keychain with a Test button, profiles, HUD, notifications, polling.
-56. **built** Launch at login.
-57. **built** `droidhud://` URL scheme handling.
-58. **built** Open in Factory and copy session ID or link.
-59. **built** Connection status badge and toasts for errors.
+34. **built** Eight themes: Factory Dark (the default), Factory Light, and six others, including a retro phosphor theme with scanlines and glow.
+35. **built** Factory look: Geist and Geist Mono are bundled in the app (OFL), labels and buttons use uppercase Geist Mono, surfaces are flat with 1px hairlines and small corners, and the accent is Factory orange. Buttons pick black or white text by fill brightness.
+36. **built** HUD opacity, click-through and corner snapping, with a remembered position.
+37. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
+38. **partial** Allow or deny permission prompts from the HUD (`POST …/elicitations/{requestId}`), with a confirmation for broad grants such as auto-run. Persistent "always" options aren't accepted by the API, so the HUD doesn't offer them; it shows "More in Factory…" instead. Not yet run against live sessions.
+39. **partial** Answer ask-user questions (options, multi-select and free text), one answer per question as the API requires. Not yet run against live sessions.
+40. **partial** Reply to a droid, with quick-reply chips (`POST …/messages`). Factory enables this for selected orgs only; if it is refused, the HUD says so and opens the session in Factory.
+41. **partial** Interrupt a running droid (`POST …/interrupt`). Enabled for selected orgs only; if refused, the HUD says so and opens the session in Factory.
+42. **built** Session detail with recent messages.
+43. **built** Pin and mute droids.
+44. **built** Keyboard navigation in the HUD (`j`, `k`, `a` allow once, `o`, `p`, `m`, `c`, `f`, `/`, `Esc`).
+45. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
+46. **built** Command palette with fuzzy search over droids and actions.
+47. **built** Notifications with actions: Allow once, Reply inline, Open, Mute. Allow once and Reply share the HUD's write paths and fallbacks above.
+48. **built** Notification sounds per event and optional spoken alerts.
+49. **built** All-clear celebration when every droid is done.
+50. **built** Dashboard overview: metric tiles, state mix, activity chart, top repos and models.
+51. **built** Session browser with saved filters.
+52. **built** Automations view with schedules, recent runs and 7-day run stats chart.
+53. **built** Computers view with online status and metrics.
+54. **built** Message search across sessions.
+55. **built** Export from the app (JSON, CSV, Markdown) via a save panel.
+56. **built** Settings: API keys in the Keychain with a Test button, profiles, HUD, notifications, polling.
+57. **built** Launch at login.
+58. **built** `droidhud://` URL scheme handling.
+59. **built** Open in Factory and copy session ID or link.
+60. **built** Connection status badge and toasts for errors.
 
 ## Project
 
-60. **done** CI: secret scan, Linux tests, macOS build, test and app bundle.
-61. **done** Pre-commit secret scan hook.
-62. **done** App bundling script (ad-hoc signed, optional universal build).
-63. **partial** App icon: generated by `scripts/make-icon.sh` at bundle time; no designed artwork yet.
+61. **done** CI: secret scan, Linux tests, macOS build, test and app bundle.
+62. **done** Pre-commit secret scan hook.
+63. **done** App bundling script (ad-hoc signed, optional universal build).
+64. **partial** App icon: generated by `scripts/make-icon.sh` at bundle time; no designed artwork yet.
 
 ## Watchdogs and automation
 
-64. **done** Stuck-droid alert: a running droid with no activity for 20 minutes (configurable) raises one event.
-65. **done** Daily credit budget alert, re-armed each day.
-66. **done** `is:stalled` filter in the query language.
-67. **done** `droidhud watch --stall M --budget N`.
-68. **built** Watchdog settings in the app (Settings → Notifications).
-69. **done** Waiting reminder: a droid that has waited on you for 15 minutes (configurable, measured from when it started waiting) raises one "Still waiting on you" event; `droidhud watch --remind M`, and `droidhud needs` shows how long each droid has waited.
-70. **built** Reminder settings in the app (Settings → Notifications), with time-sensitive notifications that carry the Allow once and Reply actions.
-71. **partial** Shortcuts actions via App Intents (expanded in 104–106). They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build (`scripts/make-xcodeproj.sh`, 113).
+65. **done** Stuck-droid alert: a running droid with no activity for 20 minutes (configurable) raises one event.
+66. **done** Daily credit budget alert, re-armed each day.
+67. **done** `is:stalled` filter in the query language.
+68. **done** `droidhud watch --stall M --budget N`.
+69. **built** Watchdog settings in the app (Settings → Notifications).
+70. **done** Waiting reminder: a droid that has waited on you for 15 minutes (configurable, measured from when it started waiting) raises one "Still waiting on you" event; `droidhud watch --remind M`, and `droidhud needs` shows how long each droid has waited.
+71. **built** Reminder settings in the app (Settings → Notifications), with time-sensitive notifications that carry the Allow once and Reply actions.
+72. **partial** Shortcuts actions via App Intents (expanded in 103–105). They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build (`scripts/make-xcodeproj.sh`, 112).
 
 ## Diagnostics and scripting
 
-72. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
-73. **built** The same checks in the app under Settings → API Keys → Diagnostics.
-74. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
+73. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
+74. **built** The same checks in the app under Settings → API Keys → Diagnostics.
+75. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
 
 ## Catch-up
 
-75. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
-76. **built** "Copy Today's Digest" in the menu bar menu.
-77. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
-78. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
+76. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
+77. **built** "Copy Today's Digest" in the menu bar menu.
+78. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
+79. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
 
 ## Visibility
 
-79. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
-80. **done** Quiet count in the CLI status header.
-81. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
+80. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
+81. **done** Quiet count in the CLI status header.
+82. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
 
 ## Spend
 
-82. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
-83. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
+83. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
+84. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
 
 ## Mac readiness
 
-84. **done** `scripts/mac-check.sh`: toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature check in one step.
-85. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
-86. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
+85. **done** `scripts/mac-check.sh`: toolchain, secret scan, build, tests, CLI smoke test, app bundle and signature check in one step.
+86. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
+87. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
 
 ## Workstreams
 
-87. **done** Workstream progress: agents finished out of total, plus working and waiting counts, with a bar in `droidhud status`.
-88. **built** Segmented progress bar and label on each workstream in the menu bar popover.
+88. **done** Workstream progress: agents finished out of total, plus working and waiting counts, with a bar in `droidhud status`.
+89. **built** Segmented progress bar and label on each workstream in the menu bar popover.
 
 ## Pull requests
 
-89. **done** "Pull request opened" event when a droid links a new pull request, in the watch feed and notifications.
-90. **done** `droidhud prs [filter…]`: every linked pull request as owner/repo#number with its droid and state, newest first, with `--json`.
-91. **built** Dashboard "Pull requests" card: the eight most recent, click to open on GitHub, right-click to select the droid.
-92. **done** Demo droids sometimes open a pull request when they finish.
+90. **done** "Pull request opened" event when a droid links a new pull request, in the watch feed and notifications.
+91. **done** `droidhud prs [filter…]`: every linked pull request as owner/repo#number with its droid and state, newest first, with `--json`.
+92. **built** Dashboard "Pull requests" card: the eight most recent, click to open on GitHub, right-click to select the droid.
+93. **done** Demo droids sometimes open a pull request when they finish.
 
 ## Triage
 
-93. **done** Waiting queue: droids that need you, longest wait first. `droidhud needs` uses it, and so does the "next droid that needs you" hotkey.
-94. **built** "waiting 12m" chip on session cards once a droid has waited a minute, with the time it started waiting.
-95. **done** `droidhud repos`: droids, running, waiting, idle, pull requests and credits per repository, with `--json`.
-96. **done** `droidhud open <id>`: prints the session's Factory link and opens it in the browser when run in a terminal.
+94. **done** Waiting queue: droids that need you, longest wait first. `droidhud needs` uses it, and so does the "next droid that needs you" hotkey.
+95. **built** "waiting 12m" chip on session cards once a droid has waited a minute, with the time it started waiting.
+96. **done** `droidhud repos`: droids, running, waiting, idle, pull requests and credits per repository, with `--json`.
+97. **done** `droidhud open <id>`: prints the session's Factory link and opens it in the browser when run in a terminal.
 
 ## Honest writes
 
-97. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
+98. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
 
 ## Widgets, Shortcuts and system integrations
 
-100. **done** Widget summary in the core: `WidgetSnapshot` (counts, most urgent droids, activity sparkline, credits today, budget, connection, theme), written atomically to the App Group container, with version and size checks, and a reload gate that spends WidgetKit's budget only on visible changes (immediately when the needs-you count or connection changes, otherwise at most once a minute).
-101. **built** Widgets: Needs You (small), Droid Fleet (medium), Droid Board (large and extra large). They follow the HUD theme, show live "waiting 4m" timers, flag stale data after 10 minutes, and tap through to the next droid, a session or the dashboard.
-102. **built** Watch a Droid widget (small, medium): pick one droid in the widget's settings, or leave it empty to follow whichever needs you most.
-103. **built** Control Center and menu bar controls on macOS 26: Next Droid (shows the needs-you count) and Toggle Droid HUD. Compiled only with the macOS 26 SDK (Swift 6.2); older Xcodes leave them out.
-104. **built** Shortcuts actions: Get Droid Status (spoken sentence), Find Droids (by state and text, returns droids), Open Droid in HUD, Open Droid in Factory, Show Next Droid That Needs Me, Snooze Droid Notifications, Toggle HUD, Open Dashboard, Refresh. Droids are a Shortcuts type with title, state, repo, branch, waiting-since, pull requests and Factory link.
-105. **built** Write actions for Shortcuts, each asking for confirmation first: Reply to Droid (`POST …/messages`) and Allow Droid Once (`POST …/elicitations/{requestId}`). They share the HUD's write paths and fallbacks, so a refusal opens the droid in Factory.
-106. **built** Siri phrases for status, next droid, find, open, reply, toggle, snooze and dashboard.
-107. **built** Spotlight: droids and workstreams are indexed with state, repo, branch, workstream, model and PR keywords; only changed items are re-sent; demo droids are cleared when you leave demo mode; picking a result focuses the droid in the HUD. Can be turned off (Settings → Integrations), which removes them.
-108. **built** Focus filter: per Focus, choose All alerts / Only droids that need me / Only pinned droids / No alerts, limit to some repositories, and hide the HUD (it comes back when the Focus ends, unless you changed it meanwhile).
-109. **done** `droidhud://` hardening: ids must look like ids, text and queries are length-capped and stripped of control and bidi-override characters, URLs with credentials, ports, extra path parts or repeated parameters are rejected, links are rate-limited (8 per 5 seconds), only one confirmation prompt shows at a time, and a link that switches demo mode asks first.
-110. **done** Core logic for the above, tested on Linux: droid lookup for Shortcuts, spoken fleet status, reply validation, Spotlight records and diffing, Focus filter rules and HUD restore.
-111. **built** Settings → Integrations: widget and Spotlight switches, App Group status, the active Focus filter, and copyable `droidhud://` links.
-112. **built** `scripts/bundle-app.sh` embeds the widget extension (`Contents/PlugIns/DroidHUDWidgets.appex`, sandboxed, App Group entitlement) and signs inside-out. `WIDGETS=0` leaves it out; `TEAM_ID` and `SIGN_IDENTITY` sign with a real identity. Ad-hoc builds embed the widgets, but macOS may not let an ad-hoc widget read the App Group, so widgets may show "Open Droid HUD" until the app is signed with a team.
-113. **built** `Xcode/project.yml` (XcodeGen) and `scripts/make-xcodeproj.sh`: an Xcode build of the app and widget extension, which is the build that makes Shortcuts and Siri list the actions.
-114. **planned** Lock Screen widgets: macOS has no Lock Screen widget slots; the same widgets show on the desktop and in Notification Center.
+99. **done** Widget summary in the core: `WidgetSnapshot` (counts, most urgent droids, activity sparkline, credits today, budget, connection, theme), written atomically to the App Group container, with version and size checks, and a reload gate that spends WidgetKit's budget only on visible changes (immediately when the needs-you count or connection changes, otherwise at most once a minute).
+100. **built** Widgets: Needs You (small), Droid Fleet (medium), Droid Board (large and extra large). They follow the HUD theme, show live "waiting 4m" timers, flag stale data after 10 minutes, and tap through to the next droid, a session or the dashboard.
+101. **built** Watch a Droid widget (small, medium): pick one droid in the widget's settings, or leave it empty to follow whichever needs you most.
+102. **built** Control Center and menu bar controls on macOS 26: Next Droid (shows the needs-you count) and Toggle Droid HUD. Compiled only with the macOS 26 SDK (Swift 6.2); older Xcodes leave them out.
+103. **built** Shortcuts actions: Get Droid Status (spoken sentence), Find Droids (by state and text, returns droids), Open Droid in HUD, Open Droid in Factory, Show Next Droid That Needs Me, Snooze Droid Notifications, Toggle HUD, Open Dashboard, Refresh. Droids are a Shortcuts type with title, state, repo, branch, waiting-since, pull requests and Factory link.
+104. **built** Write actions for Shortcuts, each asking for confirmation first: Reply to Droid (`POST …/messages`) and Allow Droid Once (`POST …/elicitations/{requestId}`). They share the HUD's write paths and fallbacks, so a refusal opens the droid in Factory.
+105. **built** Siri phrases for status, next droid, find, open, reply, toggle, snooze and dashboard.
+106. **built** Spotlight: droids and workstreams are indexed with state, repo, branch, workstream, model and PR keywords; only changed items are re-sent; demo droids are cleared when you leave demo mode; picking a result focuses the droid in the HUD. Can be turned off (Settings → Integrations), which removes them.
+107. **built** Focus filter: per Focus, choose All alerts / Only droids that need me / Only pinned droids / No alerts, limit to some repositories, and hide the HUD (it comes back when the Focus ends, unless you changed it meanwhile).
+108. **done** `droidhud://` hardening: ids must look like ids, text and queries are length-capped and stripped of control and bidi-override characters, URLs with credentials, ports, extra path parts or repeated parameters are rejected, links are rate-limited (8 per 5 seconds), only one confirmation prompt shows at a time, and a link that switches demo mode asks first.
+109. **done** Core logic for the above, tested on Linux: droid lookup for Shortcuts, spoken fleet status, reply validation, Spotlight records and diffing, Focus filter rules and HUD restore.
+110. **built** Settings → Integrations: widget and Spotlight switches, App Group status, the active Focus filter, and copyable `droidhud://` links.
+111. **built** `scripts/bundle-app.sh` embeds the widget extension (`Contents/PlugIns/DroidHUDWidgets.appex`, sandboxed, App Group entitlement) and signs inside-out. `WIDGETS=0` leaves it out; `TEAM_ID` and `SIGN_IDENTITY` sign with a real identity. Ad-hoc builds embed the widgets, but macOS may not let an ad-hoc widget read the App Group, so widgets may show "Open Droid HUD" until the app is signed with a team.
+112. **built** `Xcode/project.yml` (XcodeGen) and `scripts/make-xcodeproj.sh`: an Xcode build of the app and widget extension, which is the build that makes Shortcuts and Siri list the actions.
+113. **planned** Lock Screen widgets: macOS has no Lock Screen widget slots; the same widgets show on the desktop and in Notification Center.
 
 ## Planned
 
-98. **built** Desktop widget: see 100–103.
-99. **planned** Screenshots in the README.
+114. **built** Desktop widget: see 99–102.
+115. **planned** Screenshots in the README.
