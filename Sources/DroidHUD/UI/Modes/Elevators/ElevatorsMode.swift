@@ -10,6 +10,7 @@ enum ElevatorsMode {
 }
 
 struct ElevatorsView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -35,7 +36,7 @@ struct ElevatorsView: View {
                         if let d = droids[car.id] { carView(car, droid: d) }
                     }
                     if ctx.droids.isEmpty, let row = bank.floorRows.first {
-                        Text("Lobby is empty").dsLabel(DS.textFaint, size: 9)
+                        Text("Lobby is empty").dsLabel(palette.faint, size: 9, in: palette)
                             .frame(width: row.width, height: row.height)
                             .offset(x: row.minX, y: row.minY - row.height)
                     }
@@ -51,18 +52,18 @@ struct ElevatorsView: View {
         let lobbyWaiting = bank.waiting > 0
         return Canvas { gc, _ in
             for s in bank.shafts {
-                gc.stroke(Path(roundedRect: s.well, cornerRadius: DS.Radius.xs), with: .color(DS.line),
+                gc.stroke(Path(roundedRect: s.well, cornerRadius: DS.Radius.xs), with: .color(palette.line),
                           lineWidth: DS.Stroke.line)
                 for row in bank.floorRows.dropFirst() {
                     var p = Path()
                     p.move(to: CGPoint(x: s.well.minX, y: row.maxY))
                     p.addLine(to: CGPoint(x: s.well.maxX, y: row.maxY))
-                    gc.stroke(p, with: .color(DS.line.opacity(0.5)), lineWidth: DS.Stroke.hairline)
+                    gc.stroke(p, with: .color(palette.line.opacity(0.5)), lineWidth: DS.Stroke.hairline)
                 }
             }
             for (f, row) in bank.floorRows.enumerated() {
-                let color = f == 0 && lobbyWaiting ? DS.accent : (f == 0 ? DS.textDim : DS.textFaint)
-                let label = Text(ElevatorLayout.floorLabel(f)).font(DS.mono(f == 0 ? 10 : 9)).foregroundStyle(color)
+                let color = f == 0 && lobbyWaiting ? palette.accent : (f == 0 ? palette.text2 : palette.faint)
+                let label = Text(ElevatorLayout.floorLabel(f)).font(palette.mono(f == 0 ? 10 : 9)).foregroundStyle(color)
                 gc.draw(label, at: CGPoint(x: bank.axis.maxX - 2, y: row.midY), anchor: .trailing)
             }
         }
@@ -75,29 +76,29 @@ struct ElevatorsView: View {
 
     private func indicator(_ s: ElevatorShaft, compact: Bool) -> some View {
         let waiting = s.waiting > 0
-        let floorColor = waiting ? DS.accent : (s.shownFloor == nil ? DS.textFaint : DS.text)
+        let floorColor = waiting ? palette.accent : (s.shownFloor == nil ? palette.faint : palette.text)
         let count = s.hidden > 0 ? "\(s.count) +\(s.hidden)" : "\(s.count)"
         let floor = HStack(spacing: 2) {
-            Text(floorText(s)).font(DS.mono(compact ? 11 : 14)).monospacedDigit().foregroundStyle(floorColor)
+            Text(floorText(s)).font(palette.mono(compact ? 11 : 14)).monospacedDigit().foregroundStyle(floorColor)
             if s.direction == .up {
-                Image(systemName: "arrowtriangle.up.fill").font(.system(size: compact ? 5 : 6)).foregroundStyle(DS.textDim)
+                Image(systemName: "arrowtriangle.up.fill").font(.system(size: compact ? 5 : 6)).foregroundStyle(palette.text2)
             }
             Spacer(minLength: 0)
             if s.indicator.width >= 44 {
-                Text(count).font(DS.mono(8)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text(count).font(palette.mono(8)).monospacedDigit().foregroundStyle(palette.faint)
             }
         }
         return Button { if let id = s.lead { ctx.open(id) } } label: {
             VStack(alignment: .leading, spacing: 1) {
                 if !compact {
-                    Text(s.name).dsLabel(DS.textDim, size: 8).lineLimit(1).truncationMode(.tail)
+                    Text(s.name).dsLabel(palette.text2, size: 8, in: palette).lineLimit(1).truncationMode(.tail)
                 }
                 floor
             }
             .padding(.horizontal, 4).padding(.vertical, 3)
             .frame(width: s.indicator.width, height: s.indicator.height, alignment: .leading)
-            .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+            .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.Stroke.line))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -109,20 +110,20 @@ struct ElevatorsView: View {
         let f = car.frame
         let isHover = hovered == car.id
         let shape = RoundedRectangle(cornerRadius: 2)
-        let stroke: Color = isHover ? DS.text : (car.doorsOpen ? DS.accent : (car.status == .idle || car.status == .done ? DS.line : DS.lineStrong))
+        let stroke: Color = isHover ? palette.text : (car.doorsOpen ? palette.accent : (car.status == .idle || car.status == .done ? palette.line : palette.lineStrong))
         return Button { ctx.open(car.id) } label: {
             ZStack(alignment: .top) {
                 if car.doorsOpen {
                     // Doors slid open: two panels pushed to the sides, the gap showing an empty car.
                     HStack(spacing: 0) {
-                        Rectangle().fill(DS.surface).frame(width: f.width * 0.22)
+                        Rectangle().fill(palette.surface).frame(width: f.width * 0.22)
                         Spacer(minLength: 0)
-                        Rectangle().fill(DS.surface).frame(width: f.width * 0.22)
+                        Rectangle().fill(palette.surface).frame(width: f.width * 0.22)
                     }
                 } else {
-                    shape.fill(car.status == .done ? DS.sunken : DS.surface)
+                    shape.fill(car.status == .done ? palette.sunken : palette.surface)
                     if f.width >= 6, car.status == .working || car.status == .error {
-                        Rectangle().fill(DS.status(car.status == .working ? .working : .error))
+                        Rectangle().fill(palette.status(car.status == .working ? .working : .error))
                             .frame(height: 2).padding(.horizontal, 2).padding(.top, 2)
                     }
                 }
@@ -148,25 +149,25 @@ struct ElevatorsView: View {
         let lampsW = min(cell.width * 0.45, CGFloat(bank.floors) * 8)
         return Button { if let id = s.lead { ctx.open(id) } } label: {
             HStack(spacing: 8) {
-                Text(floorText(s)).font(DS.mono(18)).monospacedDigit()
-                    .foregroundStyle(waiting ? DS.accent : (s.shownFloor == nil ? DS.textFaint : DS.text))
+                Text(floorText(s)).font(palette.mono(18)).monospacedDigit()
+                    .foregroundStyle(waiting ? palette.accent : (s.shownFloor == nil ? palette.faint : palette.text))
                     .frame(minWidth: 22, alignment: .trailing)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 4) {
-                        Text(s.name).dsLabel(DS.textDim, size: 9).lineLimit(1).truncationMode(.tail)
+                        Text(s.name).dsLabel(palette.text2, size: 9, in: palette).lineLimit(1).truncationMode(.tail)
                         if s.direction == .up {
-                            Image(systemName: "arrowtriangle.up.fill").font(.system(size: 6)).foregroundStyle(DS.textDim)
+                            Image(systemName: "arrowtriangle.up.fill").font(.system(size: 6)).foregroundStyle(palette.text2)
                         }
                         Spacer(minLength: 0)
-                        Text("\(s.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                        Text("\(s.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                     }
                     lamps(s, floors: bank.floors).frame(width: lampsW, height: 6)
                 }
             }
             .padding(.horizontal, 8)
             .frame(width: cell.width, height: cell.height, alignment: .leading)
-            .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+            .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.Stroke.line))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -181,7 +182,7 @@ struct ElevatorsView: View {
             ForEach(0..<floors, id: \.self) { f in
                 let on = lit.contains(f)
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(on ? (f == 0 && s.waiting > 0 ? DS.accent : DS.textDim) : DS.line.opacity(0.6))
+                    .fill(on ? (f == 0 && s.waiting > 0 ? palette.accent : palette.text2) : palette.line.opacity(0.6))
             }
         }
     }
@@ -194,3 +195,4 @@ struct ElevatorsView: View {
 #Preview("Elevators · large") { ElevatorsView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Elevators · 60") { ElevatorsView(ctx: .demo(.regular, droids: ModeDroid.demo(count: 60))).frame(width: 420, height: 520).background(DS.bg) }
 #Preview("Elevators · empty") { ElevatorsView(ctx: .demo(.regular, droids: [])).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Elevators · regular · light") { ElevatorsView(ctx: .demo(.regular, palette: .light)).frame(width: 420, height: 520).background(DS.Palette.light.bg) }

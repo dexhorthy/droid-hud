@@ -9,6 +9,7 @@ enum OscilloscopeMode {
 }
 
 struct OscilloscopeView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var appeared = Date()
     @State private var hovered: String?
@@ -59,7 +60,7 @@ struct OscilloscopeView: View {
             readout
                 .padding(.horizontal, DS.space(3))
                 .frame(height: 24)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
             GeometryReader { geo in
                 let list = droids
                 let lanes = OscilloscopeLayout.lanes(count: list.count, height: Double(geo.size.height), minLane: minLane)
@@ -67,7 +68,7 @@ struct OscilloscopeView: View {
                 let laneH = CGFloat(min(lanes.laneHeight, 64))
                 let screen = CGRect(x: labelWidth, y: 0, width: max(geo.size.width - labelWidth, 0), height: geo.size.height)
                 ZStack(alignment: .topLeading) {
-                    Rectangle().fill(DS.sunken).frame(width: screen.width, height: screen.height).offset(x: screen.minX)
+                    Rectangle().fill(palette.sunken).frame(width: screen.width, height: screen.height).offset(x: screen.minX)
                     Canvas { gc, _ in
                         drawGraticule(gc, in: screen)
                         for (i, d) in list.prefix(lanes.shown).enumerated() {
@@ -77,10 +78,10 @@ struct OscilloscopeView: View {
                                 var sep = Path()
                                 sep.move(to: CGPoint(x: screen.minX, y: band.minY))
                                 sep.addLine(to: CGPoint(x: screen.maxX, y: band.minY))
-                                gc.stroke(sep, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+                                gc.stroke(sep, with: .color(palette.line), lineWidth: DS.Stroke.hairline)
                             }
                         }
-                        gc.stroke(Path(screen), with: .color(DS.line), lineWidth: DS.hairline)
+                        gc.stroke(Path(screen), with: .color(palette.line), lineWidth: DS.hairline)
                     }
                     ForEach(Array(list.prefix(lanes.shown).enumerated()), id: \.element.id) { i, d in
                         label(i, d, laneH: laneH)
@@ -90,13 +91,13 @@ struct OscilloscopeView: View {
                     }
                     if lanes.shown < list.count {
                         Text("+\(list.count - lanes.shown) more")
-                            .font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                            .font(palette.mono(9)).foregroundStyle(palette.faint)
                             .frame(width: geo.size.width - DS.space(2), height: laneH, alignment: .leading)
                             .padding(.leading, DS.space(2))
                             .offset(y: CGFloat(lanes.shown) * laneH)
                     }
                     if list.isEmpty {
-                        Text("NO SIGNAL").dsLabel(DS.textFaint)
+                        Text("NO SIGNAL").dsLabel(palette.faint, in: palette)
                             .frame(width: screen.width, height: screen.height)
                             .offset(x: screen.minX)
                     }
@@ -130,11 +131,11 @@ struct OscilloscopeView: View {
     }
 
     @ViewBuilder private func label(_ i: Int, _ d: ModeDroid, laneH: CGFloat) -> some View {
-        let color = d.status == .waiting ? DS.accent : (hovered == d.id ? DS.text : DS.textDim)
+        let color = d.status == .waiting ? palette.accent : (hovered == d.id ? palette.text : palette.text2)
         HStack(spacing: DS.space(1) + 2) {
-            Text(OscilloscopeLayout.channel(i)).font(DS.mono(9)).foregroundStyle(traceColor(d.status))
+            Text(OscilloscopeLayout.channel(i)).font(palette.mono(9)).foregroundStyle(traceColor(d.status))
             if ctx.sizeClass != .compact {
-                Text(d.title).font(DS.mono(ctx.sizeClass == .large ? 11 : 10)).foregroundStyle(color)
+                Text(d.title).font(palette.mono(ctx.sizeClass == .large ? 11 : 10)).foregroundStyle(color)
                     .lineLimit(1).truncationMode(.tail)
             }
         }
@@ -148,16 +149,16 @@ struct OscilloscopeView: View {
         let errors = ctx.droids.filter { $0.status == .error }.count
         let wide = ctx.sizeClass == .regular || ctx.sizeClass == .large
         return HStack(spacing: DS.space(3)) {
-            Text("\(ctx.droids.count) CH").foregroundStyle(DS.textDim)
-            if waiting > 0 { Text("\(waiting) WAIT").foregroundStyle(DS.accent) }
-            if errors > 0 && ctx.sizeClass != .column { Text("\(errors) ERR").foregroundStyle(DS.status(.error)) }
+            Text("\(ctx.droids.count) CH").foregroundStyle(palette.text2)
+            if waiting > 0 { Text("\(waiting) WAIT").foregroundStyle(palette.accent) }
+            if errors > 0 && ctx.sizeClass != .column { Text("\(errors) ERR").foregroundStyle(palette.status(.error)) }
             Spacer(minLength: 0)
             if wide {
-                Text("\(Int(OscilloscopeLayout.secondsPerDivision))s/div").foregroundStyle(DS.textFaint)
-                Text("AUTO").foregroundStyle(DS.textFaint)
+                Text("\(Int(OscilloscopeLayout.secondsPerDivision))s/div").foregroundStyle(palette.faint)
+                Text("AUTO").foregroundStyle(palette.faint)
             }
         }
-        .font(DS.mono(10)).lineLimit(1)
+        .font(palette.mono(10)).lineLimit(1)
     }
 
     // MARK: Strip: one mini scope per droid
@@ -170,15 +171,15 @@ struct OscilloscopeView: View {
             let shown = Array(list.prefix(fit))
             HStack(spacing: DS.space(1)) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("SCOPE").dsLabel(DS.textFaint, size: 9)
-                    Text("\(list.count) CH").font(DS.mono(10)).foregroundStyle(DS.textDim)
+                    Text("SCOPE").dsLabel(palette.faint, size: 9, in: palette)
+                    Text("\(list.count) CH").font(palette.mono(10)).foregroundStyle(palette.text2)
                     if list.count > shown.count {
-                        Text("+\(list.count - shown.count)").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+                        Text("+\(list.count - shown.count)").font(palette.mono(9)).foregroundStyle(palette.faint)
                     }
                 }
                 .frame(width: 56, alignment: .leading)
                 if list.isEmpty {
-                    Text("NO SIGNAL").dsLabel(DS.textFaint)
+                    Text("NO SIGNAL").dsLabel(palette.faint, in: palette)
                     Spacer(minLength: 0)
                 }
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, d in
@@ -202,15 +203,15 @@ struct OscilloscopeView: View {
                 }
                 HStack(spacing: 4) {
                     Text(OscilloscopeLayout.channel(i)).foregroundStyle(traceColor(d.status))
-                    Text(d.title).foregroundStyle(d.status == .waiting ? DS.accent : DS.textDim)
+                    Text(d.title).foregroundStyle(d.status == .waiting ? palette.accent : palette.text2)
                         .lineLimit(1).truncationMode(.tail)
                 }
-                .font(DS.mono(9))
+                .font(palette.mono(9))
                 .padding(.horizontal, 4).padding(.top, 2)
             }
-            .background(DS.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .background(palette.sunken, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                .strokeBorder(hovered == d.id ? DS.lineStrong : DS.line, lineWidth: DS.hairline))
+                .strokeBorder(hovered == d.id ? palette.lineStrong : palette.line, lineWidth: DS.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -223,7 +224,7 @@ struct OscilloscopeView: View {
     // MARK: Drawing
 
     private func traceColor(_ s: ModeStatus) -> Color {
-        s == .done || s == .idle ? DS.textFaint : DS.status(s)
+        s == .done || s == .idle ? palette.faint : palette.status(s)
     }
 
     private func drawGraticule(_ gc: GraphicsContext, in r: CGRect, minor: Bool = true) {
@@ -234,7 +235,7 @@ struct OscilloscopeView: View {
             let x = r.minX + r.width * CGFloat(i) / CGFloat(divs)
             grid.move(to: CGPoint(x: x, y: r.minY)); grid.addLine(to: CGPoint(x: x, y: r.maxY))
         }
-        gc.stroke(grid, with: .color(DS.line.opacity(minor ? 0.6 : 0.5)), lineWidth: DS.Stroke.hairline)
+        gc.stroke(grid, with: .color(palette.line.opacity(minor ? 0.6 : 0.5)), lineWidth: DS.Stroke.hairline)
         if minor {
             // Centre graticule line with small ticks, like a real scope face.
             var centre = Path(), ticks = Path()
@@ -243,8 +244,8 @@ struct OscilloscopeView: View {
             for y in stride(from: r.minY, through: r.maxY, by: 8) {
                 ticks.move(to: CGPoint(x: x0 - 2, y: y)); ticks.addLine(to: CGPoint(x: x0 + 2, y: y))
             }
-            gc.stroke(centre, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
-            gc.stroke(ticks, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            gc.stroke(centre, with: .color(palette.line), lineWidth: DS.Stroke.hairline)
+            gc.stroke(ticks, with: .color(palette.line), lineWidth: DS.Stroke.hairline)
         }
     }
 
@@ -256,7 +257,7 @@ struct OscilloscopeView: View {
         // Baseline for this channel.
         var base = Path()
         base.move(to: CGPoint(x: band.minX, y: mid)); base.addLine(to: CGPoint(x: band.maxX, y: mid))
-        gc.stroke(base, with: .color(DS.line.opacity(0.6)), lineWidth: DS.Stroke.hairline)
+        gc.stroke(base, with: .color(palette.line.opacity(0.6)), lineWidth: DS.Stroke.hairline)
         var path = Path()
         for (i, y) in ys.enumerated() {
             let p = CGPoint(x: band.minX + band.width * CGFloat(i) / CGFloat(points - 1), y: mid - CGFloat(y) * amp)
@@ -273,3 +274,4 @@ struct OscilloscopeView: View {
 #Preview("Oscilloscope · regular") { OscilloscopeView(ctx: .demo(.regular)).frame(width: 420, height: 520).background(DS.bg) }
 #Preview("Oscilloscope · large") { OscilloscopeView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Oscilloscope · 60") { OscilloscopeView(ctx: .demo(.regular, droids: ModeDroid.demo(count: 60))).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Oscilloscope · regular · light") { OscilloscopeView(ctx: .demo(.regular, palette: .light)).frame(width: 420, height: 520).background(DS.Palette.light.bg) }
