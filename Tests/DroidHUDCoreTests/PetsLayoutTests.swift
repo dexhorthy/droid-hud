@@ -44,7 +44,7 @@ final class PetsLayoutTests: XCTestCase {
     }
 
     func testPenFitsEveryFleetSize() {
-        for size in HUDSizeClass.allCases.map(\.presetSize) {
+        for size in HUDSizePreset.allCases.compactMap(\.size).map({ CGSize(width: $0.width, height: $0.height) }) {
             for n in [0, 1, 12, 60] {
                 let p = L.pen(count: n, in: size, gap: 4, minWidth: 36, maxWidth: 120, aspect: 1.2)
                 if n == 0 { XCTAssertEqual(p, .empty); continue }
