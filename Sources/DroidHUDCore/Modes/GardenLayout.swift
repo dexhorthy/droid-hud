@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Mirrors the HUD's mode status so the garden maths stays testable without SwiftUI.
 public enum GardenStatus: String, CaseIterable, Sendable {
