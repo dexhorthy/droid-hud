@@ -70,8 +70,8 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                          border: "#2E2C2B", fontFamily: "Geist", monoFontFamily: "Geist Mono",
                                          uppercaseLabels: true, flat: true)
     public static let factoryLight = HUDTheme(id: "factory-light", name: "Factory Light", background: "#F9F9F9", panel: "#FFFFFF",
-                                              text: "#1D1A18", secondaryText: "#8A8380", accent: "#1D1A18", running: "#1F8F57",
-                                              queued: "#A49D9A", needsInput: "#EE6018", idle: "#B8B3B0", danger: "#D93036",
+                                              text: "#1D1A18", secondaryText: "#77716F", accent: "#1D1A18", running: "#1F8F57",
+                                              queued: "#948E8B", needsInput: "#EE6018", idle: "#B4AFAC", danger: "#D93036",
                                               monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
                                               border: "#D6D3D2", fontFamily: "Geist", monoFontFamily: "Geist Mono",
                                               uppercaseLabels: true, flat: true)

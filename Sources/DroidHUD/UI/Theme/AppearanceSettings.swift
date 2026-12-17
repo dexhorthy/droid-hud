@@ -103,7 +103,9 @@ struct ThemeSwatch: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 Text(theme.style.brandTitle)
-                    .font(.system(size: 9, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .font(theme.usesUppercaseLabels ? colors.font(size: 9, weight: .medium, mono: true)
+                          : .system(size: 9, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .tracking(theme.usesUppercaseLabels ? 0.8 : 0)
                     .foregroundStyle(colors.accent)
                     .hudGlow(colors.accent, enabled: theme.glow, radius: 3)
                     .lineLimit(1)
@@ -123,7 +125,7 @@ struct ThemeSwatch: View {
         .background { HUDBackdrop(theme: theme) }
         .clipShape(RoundedRectangle(cornerRadius: max(4, theme.cornerRadius / 2 + 2)))
         .overlay(RoundedRectangle(cornerRadius: max(4, theme.cornerRadius / 2 + 2))
-            .stroke(selected ? Color.accentColor : colors.secondary.opacity(0.3), lineWidth: selected ? 2.5 : 1))
+            .stroke(selected ? Color.accentColor : (theme.isFlat ? colors.border : colors.secondary.opacity(0.3)), lineWidth: selected ? 2.5 : 1))
         .hudTheme(theme)
         .environment(\.colorScheme, theme.prefersDark ? .dark : .light)
         .contentShape(Rectangle())
@@ -139,7 +141,7 @@ struct ContrastReport: View {
         let worst = issues.min { $0.ratio < $1.ratio }
         LabeledContent("Contrast check") {
             if let worst {
-                Text("Meets WCAG AA. Lowest: \(worst.role.replacingOccurrences(of: "/", with: " on ")) at \(String(format: "%.1f", worst.ratio)):1")
+                Text("Meets WCAG AA. Increase contrast lifts \(worst.role.replacingOccurrences(of: "/", with: " on ")) from \(String(format: "%.1f", worst.ratio)):1")
                     .foregroundStyle(.secondary)
             } else {
                 Label("7:1 text, 4.5:1 states", systemImage: "checkmark.seal.fill").foregroundStyle(.green)

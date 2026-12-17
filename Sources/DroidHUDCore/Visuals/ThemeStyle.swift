@@ -33,10 +33,11 @@ public struct ThemeGroup: Hashable, Sendable, Identifiable {
 }
 
 public enum ThemeFamily: String, Sendable, CaseIterable {
-    case standard, retro, accessible, light
+    case factory, standard, retro, accessible, light
 
     public var label: String {
         switch self {
+        case .factory: return "Factory"
         case .standard: return "Standard"
         case .retro: return "Retro and sci-fi"
         case .accessible: return "Accessible"
@@ -89,9 +90,9 @@ extension HUDTheme {
         case "paper", "daylight":
             return ThemeStyle(backdrop: id == "daylight" ? .glass : .solid, ring: .arc, glowStrength: 0, borderWidth: 1,
                               uppercaseLabels: false, family: .light, brandTitle: "Droid HUD", soundPack: .glass)
-        case "factory":
-            return ThemeStyle(backdrop: .solid, ring: .arc, glowStrength: 0, borderWidth: 1, uppercaseLabels: false,
-                              family: .standard, brandTitle: "Droid HUD", soundPack: .holo)
+        case "factory", "factory-light":
+            return ThemeStyle(backdrop: .solid, ring: .arc, glowStrength: 0, borderWidth: 1, uppercaseLabels: true,
+                              family: .factory, brandTitle: "DROID HUD", soundPack: .factory)
         default:
             return ThemeStyle(backdrop: .glass, ring: .arc, glowStrength: 0, borderWidth: 1, uppercaseLabels: false,
                               family: .standard, brandTitle: "Droid HUD", soundPack: .holo)

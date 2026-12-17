@@ -3,12 +3,13 @@ import Foundation
 /// A set of notification sounds. Every pack except `.system` and `.silent` is synthesized in code
 /// (no audio files, no licensing questions).
 public enum SoundPack: String, Codable, CaseIterable, Sendable, Identifiable {
-    case system, holo, arcade, glass, grid, silent
+    case system, factory, holo, arcade, glass, grid, silent
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
         case .system: return "macOS sounds"
+        case .factory: return "Factory (minimal)"
         case .holo: return "Holo (sci-fi HUD)"
         case .arcade: return "Arcade (8-bit)"
         case .glass: return "Glass bells"
@@ -20,6 +21,7 @@ public enum SoundPack: String, Codable, CaseIterable, Sendable, Identifiable {
     public var detail: String {
         switch self {
         case .system: return "Glass, Ping, Hero, Basso and Tink from macOS."
+        case .factory: return "Short, quiet wooden taps. Two notes at most."
         case .holo: return "Soft sine and triangle pings with a shimmer."
         case .arcade: return "Square-wave blips and a coin pickup."
         case .glass: return "Bell tones with long, quiet tails."
@@ -68,10 +70,26 @@ public enum SoundSynth {
     public static func score(_ cue: HUDSound, pack: SoundPack) -> [Tone] {
         switch pack {
         case .system, .silent: return []
+        case .factory: return factory(cue)
         case .holo: return holo(cue)
         case .arcade: return arcade(cue)
         case .glass: return glass(cue)
         case .grid: return grid(cue)
+        }
+    }
+
+    /// Marimba-like taps: a sine with a quiet octave partial and a fast decay, so cues stay out of the way.
+    private static func factory(_ cue: HUDSound) -> [Tone] {
+        func tap(_ f: Double, at t: Double, gain: Double = 0.55, decay: Double = 0.07) -> [Tone] {
+            [Tone(f, at: t, for: decay * 5, .sine, gain: gain, attack: 0.002, decay: decay),
+             Tone(f * 4, at: t, for: decay * 2, .sine, gain: gain * 0.12, attack: 0.001, decay: decay * 0.3)]
+        }
+        switch cue {
+        case .chime: return tap(880, at: 0) + tap(1318.5, at: 0.07, decay: 0.09)
+        case .alert: return tap(1046.5, at: 0, decay: 0.05) + tap(1046.5, at: 0.13, decay: 0.08)
+        case .success: return tap(659.25, at: 0, decay: 0.05) + tap(987.77, at: 0.06, decay: 0.05) + tap(1318.5, at: 0.12, decay: 0.12)
+        case .failure: return tap(392, at: 0, decay: 0.08) + tap(329.63, at: 0.11, gain: 0.6, decay: 0.12)
+        case .blip: return tap(1975.5, at: 0, gain: 0.4, decay: 0.015)
         }
     }
 

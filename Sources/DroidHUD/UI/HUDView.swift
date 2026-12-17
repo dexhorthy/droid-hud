@@ -185,6 +185,11 @@ struct ExpandedHUDList: View {
     var namespace: Namespace.ID
     @Environment(\.hudVisuals) private var visuals
 
+    private var cardTransition: AnyTransition {
+        let insertion: AnyTransition = visuals.motion == .off ? .opacity : .move(edge: .top).combined(with: .opacity)
+        return .asymmetric(insertion: insertion, removal: .opacity)
+    }
+
     var body: some View {
         let sessions = store.hudSessions
         ScrollViewReader { proxy in
@@ -194,8 +199,7 @@ struct ExpandedHUDList: View {
                     ForEach(sessions.prefix(max(store.settings.hudMaxRows, 1) * 4)) { s in
                         SessionCard(session: s, isSelected: store.selectedSessionId == s.id)
                             .matchedGeometryEffect(id: s.id, in: namespace)
-                            .transition(.asymmetric(insertion: visuals.motion == .off ? .opacity : .move(edge: .top).combined(with: .opacity),
-                                                    removal: .opacity))
+                            .transition(cardTransition)
                             .id(s.id)
                     }
                 }

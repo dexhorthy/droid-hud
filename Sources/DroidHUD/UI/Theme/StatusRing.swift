@@ -51,17 +51,20 @@ struct StatusRing: View {
         if motion.ripple {
             let r = MotionSpec.ripple(at: t, period: motion.period, maxScale: motion.rippleScale)
             Circle()
-                .stroke(color.opacity(r.opacity), lineWidth: 1.5)
+                .stroke(color.opacity(r.opacity), lineWidth: theme.isFlat ? 1 : 1.5)
                 .frame(width: size, height: size)
                 .scaleEffect(r.scale)
         } else if state == .needsInput {
             // Still pose: a steady halo so "needs you" never relies on motion alone.
-            Circle().stroke(color.opacity(0.5), lineWidth: 1.5).frame(width: size * 1.8, height: size * 1.8)
+            Circle().stroke(color.opacity(0.5), lineWidth: theme.isFlat ? 1 : 1.5).frame(width: size * 1.7, height: size * 1.7)
         }
     }
 
     @ViewBuilder private func ring(_ color: Color, motion: StatusMotion, t: Double) -> some View {
-        let d = size * 1.9
+        let d = size * 1.7
+        // Factory's flat themes use hairlines with square ends; the rest get a slightly heavier stroke.
+        let w: CGFloat = theme.isFlat ? 1 : 1.5
+        let cap: CGLineCap = theme.isFlat ? .butt : .round
         switch (state, theme.style.ring) {
         case (_, .plain), (.idle, _), (.archived, _), (.needsInput, _):
             EmptyView()
@@ -74,12 +77,12 @@ struct StatusRing: View {
             let s = motion.spin ? MotionSpec.arcSweep(at: t, period: motion.period) : (rotation: -90, start: 0, end: 0.75)
             Circle()
                 .trim(from: s.start, to: s.end)
-                .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: w, lineCap: cap))
                 .frame(width: d, height: d)
                 .rotationEffect(.degrees(s.rotation))
         case (.running, .ticks):
             Circle()
-                .stroke(color.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, dash: [1, 2.2]))
+                .stroke(color.opacity(0.85), style: StrokeStyle(lineWidth: w, dash: [1, 2.2]))
                 .frame(width: d, height: d)
                 .rotationEffect(.degrees(motion.spin ? (t / motion.period * 360).truncatingRemainder(dividingBy: 360) : 0))
         case (.running, .orbit):

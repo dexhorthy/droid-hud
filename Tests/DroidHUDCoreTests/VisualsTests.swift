@@ -7,7 +7,8 @@ final class VisualsTests: XCTestCase {
     func testThemeIdsAreUniqueAndResolvable() {
         let ids = HUDTheme.all.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
-        XCTAssertEqual(HUDTheme.all.count, 12)
+        XCTAssertEqual(HUDTheme.all.count, 13)
+        XCTAssertEqual(HUDTheme.all.first, HUDTheme.defaultTheme)
         for t in HUDTheme.all { XCTAssertEqual(HUDTheme.named(t.id), t) }
         for id in ["crt", "tron", "glass", "contrast", "contrast-light", "daylight"] {
             XCTAssertEqual(HUDTheme.named(id).id, id)
@@ -52,6 +53,12 @@ final class VisualsTests: XCTestCase {
         XCTAssertEqual(HUDTheme.glass.style.backdrop, .glass)
         XCTAssertEqual(HUDTheme.highContrast.style.ring, .plain)
         XCTAssertEqual(HUDTheme.highContrast.style.glowStrength, 0)
+        for t in [HUDTheme.factory, .factoryLight] {
+            XCTAssertEqual(t.style.family, .factory)
+            XCTAssertEqual(t.style.soundPack, .factory)
+            XCTAssertEqual(t.style.backdrop, .solid, "flat themes draw no glass or effects")
+        }
+        XCTAssertEqual(HUDTheme.byFamily.first?.family, .factory)
         let families = HUDTheme.byFamily
         XCTAssertEqual(families.flatMap(\.themes).count, HUDTheme.all.count)
         for group in families where group.family == .light {

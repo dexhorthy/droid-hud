@@ -57,7 +57,7 @@ struct CardCelebration: View {
     var body: some View {
         let colors = ThemeColors(theme: theme)
         let count = CelebrationPolicy.particleCount(celebration.kind, level: visuals.motion)
-        let palette = [colors.state(.running), colors.accent, colors.state(.needsInput), colors.state(.queued), colors.text]
+        let palette = Self.palette(colors)
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: theme.cornerRadius)
                 .stroke(colors.state(.running), lineWidth: 2)
@@ -67,14 +67,18 @@ struct CardCelebration: View {
                                                   colors: palette.count, power: 380, duration: 1.6),
                              colors: palette, origin: UnitPoint(x: 0.12, y: 0.5))
             }
+            // A sticker on the card's top edge, so it never covers the header's timestamp.
             Label(celebration.kind == .pullRequest ? "PR opened" : "Done", systemImage: celebration.kind == .pullRequest ? "arrow.triangle.pull" : "checkmark.seal.fill")
-                .font(ThemeColors(theme: theme).font(.caption2, weight: .bold))
+                .hudLabel(colors, size: 9)
+                .fontWeight(.semibold)
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(colors.state(.running).opacity(0.2), in: Capsule())
+                .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.isFlat ? 2 : 8))
+                .background(colors.state(.running).opacity(0.2), in: RoundedRectangle(cornerRadius: theme.isFlat ? 2 : 8))
+                .overlay(RoundedRectangle(cornerRadius: theme.isFlat ? 2 : 8).stroke(colors.state(.running).opacity(0.6), lineWidth: 1))
                 .foregroundStyle(colors.state(.running))
                 .scaleEffect(shown ? 1 : (visuals.motion == .off ? 1 : 0.4))
                 .opacity(shown ? 1 : 0)
-                .padding(6)
+                .offset(x: -10, y: -9)
         }
         .allowsHitTesting(false)
         .onAppear {
@@ -82,6 +86,12 @@ struct CardCelebration: View {
         }
         .accessibilityElement()
         .accessibilityLabel(celebration.kind == .pullRequest ? "\(celebration.title) opened a pull request" : "\(celebration.title) finished")
+    }
+
+    /// Confetti colors. Flat (Factory) themes keep to their neutrals plus the one orange.
+    static func palette(_ colors: ThemeColors) -> [Color] {
+        if colors.theme.isFlat { return [colors.text, colors.secondary, colors.state(.needsInput), colors.state(.running)] }
+        return [colors.state(.running), colors.accent, colors.state(.needsInput), colors.state(.queued), colors.text]
     }
 }
 
@@ -94,7 +104,7 @@ struct AllClearConfetti: View {
         let colors = ThemeColors(theme: theme)
         let count = CelebrationPolicy.particleCount(.allClear, level: visuals.motion)
         if count > 0 {
-            let palette = [colors.state(.running), colors.accent, colors.state(.needsInput), colors.state(.queued), colors.danger]
+            let palette = CardCelebration.palette(colors)
             ConfettiView(burst: ConfettiBurst(seed: 7, count: count, colors: palette.count, spread: .pi / 2.2, power: 640,
                                               duration: CelebrationPolicy.duration(.allClear, level: visuals.motion)),
                          colors: palette, origin: UnitPoint(x: 0.5, y: 0.85))
