@@ -73,20 +73,31 @@ final class HighScoresLayoutTests: XCTestCase {
         XCTAssertEqual(L.Metric.time.next, .tokens)
     }
 
-    func testInsertCoinBlink() {
-        XCTAssertTrue(L.insertCoinLit(now: now, reduceMotion: true))
-        var states = Set<Bool>()
-        for i in 0..<28 { states.insert(L.insertCoinLit(now: now.addingTimeInterval(Double(i) * 0.1), reduceMotion: false)) }
-        XCTAssertEqual(states, [true, false])
-        // Never toggles faster than the period allows: at most 2 flips per 2.8s.
-        var flips = 0
-        var last = L.insertCoinLit(now: now, reduceMotion: false)
-        for i in 1...28 {
-            let v = L.insertCoinLit(now: now.addingTimeInterval(Double(i) * 0.1), reduceMotion: false)
-            if v != last { flips += 1; last = v }
-        }
-        XCTAssertLessThanOrEqual(flips, 2)
+    func testCreditLine() {
+        XCTAssertEqual(L.credit([]), .insertCoin)
+        XCTAssertEqual(L.credit([e("a", "A", .idle), e("b", "B", .done)]), .insertCoin)
+        XCTAssertEqual(L.credit([e("a", "A"), e("b", "B", .done)]), .playing(1))
+        XCTAssertEqual(L.credit([e("a", "A", .waiting), e("b", "B"), e("c", "C", .waiting)]), .needsYou(2))
+        XCTAssertEqual(L.Credit.insertCoin.text, "INSERT COIN")
+        XCTAssertEqual(L.Credit.needsYou(1).text, "1 CREDIT · NEEDS YOU")
         XCTAssertEqual(L.waitingCount([e("a", "A", .waiting), e("b", "B"), e("c", "C", .waiting)]), 2)
+    }
+
+    func testDefaultMetric() {
+        XCTAssertEqual(L.defaultMetric([]), .time)
+        XCTAssertEqual(L.defaultMetric([e("a", "A"), e("b", "B", tokens: 0)]), .time)
+        XCTAssertEqual(L.defaultMetric([e("a", "A"), e("b", "B", tokens: 12)]), .tokens)
+    }
+
+    func testMarquee() {
+        let m = L.marquee(widths: [100, 50, 80], gap: 20)
+        XCTAssertEqual(m.starts, [0, 120, 190])
+        XCTAssertEqual(m.cycle, 290)
+        XCTAssertEqual(L.marquee(widths: [], gap: 20).cycle, 0)
+        XCTAssertEqual(L.marqueeOffset(elapsed: 2, speed: 30, cycle: 290), 60)
+        XCTAssertEqual(L.marqueeOffset(elapsed: 10, speed: 30, cycle: 290), 10)
+        XCTAssertEqual(L.marqueeOffset(elapsed: 5, speed: 30, cycle: 0), 0)
+        XCTAssertEqual(L.marqueeOffset(elapsed: -5, speed: 30, cycle: 100), 0)
     }
 
     func testAgeText() {

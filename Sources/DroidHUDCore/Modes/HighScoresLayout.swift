@@ -169,17 +169,59 @@ public enum HighScoresLayout {
 
     // MARK: Insert coin
 
-    /// Slow two-state blink for "INSERT COIN". Hard on/off steps, one full
-    /// cycle per `period` seconds; always on when motion is reduced.
-    public static func insertCoinLit(now: Date, period: Double = 2.8, reduceMotion: Bool) -> Bool {
-        if reduceMotion || period <= 0 { return true }
-        let phase = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-        return phase < 0.6
-    }
-
     /// Number of droids waiting on the user ("credits" owed).
     public static func waitingCount(_ entries: [Entry]) -> Int {
         entries.reduce(0) { $0 + ($1.status == .waiting ? 1 : 0) }
+    }
+
+    /// The attract line under the table.
+    public enum Credit: Equatable, Sendable {
+        /// Droids waiting on you: the machine has credits to play.
+        case needsYou(Int)
+        /// Droids at work and none waiting.
+        case playing(Int)
+        /// Nobody is working or waiting: the cabinet is in attract mode.
+        case insertCoin
+
+        public var text: String {
+            switch self {
+            case .needsYou(let n): return n == 1 ? "1 CREDIT · NEEDS YOU" : "\(n) CREDITS · NEED YOU"
+            case .playing(let n): return n == 1 ? "1 PLAYER UP" : "\(n) PLAYERS UP"
+            case .insertCoin: return "INSERT COIN"
+            }
+        }
+    }
+
+    public static func credit(_ entries: [Entry]) -> Credit {
+        let waiting = waitingCount(entries)
+        if waiting > 0 { return .needsYou(waiting) }
+        let working = entries.reduce(0) { $0 + ($1.status == .working ? 1 : 0) }
+        return working > 0 ? .playing(working) : .insertCoin
+    }
+
+    /// Tokens when any droid reports them, otherwise time on the clock, which every droid has.
+    public static func defaultMetric(_ entries: [Entry]) -> Metric {
+        entries.contains { ($0.tokens ?? 0) > 0 } ? .tokens : .time
+    }
+
+    // MARK: Marquee
+
+    /// Left edges of items laid end to end with `gap` after each, and the length of one full lap.
+    public static func marquee(widths: [Double], gap: Double) -> (starts: [Double], cycle: Double) {
+        var x = 0.0
+        var starts: [Double] = []
+        starts.reserveCapacity(widths.count)
+        for w in widths {
+            starts.append(x)
+            x += max(0, w) + gap
+        }
+        return (starts, x)
+    }
+
+    /// How far the marquee has travelled, wrapped to one lap.
+    public static func marqueeOffset(elapsed: Double, speed: Double, cycle: Double) -> Double {
+        guard cycle > 0, speed > 0 else { return 0 }
+        return (max(0, elapsed) * speed).truncatingRemainder(dividingBy: cycle)
     }
 
     // MARK: Fitting
