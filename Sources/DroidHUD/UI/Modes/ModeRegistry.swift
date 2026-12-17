@@ -15,6 +15,7 @@ enum ModeRegistry {
         KanbanMode.descriptor,
         ListMode.descriptor,
         OrbitsMode.descriptor,
+        OscilloscopeMode.descriptor,
         PartyMode.descriptor,
         PetsMode.descriptor,
         RadarMode.descriptor,
