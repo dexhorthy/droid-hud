@@ -268,16 +268,6 @@ public enum RadarLayout {
         Set(new.compactMap { old[$0.key] == $0.value ? nil : $0.key })
     }
 
-    /// A title without the "Prefix: " that at least one other title in the same workstream
-    /// starts with, so droids that share a naming scheme are told apart by what differs.
-    public static func shortTitle(_ title: String, peers: [String]) -> String {
-        guard let r = title.range(of: ": "), title.distance(from: title.startIndex, to: r.lowerBound) <= 24 else { return title }
-        let prefix = String(title[..<r.upperBound])
-        let rest = title[r.upperBound...].trimmingCharacters(in: .whitespaces)
-        guard !rest.isEmpty, peers.filter({ $0.hasPrefix(prefix) }).count >= 2 else { return title }
-        return rest
-    }
-
     /// Beam bearing `elapsed` seconds into one sweep of `duration`, or nil before or after it.
     public static func passBearing(elapsed: TimeInterval, duration: TimeInterval) -> Double? {
         guard duration > 0, elapsed >= 0, elapsed < duration else { return nil }

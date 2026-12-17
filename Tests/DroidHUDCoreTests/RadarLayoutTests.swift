@@ -220,13 +220,7 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertNil(RadarLayout.callout([], now: now))
     }
 
-    func testShortTitleDropsOnlyASharedPrefix() {
-        let peers = ["Mac views: Radar, RTS", "Mac views: Subway", "Mac: minimal restyle", "PR reviewer 2"]
-        XCTAssertEqual(RadarLayout.shortTitle("Mac views: Radar, RTS", peers: peers), "Radar, RTS")
-        XCTAssertEqual(RadarLayout.shortTitle("Mac: minimal restyle", peers: peers), "Mac: minimal restyle")
-        XCTAssertEqual(RadarLayout.shortTitle("PR reviewer 2", peers: peers), "PR reviewer 2")
-        XCTAssertEqual(RadarLayout.shortTitle("Fix: ", peers: ["Fix: ", "Fix: a"]), "Fix: ")
-    }
+
 
     func testHitTestPicksNearestWithinTolerance() {
         let pts: [(id: String, point: CGPoint)] = [("a", CGPoint(x: 10, y: 10)), ("b", CGPoint(x: 16, y: 10))]

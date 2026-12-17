@@ -344,15 +344,13 @@ struct RadarScope: View {
         var ids = RadarLayout.labelled(picture.plots, needsYou: needsYou, nearest: 3)
         if let hovered { ids.removeAll { $0 == hovered }; ids.insert(hovered, at: 0) }
         let plots = Dictionary(picture.plots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var peers: [String?: [String]] = [:]
-        for d in ctx.droids { peers[d.workstream, default: []].append(d.title) }
         let maxW = min(140, radius * 0.8)
         var texts: [String: GraphicsContext.ResolvedText] = [:]
         var requests: [RadarLabelRequest] = []
         var anchors: [String: CGPoint] = [:]
         for id in ids {
             guard let d = droids[id], let plot = plots[id] else { continue }
-            let title = RadarLayout.shortTitle(d.title, peers: peers[d.workstream] ?? [])
+            let title = ctx.title(d)
             let color = d.status == .waiting ? pal.accent : pal.text
             guard let t = radarFit(title, font: pal.sans(11, weight: .medium), color: color, maxWidth: maxW, in: g) else { continue }
             let sz = t.measure(in: CGSize(width: 2000, height: 40))
@@ -414,9 +412,8 @@ struct RadarCalloutView: View {
                                 .font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2)
                         }
                     }
-                    Text(RadarLayout.shortTitle(d.title, peers: ctx.droids.filter { $0.workstream == d.workstream }.map(\.title)))
-                        .font(pal.sans(large ? 15 : 13, weight: .medium)).foregroundStyle(pal.text)
-                        .lineLimit(large ? 3 : 2).truncationMode(.tail).multilineTextAlignment(.leading)
+                    DroidTitle(d, ctx: ctx, size: large ? 15 : 13, lineLimit: large ? 3 : 2)
+                        .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let ws = d.workstream {
                         Text(ws).font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
