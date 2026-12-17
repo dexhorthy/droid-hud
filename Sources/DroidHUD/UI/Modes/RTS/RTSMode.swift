@@ -171,7 +171,7 @@ struct RTSField: View {
     private func help(_ m: RTSMap) -> String {
         if let id = hoveredUnit, let d = ctx.droids.first(where: { $0.id == id }) {
             let age = d.startedAt.map { " · " + RTSLayout.age(ctx.now.timeIntervalSince($0)) } ?? ""
-            return "\(d.title) · \(d.status.label)\(age)"
+            return "\(ctx.title(d)) · \(d.status.label)\(age)"
         }
         if let n = hoveredTerritory, let t = m.territories.first(where: { $0.number == n }) {
             return "\(n) · \(t.name ?? "Unassigned") · \(t.total) droid\(t.total == 1 ? "" : "s")"
