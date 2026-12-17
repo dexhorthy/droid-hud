@@ -117,13 +117,18 @@ public enum BlocksLayout {
         var counts: [String: Int] = [:]
         two.forEach { counts[$0, default: 0] += 1 }
         var out = zip(droids, two).map { d, l in counts[l]! > 1 ? initials(d.title, count: 3) : l }
-        var seen: [String: Int] = [:]
         var dupes: [String: Int] = [:]
         out.forEach { dupes[$0, default: 0] += 1 }
+        // Number the rest by their first two letters, skipping any label already in use.
+        var used = Set(out.filter { dupes[$0]! == 1 })
+        var nextNumber: [String: Int] = [:]
         for k in out.indices where dupes[out[k]]! > 1 {
-            let base = out[k]
-            seen[base, default: 0] += 1
-            out[k] = String(base.prefix(2)) + "\(seen[base]!)"
+            let prefix = String(out[k].prefix(2))
+            var n = nextNumber[prefix, default: 1]
+            while used.contains(prefix + "\(n)") { n += 1 }
+            out[k] = prefix + "\(n)"
+            used.insert(out[k])
+            nextNumber[prefix] = n + 1
         }
         return out
     }

@@ -103,6 +103,11 @@ final class BlocksLayoutTests: XCTestCase {
         XCTAssertEqual(l[4], "RE")
         XCTAssertEqual(l[1], "DHL")
         XCTAssertEqual(BlocksLayout.labels(ModeDroid.demo(count: 60)).count, Set(BlocksLayout.labels(ModeDroid.demo(count: 60))).count)
+        // Two different three-letter groups that both need numbers must not reuse them.
+        let many = ["Make vibe alpha", "Make vibe alpha", "Make vibe beta", "Make vibe beta", "Make vibe chat"]
+            .enumerated().map { droid("\($0.offset)", .working, title: $0.element) }
+        let ml = BlocksLayout.labels(many)
+        XCTAssertEqual(Set(ml).count, ml.count, "labels \(ml) are unique")
     }
 
     func testDeterministic() {
