@@ -8,7 +8,11 @@ import SwiftUI
 /// filters, settings) and performs actions against the API.
 @MainActor
 final class HUDStore: ObservableObject {
-    @Published private(set) var snapshot: HUDSnapshot = .empty
+    @Published private(set) var snapshot: HUDSnapshot = .empty {
+        didSet { droidTitles = DroidTitles(ModeDroid.from(snapshot.sessions, in: snapshot)) }
+    }
+    /// Shared-prefix rules for every droid in the snapshot, for views outside `ModeContext` (session cards).
+    private(set) var droidTitles = DroidTitles([])
     @Published private(set) var connection: ConnectionState = .connecting
     @Published private(set) var history = ActivityHistory()
     @Published private(set) var feed: [HUDEvent] = []

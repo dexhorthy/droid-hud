@@ -29,12 +29,17 @@ public struct DroidTitles: Sendable {
     /// The title to show for `droid`: its group's shared prefix removed, or failing that a leading
     /// "Label: " it shares with another droid in its group; never empty.
     public func short(_ droid: ModeDroid) -> String {
-        let ws = droid.workstream ?? ""
-        if let p = prefixes[ws], Self.isStrippable(p, from: droid.title) { return Self.strip(p, from: droid.title) }
-        if let lead = Self.leadSegment(droid.title), leadPrefixes[ws]?.contains(lead) == true {
-            return Self.strip(lead, from: droid.title)
+        short(title: droid.title, workstream: droid.workstream)
+    }
+
+    /// `short(_:)` for a title and workstream title from elsewhere (a `DroidSession`, say).
+    public func short(title: String, workstream: String?) -> String {
+        let ws = workstream ?? ""
+        if let p = prefixes[ws], Self.isStrippable(p, from: title) { return Self.strip(p, from: title) }
+        if let lead = Self.leadSegment(title), leadPrefixes[ws]?.contains(lead) == true {
+            return Self.strip(lead, from: title)
         }
-        return droid.title
+        return title
     }
 
     /// `short(_:)`, cut in the middle to at most `maxCharacters` for views that draw text themselves.
