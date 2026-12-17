@@ -232,7 +232,7 @@ struct ATCScope: View {
                 g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
             }
         }
-        // Data tags: everything on the full scope; on smaller scopes only the flights that need attention.
+        // Most important tags claim space first; a tag that can't find a clear slot is hidden.
         let tagged = tracks.filter { tk in
             if tk.id == hovered { return true }
             switch detail {
@@ -240,6 +240,9 @@ struct ATCScope: View {
             case .tags: return tk.status == .waiting || tk.status == .error || (!dense && tk.status == .working)
             case .minimal: return tk.status == .waiting
             }
+        }.sorted { a, b in
+            if (a.id == hovered) != (b.id == hovered) { return a.id == hovered }
+            return AirTrafficLayout.priority(a.status) < AirTrafficLayout.priority(b.status)
         }
         let texts = tagged.map { tk -> GraphicsContext.ResolvedText in
             let colour: Color = tk.status == .waiting ? DS.accent : (tk.status == .error ? DS.status(.error) : DS.textDim)
@@ -248,8 +251,12 @@ struct ATCScope: View {
         }
         let sizes = texts.map { $0.measure(in: CGSize(width: 200, height: 40)) }
         let anchors = tagged.map { screen($0.position, c, r) }
-        let rects = AirTrafficLayout.placeTags(anchors: anchors, sizes: sizes, bounds: CGRect(origin: .zero, size: size), gap: 8)
-        for (i, rect) in rects.enumerated() {
+        let hl = CGFloat(AirTrafficLayout.runwayHalfLength) * r
+        let runway = CGRect(x: c.x - hl - 6, y: c.y - 16, width: hl * 2 + 28, height: 0.045 * r + 22)
+        let rects = AirTrafficLayout.placeTagsHidingCollisions(anchors: anchors, sizes: sizes, bounds: CGRect(origin: .zero, size: size),
+                                                               obstacles: [runway], gap: 8)
+        for (i, slot) in rects.enumerated() {
+            guard let rect = slot else { continue }
             let a = anchors[i]
             let near = CGPoint(x: min(max(a.x, rect.minX), rect.maxX), y: min(max(a.y, rect.minY), rect.maxY))
             var leader = Path(); leader.move(to: a); leader.addLine(to: near)

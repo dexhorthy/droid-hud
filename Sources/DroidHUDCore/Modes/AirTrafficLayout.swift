@@ -357,6 +357,48 @@ public enum AirTrafficLayout {
 
     static func area(_ r: CGRect) -> CGFloat { r.isNull || r.isEmpty ? 0 : r.width * r.height }
 
+    /// Like `placeTags`, but anchors must arrive most important first, more slots are tried (sides and
+    /// a farther ring), and a tag whose best slot still collides with an earlier tag, another anchor or an obstacle is
+    /// hidden (`nil`) rather than drawn over it.
+    public static func placeTagsHidingCollisions(anchors: [CGPoint], sizes: [CGSize], bounds: CGRect,
+                                                 obstacles: [CGRect] = [], gap: CGFloat = 6,
+                                                 anchorRadius: CGFloat = 4) -> [CGRect?] {
+        precondition(anchors.count == sizes.count)
+        var placed: [CGRect] = []
+        var out: [CGRect?] = []
+        let dots = anchors.map { CGRect(x: $0.x - anchorRadius, y: $0.y - anchorRadius,
+                                        width: anchorRadius * 2, height: anchorRadius * 2) }
+        for (i, a) in anchors.enumerated() {
+            let s = sizes[i]
+            var candidates: [CGRect] = []
+            for d in [gap, gap * 2.5] {
+                candidates += [
+                    CGRect(x: a.x + d, y: a.y - d - s.height, width: s.width, height: s.height),
+                    CGRect(x: a.x + d, y: a.y + d, width: s.width, height: s.height),
+                    CGRect(x: a.x - d - s.width, y: a.y - d - s.height, width: s.width, height: s.height),
+                    CGRect(x: a.x - d - s.width, y: a.y + d, width: s.width, height: s.height),
+                    CGRect(x: a.x + d, y: a.y - s.height / 2, width: s.width, height: s.height),
+                    CGRect(x: a.x - d - s.width, y: a.y - s.height / 2, width: s.width, height: s.height),
+                ]
+            }
+            var best = candidates[0], bestScore = CGFloat.infinity, bestBlocked = true
+            for c in candidates {
+                let blocked = placed.contains { $0.intersects(c) } || obstacles.contains { $0.intersects(c) }
+                    || dots.indices.contains { $0 != i && dots[$0].intersects(c) }
+                var score: CGFloat = 0
+                for p in placed { score += area(c.intersection(p)) * 4 }
+                for o in obstacles { score += area(c.intersection(o)) * 4 }
+                for (j, d) in dots.enumerated() where j != i { score += area(c.intersection(d)) * 2 }
+                score += (area(c) - area(c.intersection(bounds))) * 3
+                if (!blocked && bestBlocked) || (blocked == bestBlocked && score < bestScore - 0.001) {
+                    best = c; bestScore = score; bestBlocked = blocked
+                }
+            }
+            if bestBlocked { out.append(nil) } else { placed.append(best); out.append(best) }
+        }
+        return out
+    }
+
     /// Index of the nearest point within `radius` of `location`.
     public static func hitTest(_ points: [CGPoint], at location: CGPoint, radius: CGFloat) -> Int? {
         var best: Int?, bestD = radius * radius

@@ -159,6 +159,21 @@ final class AirTrafficLayoutTests: XCTestCase {
         XCTAssertEqual(L.lerpAngle(1, 2, 1), 2, accuracy: 1e-9)
     }
 
+    func testCollidingTagsAreHiddenByPriority() {
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let size = CGSize(width: 60, height: 20)
+        // Many anchors on one spot: the first ones find clear slots, later ones hide, and no two shown tags overlap.
+        let anchors = Array(repeating: CGPoint(x: 150, y: 150), count: 14)
+        let rects = L.placeTagsHidingCollisions(anchors: anchors, sizes: Array(repeating: size, count: 14), bounds: bounds)
+        XCTAssertNotNil(rects[0])
+        XCTAssertTrue(rects.contains { $0 == nil })
+        let shown = rects.compactMap { $0 }
+        for i in shown.indices { for j in shown.indices where j > i { XCTAssertFalse(shown[i].intersects(shown[j])) } }
+        let runway = CGRect(x: 140, y: 120, width: 80, height: 60)
+        let r2 = L.placeTagsHidingCollisions(anchors: [CGPoint(x: 150, y: 150)], sizes: [size], bounds: bounds, obstacles: [runway])
+        if let r = r2[0] { XCTAssertFalse(r.intersects(runway)) }
+    }
+
     func testTagPlacementAvoidsOverlapAndBounds() {
         let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
         let size = CGSize(width: 50, height: 20)
