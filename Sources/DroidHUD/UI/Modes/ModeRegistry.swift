@@ -5,6 +5,7 @@ enum ModeRegistry {
         CardsMode.descriptor,
         DeparturesMode.descriptor,
         DotsMode.descriptor,
+        DungeonMode.descriptor,
         FogOfWarMode.descriptor,
         HighScoresMode.descriptor,
         ListMode.descriptor,
