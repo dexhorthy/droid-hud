@@ -1,0 +1,350 @@
+#if os(macOS)
+import SwiftUI
+import AppKit
+import DroidHUDCore
+
+struct SettingsView: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        TabView {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
+            APIKeySettings().tabItem { Label("API Keys", systemImage: "key") }
+            HUDSettings().tabItem { Label("HUD", systemImage: "rectangle.on.rectangle") }
+            NotificationSettingsTab().tabItem { Label("Notifications", systemImage: "bell") }
+            AdvancedSettings().tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
+        }
+        .frame(width: 560, height: 480)
+        .padding()
+    }
+}
+
+// MARK: General
+
+private struct GeneralSettings: View {
+    @EnvironmentObject var store: HUDStore
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
+
+    var body: some View {
+        Form {
+            Section("Startup") {
+                Toggle("Launch Droid HUD at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        launchError = LaunchAtLogin.set(enabled)
+                        launchAtLogin = LaunchAtLogin.isEnabled
+                    }
+                if let launchError { Text(launchError).font(.caption).foregroundStyle(.red) }
+            }
+            Section("Menu bar") {
+                Picker("Show", selection: $store.settings.menuBarStyle) {
+                    ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
+                }
+                Toggle("Pulse the icon while a droid needs you", isOn: $store.settings.pulseMenuBar)
+            }
+            Section("Keyboard") {
+                Toggle("Enable global hotkeys", isOn: $store.settings.hotkeyEnabled)
+                LabeledContent("Toggle HUD", value: "⌥⌘D")
+                LabeledContent("Command palette", value: "⌥⌘K")
+                LabeledContent("Jump to next droid that needs you", value: "⌥⌘J")
+                LabeledContent("Open menu bar popover", value: "⌥⌘B")
+            }
+            Section("Behaviour") {
+                Toggle("Demo mode (simulated droids, no API calls)", isOn: $store.settings.demoMode)
+                Toggle("Confirm before granting “always allow” permissions", isOn: $store.settings.confirmBroadGrants)
+                Toggle("Celebrate when every droid is done", isOn: $store.settings.celebrateAllClear)
+                Picker("Default sort", selection: $store.settings.sort) {
+                    ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: API keys
+
+private struct APIKeySettings: View {
+    @EnvironmentObject var store: HUDStore
+    @State private var selection: UUID?
+    @State private var keyDraft = ""
+    @State private var testResult: String?
+    @State private var testing = false
+
+    private var selectedIndex: Int? {
+        store.settings.profiles.firstIndex { $0.id == (selection ?? store.settings.activeProfileId) }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading) {
+                List(selection: $selection) {
+                    ForEach(store.settings.profiles) { profile in
+                        HStack {
+                            Circle().fill(Color(hex: profile.accentHex)).frame(width: 8, height: 8)
+                            Text(profile.name)
+                            Spacer()
+                            if profile.id == store.settings.activeProfileId {
+                                Image(systemName: "checkmark").foregroundStyle(.secondary)
+                            }
+                        }
+                        .tag(profile.id)
+                    }
+                }
+                .frame(width: 170)
+                HStack {
+                    Button { addProfile() } label: { Image(systemName: "plus") }
+                    Button { removeProfile() } label: { Image(systemName: "minus") }
+                        .disabled(store.settings.profiles.count <= 1)
+                }
+                .buttonStyle(.borderless)
+            }
+            if let i = selectedIndex {
+                profileEditor(index: i)
+            }
+        }
+        .onAppear { selection = store.settings.activeProfileId }
+        .onChange(of: selection) { _, _ in keyDraft = ""; testResult = nil }
+    }
+
+    @ViewBuilder
+    private func profileEditor(index i: Int) -> some View {
+        let profile = store.settings.profiles[i]
+        Form {
+            Section("Profile") {
+                TextField("Name", text: $store.settings.profiles[i].name)
+                TextField("API base URL", text: $store.settings.profiles[i].baseURL)
+                TextField("Web app URL", text: $store.settings.profiles[i].webBaseURL)
+                TextField("Org ID (optional)", text: Binding(
+                    get: { store.settings.profiles[i].orgId ?? "" },
+                    set: { store.settings.profiles[i].orgId = $0.nilIfEmpty }))
+                if profile.id != store.settings.activeProfileId {
+                    Button("Use this profile") { store.switchProfile(profile.id) }
+                }
+            }
+            Section("Factory API key") {
+                LabeledContent("Stored in Keychain", value: store.maskedKey(profile) ?? "None")
+                if profile.id == store.settings.activeProfileId, let source = store.credentialSource {
+                    LabeledContent("Currently using", value: source.label)
+                }
+                SecureField("Paste a key to replace it", text: $keyDraft)
+                if !keyDraft.isEmpty && !CredentialResolver.looksLikeAPIKey(keyDraft) {
+                    Text("That doesn't look like a Factory API key.").font(.caption).foregroundStyle(.orange)
+                }
+                HStack {
+                    Button("Save to Keychain") {
+                        let ok = store.saveAPIKey(keyDraft, for: profile)
+                        testResult = ok ? "Saved." : "Couldn't write to the Keychain."
+                        keyDraft = ""
+                    }
+                    .disabled(keyDraft.isEmpty)
+                    Button("Test") { test(profile) }.disabled(testing)
+                    Button("Remove", role: .destructive) {
+                        _ = store.saveAPIKey("", for: profile)
+                        testResult = "Removed from Keychain."
+                    }
+                    .disabled(!store.hasStoredKey(profile))
+                    if testing { ProgressView().controlSize(.small) }
+                }
+                if let testResult { Text(testResult).font(.caption).foregroundStyle(.secondary) }
+                if let url = FactoryLinks.apiKeys(webBase: profile.webBaseURL) {
+                    Link("Create a key in Factory…", destination: url).font(.caption)
+                }
+                Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY and ~/.config/droid-hud/config.json.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func test(_ profile: APIProfile) {
+        testing = true
+        testResult = nil
+        let draft = keyDraft
+        Task {
+            let result = await store.testKey(draft, profile: profile)
+            testing = false
+            switch result {
+            case .success(let who): testResult = "Works. Signed in as \(who.userId)."
+            case .failure(let error): testResult = "Failed: \(error.description)"
+            }
+        }
+    }
+
+    private func addProfile() {
+        let accents = ["#7C5CFF", "#FF7A1A", "#2ECC71", "#3DA5FF", "#FF4D8D"]
+        let profile = APIProfile(name: "Profile \(store.settings.profiles.count + 1)",
+                                 accentHex: accents[store.settings.profiles.count % accents.count])
+        store.settings.profiles.append(profile)
+        selection = profile.id
+    }
+
+    private func removeProfile() {
+        guard let i = selectedIndex, store.settings.profiles.count > 1 else { return }
+        let removed = store.settings.profiles.remove(at: i)
+        _ = Keychain.delete(account: removed.keychainAccount)
+        if removed.id == store.settings.activeProfileId, let first = store.settings.profiles.first {
+            store.switchProfile(first.id)
+        }
+        selection = store.settings.activeProfileId
+    }
+}
+
+// MARK: HUD
+
+private struct HUDSettings: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        Form {
+            Section("Look") {
+                Picker("Theme", selection: $store.settings.themeId) {
+                    ForEach(HUDTheme.all, id: \.id) { theme in
+                        HStack {
+                            Circle().fill(Color(hex: theme.accent)).frame(width: 8, height: 8)
+                            Text(theme.name)
+                        }
+                        .tag(theme.id)
+                    }
+                }
+                LabeledContent("Opacity") {
+                    Slider(value: $store.settings.hudOpacity, in: 0.35...1.0)
+                    Text(HUDFormat.percent(store.settings.hudOpacity)).monospacedDigit().frame(width: 44)
+                }
+                Picker("Layout", selection: $store.settings.hudMode) {
+                    ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+            Section("Window") {
+                Toggle("Show the HUD", isOn: $store.settings.hudVisible)
+                Toggle("Click-through (mouse passes to windows below)", isOn: $store.settings.clickThrough)
+                Toggle("Show on every Space and over full-screen apps", isOn: $store.settings.hudOnAllSpaces)
+                Picker("Snap to corner", selection: $store.settings.hudCorner) {
+                    ForEach(HUDCorner.allCases) { Text($0.label).tag($0) }
+                }
+            }
+            Section("Content") {
+                Stepper("Show up to \(store.settings.hudMaxRows) droids", value: $store.settings.hudMaxRows, in: 3...30)
+                Toggle("Hide idle droids", isOn: $store.settings.hideIdleInHUD)
+                Toggle("Show repository in compact rows", isOn: $store.settings.compactRowsShowRepo)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: Notifications
+
+private struct NotificationSettingsTab: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Send notifications", isOn: $store.settings.notifications.enabled)
+                Toggle("Only for pinned droids", isOn: $store.settings.notifications.onlyPinned)
+                Toggle("Play sounds", isOn: $store.settings.notifications.playSounds)
+                Toggle("Speak alerts out loud", isOn: $store.settings.notifications.speak)
+            }
+            Section("Notify me when") {
+                ForEach(HUDEventKind.allCases, id: \.self) { kind in
+                    Toggle(kind.label, isOn: Binding(
+                        get: { store.settings.notifications.kinds.contains(kind) },
+                        set: { on in
+                            if on { store.settings.notifications.kinds.insert(kind) }
+                            else { store.settings.notifications.kinds.remove(kind) }
+                        }))
+                }
+            }
+            .disabled(!store.settings.notifications.enabled)
+            Section("Quiet hours") {
+                Toggle("Hold notifications during quiet hours", isOn: $store.settings.notifications.quietHours.enabled)
+                minutePicker("From", $store.settings.notifications.quietHours.startMinute)
+                minutePicker("Until", $store.settings.notifications.quietHours.endMinute)
+                Toggle("Still alert when a droid needs me", isOn: $store.settings.notifications.urgentBreaksQuiet)
+            }
+            .disabled(!store.settings.notifications.enabled)
+            Section("Muted droids") {
+                if store.settings.muted.isEmpty {
+                    Text("None. Mute a droid from its context menu.").foregroundStyle(.secondary)
+                } else {
+                    Text("\(store.settings.muted.count) muted")
+                    Button("Unmute all") { store.settings.muted.removeAll() }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func minutePicker(_ title: String, _ minutes: Binding<Int>) -> some View {
+        DatePicker(title, selection: Binding(
+            get: {
+                Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60,
+                                      second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            }), displayedComponents: .hourAndMinute)
+    }
+}
+
+// MARK: Advanced
+
+private struct AdvancedSettings: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        Form {
+            Section("Polling") {
+                interval("While droids are running", $store.settings.scheduler.activeInterval, 2...60)
+                interval("While everything is idle", $store.settings.scheduler.idleInterval, 5...300)
+                interval("While the HUD is hidden", $store.settings.scheduler.backgroundInterval, 15...600)
+                interval("Computers and automations", $store.settings.scheduler.fleetInterval, 15...600)
+                interval("Longest backoff after errors", $store.settings.scheduler.maxBackoff, 30...900)
+                Button("Restore defaults") { store.settings.scheduler = PollScheduler() }
+            }
+            Section("Data") {
+                Toggle("Include subagent sessions", isOn: $store.settings.includeSubagents)
+                Stepper("Track up to \(store.settings.maxSessions) sessions", value: $store.settings.maxSessions, in: 25...1000, step: 25)
+            }
+            Section("Saved filters") {
+                ForEach(store.settings.savedFilters) { filter in
+                    HStack {
+                        Text(filter.name)
+                        Spacer()
+                        Text(filter.query).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                        Button {
+                            store.settings.savedFilters.removeAll { $0.id == filter.id }
+                        } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button("Reset to defaults") { store.settings.savedFilters = SavedFilter.defaults }
+            }
+            Section("Reset") {
+                Button("Clear pins and mutes") {
+                    store.settings.pinned.removeAll()
+                    store.settings.muted.removeAll()
+                }
+                Button("Reset all settings", role: .destructive) {
+                    let profiles = store.settings.profiles
+                    let active = store.settings.activeProfileId
+                    var fresh = AppSettings()
+                    fresh.profiles = profiles
+                    fresh.activeProfileId = active
+                    store.settings = fresh
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func interval(_ title: String, _ value: Binding<TimeInterval>, _ range: ClosedRange<TimeInterval>) -> some View {
+        Stepper(value: value, in: range, step: range.lowerBound < 5 ? 1 : 5) {
+            LabeledContent(title, value: HUDFormat.duration(value.wrappedValue))
+        }
+    }
+}
+#endif
