@@ -1,0 +1,89 @@
+# Droid HUD features
+
+Status legend:
+
+- **done**: built and verified (tests, or run against the live API or demo data).
+- **built**: code complete in the macOS app, not yet compiled or run on a Mac.
+- **partial**: works with a known gap, noted inline.
+- **planned**: not started.
+
+## Data and engine
+
+1. **done** Factory API client for sessions, children, workstreams, elicitations, messages, search, automations, runs, computers, metrics, whoami, health and billing limits.
+2. **done** Cursor pagination with a repeated-cursor guard.
+3. **done** Snapshot engine that merges sessions, workstream members, attention and usage into one view.
+4. **done** Attention detection: workstream members via the children endpoint; standalone running sessions by probing pending prompts.
+5. **done** Droid states: needs you, running, queued, idle, archived.
+6. **done** Workstream grouping with orchestrator and agent roles.
+7. **done** Repository and pull request detection from worktrees and GitHub artifacts.
+8. **done** Adaptive polling: 5s while active, 20s idle, 60s hidden, exponential backoff to 5 min, honours Retry-After.
+9. **done** Event diffing (started, finished, needs you, answered, new session, new workstream, automation success and failure, computer offline and online, connection lost and restored).
+10. **done** Activity history and sparklines.
+11. **done** Fleet stats (state counts, credits, messages, top repos and models, open PRs, automation success rate, longest running).
+12. **done** Query language: `is:`, `repo:`, `model:`, `computer:`, `ws:`, `id:`, `branch:`, negation and quoted text.
+13. **done** Six sort orders (attention, recent, oldest, title, credits, messages).
+14. **done** Export to JSON, CSV (formula-safe) and Markdown.
+15. **done** `droidhud://` deep links (toggle, show, dashboard, session, open, reply, search, filter, demo, theme).
+16. **done** Notification policy: per-event choices, quiet hours, urgent override, pinned-only, mutes, coalescing bursts.
+17. **done** Credential resolution: Keychain, then `FACTORY_API_KEY`, then config file; keys are masked in all output.
+18. **done** Multiple API profiles (account, org, base URL, web URL).
+19. **done** Demo mode: a seeded simulated fleet served through the real client path, including answering and replying.
+20. **done** Human-friendly formatting: ages, durations, credits, bytes, cron schedules in plain English.
+
+## CLI (`droidhud`)
+
+21. **done** `status` snapshot with filters and colors.
+22. **done** `watch` live view with an event feed.
+23. **done** `needs` lists droids waiting on you, with their prompts.
+24. **done** `workstreams` and `show <id>` with recent messages.
+25. **done** `search` across messages.
+26. **done** `reply`, `approve`, `deny`, `answer`, `interrupt`.
+27. **done** `automations`, `computers`, `stats`, `export`, `whoami`.
+
+## macOS app
+
+28. **built** Menu bar item with needs-you or running count and three display styles.
+29. **built** Pulsing menu bar icon while a droid needs you.
+30. **built** Menu bar popover with droids, workstreams and an activity feed.
+31. **built** Right-click menu with quick actions.
+32. **built** Floating HUD panel that stays on top, on every Space and over full-screen apps.
+33. **built** Compact and expanded HUD layouts.
+34. **built** Six themes, including a retro phosphor theme with scanlines and glow.
+35. **built** HUD opacity, click-through and corner snapping, with a remembered position.
+36. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
+37. **built** Allow or deny permission prompts from the HUD, with a confirmation for "always allow" grants.
+38. **built** Answer ask-user questions (options, multi-select and free text).
+39. **built** Reply to a droid, with quick-reply chips.
+40. **built** Interrupt a running droid.
+41. **built** Session detail with recent messages.
+42. **built** Pin and mute droids.
+43. **built** Keyboard navigation in the HUD (`j`, `k`, `o`, `p`, `m`, `c`, `f`).
+44. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
+45. **built** Command palette with fuzzy search over droids and actions.
+46. **built** Notifications with actions: Allow once, Reply inline, Open, Mute.
+47. **built** Notification sounds per event and optional spoken alerts.
+48. **built** All-clear celebration when every droid is done.
+49. **built** Dashboard overview: metric tiles, state mix, activity chart, top repos and models.
+50. **built** Session browser with saved filters.
+51. **built** Automations view with schedules, recent runs and 7-day run stats chart.
+52. **built** Computers view with online status and metrics.
+53. **built** Message search across sessions.
+54. **built** Export from the app (JSON, CSV, Markdown) via a save panel.
+55. **built** Settings: API keys in the Keychain with a Test button, profiles, HUD, notifications, polling.
+56. **built** Launch at login.
+57. **built** `droidhud://` URL scheme handling.
+58. **built** Open in Factory and copy session ID or link.
+59. **built** Connection status badge and toasts for errors.
+
+## Project
+
+60. **done** CI: secret scan, Linux tests, macOS build, test and app bundle.
+61. **done** Pre-commit secret scan hook.
+62. **done** App bundling script (ad-hoc signed, optional universal build).
+63. **partial** App icon: generated by `scripts/make-icon.sh` at bundle time; no designed artwork yet.
+
+## Planned
+
+64. **planned** Shortcuts actions (toggle HUD, get status) via App Intents.
+65. **planned** Desktop widget.
+66. **planned** Screenshots in the README.

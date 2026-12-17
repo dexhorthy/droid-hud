@@ -1,3 +1,94 @@
 # Droid HUD
 
-A native macOS heads-up display for your Factory droids.
+A native macOS heads-up display for every Factory droid you have running. It lives in the menu bar, floats a translucent HUD over your desktop, and tells you the moment a droid finishes or needs you. You can approve permission prompts, answer questions and reply without opening Factory.
+
+It ships with a terminal twin, `droidhud`, that runs anywhere Swift runs (including Linux) and uses the same engine.
+
+> Screenshots to come. The app has not yet been run on a Mac; see [Status](#status).
+
+## What it does
+
+- **Menu bar item** with a live count of droids that need you, a pulsing icon, and a popover with every droid, workstream and recent event.
+- **Floating HUD panel** that stays on top across Spaces, with themes (Midnight Glass, Phosphor, Amber, Synthwave, Factory Orange, Paper), opacity, click-through and corner snapping.
+- **Act in place**: allow or deny permission prompts, answer ask-user questions, send a reply, interrupt a droid.
+- **Notifications** with actions (Allow once, Reply, Open, Mute), quiet hours, per-event choices, sounds and optional speech.
+- **Dashboard window** with fleet stats, activity charts, a session browser, automations and their runs, computers and their metrics, and message search.
+- **Command palette** (⌥⌘K) and global hotkeys.
+- **Query language** for filtering: `is:running repo:web -is:idle model:opus "release notes"`.
+- **Demo mode** with a simulated fleet, so you can try everything without a key.
+
+The full numbered list, with status, is in [FEATURES.md](FEATURES.md).
+
+## Setup: add your Factory API key
+
+Create a key in the Factory app (Settings → API keys). Droid HUD looks for it in this order and uses the first one it finds:
+
+1. **Keychain (recommended).** Open Droid HUD → Settings → API Keys, paste the key, click **Save to Keychain**, then **Test**. Keys are stored per profile, so you can switch between accounts or orgs.
+2. **Environment variable.** `export FACTORY_API_KEY=fk-...` before launching (handy for the CLI).
+3. **Config file.** `~/.config/droid-hud/config.json`:
+
+   ```json
+   { "apiKey": "fk-...", "baseURL": "https://api.factory.ai", "webBaseURL": "https://app.factory.ai" }
+   ```
+
+   Keep this file private (`chmod 600`). It is git-ignored in this repo.
+
+Droid HUD only reads your sessions, except when you explicitly approve, answer, reply or interrupt from the HUD.
+
+## Build and run on a Mac
+
+Requirements: macOS 14 or later and Xcode 16 (Swift 6 toolchain).
+
+```sh
+git clone https://github.com/dexhorthy/droid-hud.git
+cd droid-hud
+scripts/install-hooks.sh          # pre-commit secret scan
+OPEN=1 scripts/bundle-app.sh      # builds dist/Droid HUD.app and launches it
+```
+
+`UNIVERSAL=1 scripts/bundle-app.sh` builds an arm64 + x86_64 app. The app is ad-hoc signed, so the first launch may need right-click → Open. Notifications need the bundled app (not `swift run`).
+
+For quick iteration you can also run `swift run DroidHUD`, or open `Package.swift` in Xcode.
+
+Default hotkeys:
+
+| Hotkey | Action |
+| --- | --- |
+| ⌥⌘D | Show or hide the HUD |
+| ⌥⌘K | Command palette |
+| ⌥⌘J | Jump to the next droid that needs you |
+| ⌥⌘B | Open the menu bar popover |
+
+In the HUD: `j`/`k` move, `o` opens in Factory, `p` pins, `m` mutes, `c` copies the session ID, `f` focuses the filter.
+
+## The CLI
+
+```sh
+swift run droidhud --demo          # try it on simulated data
+swift run droidhud                 # snapshot of every droid
+swift run droidhud watch           # live view with an event feed
+swift run droidhud needs           # only droids waiting on you
+swift run droidhud approve <id>    # allow a pending permission prompt once
+swift run droidhud help
+```
+
+## Development
+
+```sh
+swift build
+swift test                         # core tests run on macOS and Linux
+scripts/check-secrets.sh --all     # scan the tree for credentials
+```
+
+Layout:
+
+- `Sources/DroidHUDCore`: platform-independent API client, models, snapshot engine, query language, notification policy, themes, demo world.
+- `Sources/DroidHUDCLI`: the `droidhud` command.
+- `Sources/DroidHUD`: the macOS app (SwiftUI + AppKit).
+- `Tests/DroidHUDCoreTests`: tests with scrubbed fixtures from the real API.
+
+CI (`.github/workflows/ci.yml`) runs a secret scan, Linux tests, and a macOS build, test and app bundle.
+
+## Status
+
+The core library and CLI are tested on Linux and against the live Factory API. The macOS app is code-complete but was written on Linux, so it has not been compiled or run on a Mac yet; the macOS CI job is the first check. Expect some fixes there.
