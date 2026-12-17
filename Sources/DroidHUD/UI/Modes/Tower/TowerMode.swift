@@ -10,6 +10,7 @@ enum TowerMode {
 
 struct TowerView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
     @State private var lift: TowerElevator?
     @State private var moving = false
@@ -54,7 +55,7 @@ struct TowerView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -64,14 +65,14 @@ struct TowerView: View {
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
-            Text("Tower").dsLabel(DS.textDim)
+            Text("Tower").dsLabel(pal.text2, in: pal)
             Spacer(minLength: 0)
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1).fixedSize()
             } else {
-                Text("\(ctx.droids.count) aboard").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text("\(ctx.droids.count) aboard").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
             }
         }
     }
@@ -79,15 +80,15 @@ struct TowerView: View {
     private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text).lineLimit(1)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text).lineLimit(1)
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1)
             } else {
                 HStack(spacing: DS.space(2)) {
-                    Text("Tower").dsLabel(DS.textDim)
-                    Text("\(ctx.droids.count)").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                    Text("Tower").dsLabel(pal.text2, in: pal)
+                    Text("\(ctx.droids.count)").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
                 }
                 Text(waiting > 0 ? "Lift called · \(waiting) need you" : "Lift idle")
-                    .dsLabel(waiting > 0 ? DS.accent : DS.textFaint, size: 9).monospacedDigit().lineLimit(1)
+                    .dsLabel(waiting > 0 ? pal.accent : pal.faint, size: 9, in: pal).monospacedDigit().lineLimit(1)
             }
         }
     }
@@ -95,13 +96,13 @@ struct TowerView: View {
     private var footer: some View {
         HStack(spacing: DS.space(2)) {
             if let d = hoveredDroid {
-                Text(d.workstream ?? "Lobby").dsLabel(DS.textFaint, size: 9)
-                Text(TowerLayout.age(since: d.lastActivity, now: ctx.now)).dsLabel(DS.textFaint, size: 9)
+                Text(d.workstream ?? "Lobby").dsLabel(pal.faint, size: 9, in: pal)
+                Text(TowerLayout.age(since: d.lastActivity, now: ctx.now)).dsLabel(pal.faint, size: 9, in: pal)
             } else if let call = TowerLayout.call(floorsFor(maxFloors: 99), now: ctx.now), let d = byId[call.occupantID] {
-                Text("Lift →").dsLabel(call.reason == .waiting ? DS.accent : DS.status(.error), size: 9)
-                Text(d.title).font(DS.sans(11)).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                Text("Lift →").dsLabel(call.reason == .waiting ? pal.accent : pal.status(.error), size: 9, in: pal)
+                Text(d.title).font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
             } else {
-                Text("Lift idle").dsLabel(DS.textFaint, size: 9)
+                Text("Lift idle").dsLabel(pal.faint, size: 9, in: pal)
             }
         }
         .monospacedDigit().lineLimit(1)
@@ -185,33 +186,33 @@ struct TowerView: View {
     private func draw(_ gc: GraphicsContext, floors: [TowerFloor], g: TowerGeometry, call: TowerCall?,
                       people placed: (people: [Person], overflow: [Int: (Int, CGPoint)]), now: Date) {
         // Shaft: a sunken well with a hairline guide rail.
-        gc.fill(Path(g.shaft), with: .color(DS.sunken))
-        gc.stroke(Path(g.shaft.insetBy(dx: 0.5, dy: 0.5)), with: .color(DS.line), lineWidth: 1)
+        gc.fill(Path(g.shaft), with: .color(pal.sunken))
+        gc.stroke(Path(g.shaft.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.line), lineWidth: 1)
 
         for (i, f) in floors.enumerated() where i < g.floors.count {
             let r = g.floors[i]
             let called = call?.floorIndex == i
-            gc.fill(Path(r), with: .color(i == 0 ? DS.sunken : DS.surface))
-            gc.stroke(Path(r.insetBy(dx: 0.5, dy: 0.5)), with: .color(DS.line), lineWidth: 1)
+            gc.fill(Path(r), with: .color(i == 0 ? pal.sunken : pal.surface))
+            gc.stroke(Path(r.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.line), lineWidth: 1)
             // Floor code and name.
-            let codeColor: Color = f.needsYou ? DS.accent : (called ? DS.text : DS.textFaint)
+            let codeColor: Color = f.needsYou ? pal.accent : (called ? pal.text : pal.faint)
             switch axis {
             case .vertical:
                 if labelled {
-                    gc.draw(Text(f.code).font(DS.mono(9)).foregroundStyle(codeColor),
+                    gc.draw(Text(f.code).font(pal.mono(9)).foregroundStyle(codeColor),
                             at: CGPoint(x: r.minX + 6, y: r.minY + 3), anchor: .topLeading)
                     let chars = max(4, Int((r.width - 70) / 5.6))
-                    gc.draw(Text(Self.short(f.label.uppercased(), chars)).font(DS.mono(9)).tracking(0.8)
-                        .foregroundStyle(DS.textFaint), at: CGPoint(x: r.minX + 24, y: r.minY + 3), anchor: .topLeading)
+                    gc.draw(Text(Self.short(f.label.uppercased(), chars)).font(pal.mono(9)).tracking(0.8)
+                        .foregroundStyle(pal.faint), at: CGPoint(x: r.minX + 24, y: r.minY + 3), anchor: .topLeading)
                     let n = f.occupants.count
-                    gc.draw(Text("\(n)").font(DS.mono(9)).foregroundStyle(DS.textFaint),
+                    gc.draw(Text("\(n)").font(pal.mono(9)).foregroundStyle(pal.faint),
                             at: CGPoint(x: r.maxX - 6, y: r.minY + 3), anchor: .topTrailing)
                 } else {
-                    gc.draw(Text(f.code).font(DS.mono(8)).foregroundStyle(codeColor),
+                    gc.draw(Text(f.code).font(pal.mono(8)).foregroundStyle(codeColor),
                             at: CGPoint(x: r.minX + 4, y: r.midY), anchor: .leading)
                 }
             case .horizontal:
-                gc.draw(Text(f.code).font(DS.mono(8)).foregroundStyle(codeColor),
+                gc.draw(Text(f.code).font(pal.mono(8)).foregroundStyle(codeColor),
                         at: CGPoint(x: r.minX + 3, y: r.minY + 2), anchor: .topLeading)
             }
         }
@@ -221,15 +222,15 @@ struct TowerView: View {
         let lift = self.lift ?? TowerElevator(at: Double(call?.floorIndex ?? 0), now: now)
         do {
             let car = g.car(at: lift.position(at: ctx.reduceMotion ? .distantFuture : now)).insetBy(dx: 2, dy: 2)
-            let tint: Color = call?.reason == .waiting ? DS.accent : call?.reason == .error ? DS.status(.error) : DS.textDim
+            let tint: Color = call?.reason == .waiting ? pal.accent : call?.reason == .error ? pal.status(.error) : pal.text2
             var cable = Path()
             if axis == .vertical {
                 cable.move(to: CGPoint(x: car.midX, y: g.shaft.minY)); cable.addLine(to: CGPoint(x: car.midX, y: car.minY))
             } else {
                 cable.move(to: CGPoint(x: g.shaft.minX, y: car.midY)); cable.addLine(to: CGPoint(x: car.minX, y: car.midY))
             }
-            gc.stroke(cable, with: .color(DS.line), lineWidth: 0.5)
-            gc.fill(Path(car), with: .color(DS.bg))
+            gc.stroke(cable, with: .color(pal.line), lineWidth: 0.5)
+            gc.fill(Path(car), with: .color(pal.bg))
             gc.stroke(Path(car), with: .color(tint), lineWidth: call == nil ? 1 : 1.5)
             // Doors: a centre split that opens once the car arrives.
             let open = CGFloat(ctx.reduceMotion ? 1 : lift.doorOpening(at: now)) * (call == nil ? 0 : 1)
@@ -249,11 +250,11 @@ struct TowerView: View {
             drawPerson(gc, d, at: p.at)
         }
         for (_, o) in placed.overflow {
-            gc.draw(Text("+\(o.0)").font(DS.mono(8)).foregroundStyle(DS.textFaint), at: o.1)
+            gc.draw(Text("+\(o.0)").font(pal.mono(8)).foregroundStyle(pal.faint), at: o.1)
         }
         if floors.allSatisfy({ $0.occupants.isEmpty }) {
             let r = g.floors.first ?? .zero
-            gc.draw(Text("EMPTY BUILDING").font(DS.mono(9)).tracking(1.2).foregroundStyle(DS.textFaint),
+            gc.draw(Text("EMPTY BUILDING").font(pal.mono(9)).tracking(1.2).foregroundStyle(pal.faint),
                     at: CGPoint(x: r.midX, y: r.midY))
         }
     }
@@ -263,7 +264,7 @@ struct TowerView: View {
         let s = pitch.height / 22
         let isHover = hovered == d.id
         let fade = TowerLayout.staleness(lastActivity: d.lastActivity, now: ctx.now)
-        let ink: Color = isHover ? DS.text : Self.ink(d.status).opacity(d.status == .working || d.status == .idle ? fade : 1)
+        let ink: Color = isHover ? pal.text : ink(d.status).opacity(d.status == .working || d.status == .idle ? fade : 1)
         let headR = 2.6 * s
         let head = CGRect(x: c.x - headR, y: c.y - 8 * s - headR, width: 2 * headR, height: 2 * headR)
         var body = Path()
@@ -285,17 +286,17 @@ struct TowerView: View {
         default: gc.stroke(Path(ellipseIn: head), with: .color(ink), lineWidth: lw)
         }
         if d.status == .waiting {
-            gc.stroke(Path(ellipseIn: head.insetBy(dx: -2, dy: -2)), with: .color(DS.accent), lineWidth: 1)
+            gc.stroke(Path(ellipseIn: head.insetBy(dx: -2, dy: -2)), with: .color(pal.accent), lineWidth: 1)
         }
     }
 
     static func short(_ s: String, _ n: Int) -> String { s.count > n ? String(s.prefix(n - 1)) + "…" : s }
 
-    static func ink(_ s: ModeStatus) -> Color {
+    func ink(_ s: ModeStatus) -> Color {
         switch s {
-        case .working: return DS.textDim
-        case .idle, .done: return DS.textFaint
-        default: return DS.status(s)
+        case .working: return pal.text2
+        case .idle, .done: return pal.faint
+        default: return pal.status(s)
         }
     }
 }
