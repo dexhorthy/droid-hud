@@ -4,6 +4,7 @@ enum ModeRegistry {
         AirTrafficMode.descriptor,
         AquariumMode.descriptor,
         BigNumbersMode.descriptor,
+        BlocksMode.descriptor,
         CardsMode.descriptor,
         ConveyorMode.descriptor,
         DeparturesMode.descriptor,
