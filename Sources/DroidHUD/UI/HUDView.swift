@@ -301,12 +301,14 @@ struct ExpandedHUDList: View {
 struct CompactHUDList: View {
     @EnvironmentObject var store: HUDStore
     var namespace: Namespace.ID
+    /// Rows to show before "+N more"; nil shows every droid (the caller scrolls).
+    var rowLimit: Int?
     @Environment(\.hudTheme) private var theme
     @Environment(\.hudVisuals) private var visuals
 
     var body: some View {
         let colors = ThemeColors(theme: theme)
-        let sessions = Array(store.hudSessions.prefix(store.settings.hudMaxRows))
+        let sessions = Array(store.hudSessions.prefix(rowLimit ?? .max))
         VStack(spacing: 2) {
             if sessions.isEmpty { EmptyHUDState() }
             ForEach(sessions) { s in

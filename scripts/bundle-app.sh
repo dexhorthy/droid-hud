@@ -32,7 +32,7 @@ args=(-c release)
 if [[ "${UNIVERSAL:-0}" == "1" ]]; then args+=(--arch arm64 --arch x86_64); fi
 
 echo "▸ Building DroidHUD ($VERSION)…"
-swift build "${args[@]}" --product DroidHUD
+swift build "${args[@]}" --product DroidHUDApp
 if [[ "$WIDGETS" == "1" ]]; then
   echo "▸ Building DroidHUDWidgets…"
   swift build "${args[@]}" --product DroidHUDWidgets
@@ -44,7 +44,7 @@ fill() { sed -e "s/__VERSION__/${VERSION#v}/" -e "s/__BUILD__/$BUILD_NUMBER/" -e
 echo "▸ Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/DroidHUD" "$APP/Contents/MacOS/DroidHUD"
+cp "$BIN_DIR/DroidHUDApp" "$APP/Contents/MacOS/DroidHUD"
 fill Sources/DroidHUD/Resources/Info.plist > "$APP/Contents/Info.plist"
 # The committed icon (scripts/make-icon.sh draws it); regenerated only if it's missing.
 if [[ -f Sources/DroidHUD/Resources/AppIcon.icns ]]; then

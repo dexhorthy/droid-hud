@@ -15,7 +15,9 @@ let package = Package(
     products: [
         .library(name: "DroidHUDCore", targets: ["DroidHUDCore"]),
         .executable(name: "droidhud", targets: ["DroidHUDCLI"]),
-        .executable(name: "DroidHUD", targets: ["DroidHUD"]),
+        // Not "DroidHUD": on a case-insensitive disk that name shares .build paths with the
+        // "droidhud" CLI, and the two links overwrite each other's object list.
+        .executable(name: "DroidHUDApp", targets: ["DroidHUD"]),
         .executable(name: "DroidHUDWidgets", targets: ["DroidHUDWidgets"]),
     ],
     targets: [
