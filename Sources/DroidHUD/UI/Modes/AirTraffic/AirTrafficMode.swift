@@ -57,8 +57,13 @@ struct AirTrafficView: View {
                     hline
                     ATCScope(ctx: ctx, flights: f, hovered: $hovered, detail: .tags)
                     hline
-                    if let t = focus(still) {
-                        ATCStripRow(track: t, droid: droid(t.id), ctx: ctx, hovered: $hovered).padding(DS.space(2))
+                    if !still.isEmpty {
+                        VStack(spacing: DS.space(1)) {
+                            ForEach(still.prefix(3), id: \.id) { t in
+                                ATCStripRow(track: t, droid: droid(t.id), ctx: ctx, hovered: $hovered)
+                            }
+                        }
+                        .padding(DS.space(2))
                     }
                 }
             case .large:
@@ -309,6 +314,7 @@ struct ATCStripRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
         .onHover { hovered = $0 ? track.id : (hovered == track.id ? nil : hovered) }
         .help("\(droid?.title ?? track.callsign) · \(track.status.mode.label)")
     }
