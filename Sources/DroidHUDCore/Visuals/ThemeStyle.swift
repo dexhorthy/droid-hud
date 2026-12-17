@@ -15,11 +15,12 @@ public struct ThemeGroup: Hashable, Sendable, Identifiable {
 }
 
 public enum ThemeFamily: String, Sendable, CaseIterable {
-    case factory, accessible
+    case factory, palettes, accessible
 
     public var label: String {
         switch self {
         case .factory: return "Factory"
+        case .palettes: return "Palettes"
         case .accessible: return "Accessible"
         }
     }
@@ -49,6 +50,9 @@ extension HUDTheme {
         case "contrast", "contrast-light":
             return ThemeStyle(ring: .plain, borderWidth: 1, uppercaseLabels: false, family: .accessible,
                               brandTitle: "Droid HUD", soundPack: .glass)
+        case _ where HUDTheme.palettes.contains { $0.id == id }:
+            return ThemeStyle(ring: .arc, borderWidth: 0.5, uppercaseLabels: true, family: .palettes,
+                              brandTitle: "DROID HUD", soundPack: .factory)
         default:
             return ThemeStyle(ring: .arc, borderWidth: 0.5, uppercaseLabels: true, family: .factory,
                               brandTitle: "DROID HUD", soundPack: .factory)

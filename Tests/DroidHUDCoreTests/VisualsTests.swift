@@ -7,7 +7,8 @@ final class VisualsTests: XCTestCase {
     func testThemeIdsAreUniqueAndResolvable() {
         let ids = HUDTheme.all.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
-        XCTAssertEqual(ids, ["factory", "factory-light", "contrast", "contrast-light"])
+        XCTAssertEqual(Array(ids.prefix(4)), ["factory", "factory-light", "contrast", "contrast-light"])
+        XCTAssertEqual(Array(ids.dropFirst(4)), HUDTheme.palettes.map(\.id))
         XCTAssertEqual(HUDTheme.all.first, HUDTheme.defaultTheme)
         for t in HUDTheme.all { XCTAssertEqual(HUDTheme.named(t.id), t) }
         for (old, new) in HUDTheme.retiredThemeIds {
