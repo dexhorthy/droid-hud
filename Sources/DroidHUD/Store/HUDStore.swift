@@ -255,6 +255,15 @@ final class HUDStore: ObservableObject {
         return ok
     }
 
+    /// Allows the droid's pending permission prompt once, the safest "yes".
+    func allowOnce(_ id: String) async {
+        guard case .permission(let p)? = snapshot.session(id)?.elicitations.first, let once = p.allowOnceOption else {
+            showToast("Nothing to allow for this droid")
+            return
+        }
+        _ = await approve(id, request: p, option: once)
+    }
+
     func answer(_ id: String, request: AskUserRequest, answers: [Int: String]) async -> Bool {
         let items = request.questions.map { q in
             ElicitationAnswerItem(index: q.index, question: q.question, answer: answers[q.index] ?? "")

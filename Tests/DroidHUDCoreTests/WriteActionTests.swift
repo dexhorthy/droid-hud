@@ -41,6 +41,13 @@ final class WriteActionTests: XCTestCase {
         ], associatedSessionIds: nil)
         XCTAssertEqual(p.answerableOptions.map(\.value), ["proceed_once", "proceed_auto_run_low", "cancel"])
         XCTAssertTrue(p.hasOptionsOnlyInFactory)
+        XCTAssertEqual(p.allowOnceOption?.value, "proceed_once")
+        let noOnce = PermissionRequest(requestId: "r", toolUses: [], options: [
+            PermissionOption(label: "Edit", value: "proceed_edit"),
+            PermissionOption(label: "Auto-run", value: "proceed_auto_run_high"),
+            PermissionOption(label: "Deny", value: "cancel"),
+        ], associatedSessionIds: nil)
+        XCTAssertNil(noOnce.allowOnceOption, "never pick a refused or broad option as the one-click yes")
     }
 
     func testAnswersFromOneLine() {

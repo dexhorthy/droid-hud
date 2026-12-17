@@ -44,7 +44,7 @@ struct HUDRootView: View {
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(keys: ["j", "k", "o", "p", "m", "f", "c", "/"], phases: .down) { press in
+        .onKeyPress(keys: ["j", "k", "o", "p", "m", "f", "c", "a", "/"], phases: .down) { press in
             handleKey(press.characters)
         }
         .onKeyPress(.downArrow) { move(1); return .handled }
@@ -66,6 +66,7 @@ struct HUDRootView: View {
         case "o": if let id = selected { store.openInFactory(id) }
         case "p": if let id = selected { store.togglePin(id) }
         case "m": if let id = selected { store.toggleMute(id) }
+        case "a": if let id = selected { Task { await store.allowOnce(id) } }
         case "c": store.settings.hudMode = store.settings.hudMode == .compact ? .expanded : .compact
         case "f", "/": showFilter = true
         default: return .ignored

@@ -71,7 +71,7 @@ Default hotkeys:
 | ⌥⌘J | Jump to the next droid that needs you |
 | ⌥⌘B | Open the menu bar popover |
 
-In the HUD: `j`/`k` move, `o` opens in Factory, `p` pins, `m` mutes, `c` copies the session ID, `f` focuses the filter.
+In the HUD: `j`/`k` move, `a` allows the selected droid's permission prompt once, `o` opens in Factory, `p` pins, `m` mutes, `c` switches between compact and expanded, `f` or `/` opens the filter, `Esc` clears it.
 
 ## The CLI
 

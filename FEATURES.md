@@ -57,7 +57,7 @@ Status legend:
 40. **partial** Interrupt a running droid (`POST …/interrupt`). Enabled for selected orgs only; if refused, the HUD says so and opens the session in Factory.
 41. **built** Session detail with recent messages.
 42. **built** Pin and mute droids.
-43. **built** Keyboard navigation in the HUD (`j`, `k`, `o`, `p`, `m`, `c`, `f`).
+43. **built** Keyboard navigation in the HUD (`j`, `k`, `a` allow once, `o`, `p`, `m`, `c`, `f`, `/`, `Esc`).
 44. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
 45. **built** Command palette with fuzzy search over droids and actions.
 46. **built** Notifications with actions: Allow once, Reply inline, Open, Mute. Allow once and Reply share the HUD's write paths and fallbacks above.

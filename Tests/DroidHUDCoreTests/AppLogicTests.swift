@@ -118,7 +118,8 @@ final class AppLogicTests: XCTestCase {
             PermissionRequest(requestId: "r", toolUses: [tool], options: values.map { PermissionOption(label: $0, value: $0) })
         }
         XCTAssertEqual(request(["proceed_always", "proceed_once", "cancel"]).allowOnceOption?.value, "proceed_once")
-        XCTAssertEqual(request(["proceed_always", "proceed_edit", "cancel"]).allowOnceOption?.value, "proceed_edit")
+        XCTAssertNil(request(["proceed_always", "proceed_edit", "cancel"]).allowOnceOption)
+        XCTAssertNil(request(["proceed_auto_run_low", "cancel"]).allowOnceOption)
         XCTAssertNil(request(["proceed_auto_run_high", "cancel"]).allowOnceOption)
     }
 

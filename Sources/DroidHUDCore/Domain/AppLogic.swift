@@ -173,7 +173,7 @@ extension AskUserRequest {
 extension PermissionRequest {
     /// The option that approves only this request, for a one-click "Allow once".
     public var allowOnceOption: PermissionOption? {
-        options.first { $0.value == "proceed_once" } ?? options.first { !$0.isCancel && !$0.isBroadGrant }
+        options.first { $0.value == "proceed_once" } ?? answerableOptions.first { !$0.isCancel && !$0.isBroadGrant }
     }
 }
 
