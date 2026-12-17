@@ -97,7 +97,11 @@ struct ModeHost: View {
 private struct EventsReader<Content: View>: View {
     @ObservedObject var feed: ToolEventFeed
     @ViewBuilder let content: ([ToolEvent]) -> Content
-    var body: some View { content(feed.events) }
+    var body: some View {
+        content(feed.events)
+            .onAppear { feed.acquire() }
+            .onDisappear { feed.release() }
+    }
 }
 
 /// The view switcher: a menu button listing every mode by category, plus window size presets.

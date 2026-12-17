@@ -8,7 +8,8 @@ import Foundation
 /// passed to nested tools. Message text, file contents and tool output are never decoded.
 public enum TranscriptParser {
     /// Tool events in one transcript line. Lines without a tool call cost one byte search.
-    public static func events(in line: Data, sessionId: String, relativizer: PathRelativizer) -> [ToolEvent] {
+    /// - Parameter cwd: the session's working folder (from `sessionCwd(in:)`), which paths are shown relative to.
+    public static func events(in line: Data, sessionId: String, relativizer: PathRelativizer, cwd: String? = nil) -> [ToolEvent] {
         guard line.range(of: toolUseMarker) != nil,
               let dto = try? JSONDecoder().decode(LineDTO.self, from: line),
               dto.type == "message", dto.message?.role == "assistant", let blocks = dto.message?.content else { return [] }
@@ -20,18 +21,26 @@ public enum TranscriptParser {
             let input = b.input
             var program: String?
             if let command = input?.command { program = Self.program(fromCommand: command) }
-            let located = input?.anyPath.map(relativizer.locate)
+            let located = input?.anyPath.flatMap { relativizer.locate($0, cwd: cwd) }
             out.append(ToolEvent(id: id, sessionId: sessionId, time: time, tool: name,
                                  repo: located?.repo, path: located?.path, program: program))
             if name == "Script", let script = input?.script {
                 for (i, call) in nestedCalls(inScript: script).enumerated() {
-                    let loc = relativizer.locate(call.path)
+                    guard let loc = relativizer.locate(call.path, cwd: cwd) else { continue }
                     out.append(ToolEvent(id: "\(id)#\(i)", sessionId: sessionId, time: time, tool: call.tool,
                                          repo: loc.repo, path: loc.path))
                 }
             }
         }
         return out
+    }
+
+    /// The working folder a transcript's `session_start` line records, if `line` is that line.
+    public static func sessionCwd(in line: Data) -> String? {
+        guard line.range(of: sessionStartMarker) != nil,
+              let dto = try? JSONDecoder().decode(StartDTO.self, from: line), dto.type == "session_start",
+              let cwd = dto.cwd, cwd.hasPrefix("/"), cwd.count <= 1_000 else { return nil }
+        return cwd
     }
 
     // MARK: Commands
@@ -152,6 +161,12 @@ public enum TranscriptParser {
     // MARK: Decoding
 
     private static let toolUseMarker = Data(#""tool_use""#.utf8)
+    private static let sessionStartMarker = Data(#""session_start""#.utf8)
+
+    private struct StartDTO: Decodable {
+        let type: String?
+        let cwd: String?
+    }
 
     private static let fractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()

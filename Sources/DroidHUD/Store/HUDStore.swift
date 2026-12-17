@@ -114,9 +114,9 @@ final class HUDStore: ObservableObject {
         history = ActivityHistory()
         lastError = nil
         if settings.demoMode {
-            toolFeed.startDemo { [weak self] in self?.modeDroids ?? [] }
+            toolFeed.setSource(.demo { [weak self] in self?.modeDroids ?? [] })
         } else {
-            toolFeed.startLive()
+            toolFeed.setSource(.live(root: ToolEventFeed.defaultRoot))
         }
 
         let newClient: FactoryClient

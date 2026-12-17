@@ -76,46 +76,69 @@ public struct EventRing: Sendable {
     public mutating func removeAll() { events = []; ids = [] }
 }
 
-/// Turns absolute paths into a repository name plus a path inside it. Results are cached per folder.
-public final class PathRelativizer: @unchecked Sendable {
+/// Turns absolute paths into a repository name plus a path inside it, from strings alone: it never
+/// touches the disk, so paths a droid names can't trigger privacy prompts or stall on a network mount.
+///
+/// The repository is the session's working folder (from the transcript) when the path is inside it.
+/// Otherwise, a folder that holds a usual top-level entry (`Sources`, `src`, `Package.swift`, ...) is taken
+/// as the repository. Anything else is shown under `~/` or as given.
+public struct PathRelativizer: Sendable {
     private let home: String
-    private let isRepoRoot: (String) -> Bool
-    private let lock = NSLock()
-    private var roots: [String: String?] = [:]
 
-    /// - Parameter isRepoRoot: whether a folder is the top of a repository; by default, whether it has `.git`.
-    public init(home: String = NSHomeDirectory(),
-                isRepoRoot: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0 + "/.git") }) {
-        self.home = home.hasSuffix("/") ? String(home.dropLast()) : home
-        self.isRepoRoot = isRepoRoot
+    public init(home: String = NSHomeDirectory()) {
+        self.home = Self.trimmed(home)
     }
 
-    public func locate(_ raw: String) -> (repo: String?, path: String) {
-        var path = raw
-        while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
-        guard path.hasPrefix("/") else { return (nil, path) }
-        if let root = repoRoot(containing: path) {
-            let name = (root as NSString).lastPathComponent
-            return (name, path == root ? "." : String(path.dropFirst(root.count + 1)))
+    /// Top-level entries that mark the folder holding them as a repository.
+    static let rootMarkers: Set<String> = [
+        "Sources", "src", "Tests", "tests", "test", "lib", "docs", "scripts", "packages", "apps", "cmd", "internal",
+        "pkg", ".github", "Package.swift", "package.json", "Cargo.toml", "go.mod", "pyproject.toml", "Makefile",
+        "README.md",
+    ]
+
+    /// Parts of a path that suggest it names a credential; such paths are not shown at all.
+    static let credentialWords = ["token", "secret", "passw", "bearer", "apikey", "api_key", "api-key", "id_rsa", "id_ed25519"]
+    static let credentialPrefixes = ["sk-", "ghp_", "gho_", "ghs_", "github_pat", "xox", ".env"]
+
+    static func looksLikeCredential(_ part: Substring) -> Bool {
+        let p = part.lowercased()
+        return credentialWords.contains(where: p.contains) || credentialPrefixes.contains(where: p.hasPrefix)
+            || p.hasSuffix(".pem") || p.hasPrefix("credentials")
+    }
+
+    /// The repository and path to show for `raw`, or nil when the path looks like it names a credential.
+    /// - Parameter cwd: the session's working folder, when the transcript recorded one.
+    public func locate(_ raw: String, cwd: String? = nil) -> (repo: String?, path: String)? {
+        let path = Self.trimmed(raw)
+        guard !path.isEmpty else { return nil }
+        if path.split(separator: "/").contains(where: Self.looksLikeCredential) { return nil }
+
+        let work = cwd.map(Self.trimmed).flatMap { $0.hasPrefix("/") && $0 != "/" && $0 != home ? $0 : nil }
+        guard path.hasPrefix("/") else { return (work.map(Self.name), path) }
+        if let work {
+            if path == work { return (Self.name(work), ".") }
+            if path.hasPrefix(work + "/") { return (Self.name(work), String(path.dropFirst(work.count + 1))) }
+        }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        // The first marker wins; the folder before it must sit below the home folder or two levels deep.
+        if let i = parts.indices.first(where: { $0 > 0 && Self.rootMarkers.contains(parts[$0]) }) {
+            let root = "/" + parts[..<i].joined(separator: "/")
+            if root.hasPrefix(home + "/") || (!root.hasPrefix(home) && i >= 2) {
+                return (parts[i - 1], parts[i...].joined(separator: "/"))
+            }
         }
         if path == home { return (nil, "~") }
         if path.hasPrefix(home + "/") { return (nil, "~/" + path.dropFirst(home.count + 1)) }
         return (nil, path)
     }
 
-    private func repoRoot(containing path: String) -> String? {
-        lock.lock(); defer { lock.unlock() }
-        if roots.count > 4096 { roots = [:] }
-        var visited: [String] = []
-        var dir = path
-        var found: String?
-        while dir.count > 1 && dir != home {
-            if let cached = roots[dir] { found = cached; break }
-            visited.append(dir)
-            if isRepoRoot(dir) { found = dir; break }
-            dir = (dir as NSString).deletingLastPathComponent
-        }
-        for v in visited { roots[v] = found }
-        return found
+    private static func name(_ folder: String) -> String {
+        String(folder.split(separator: "/").last ?? Substring(folder))
+    }
+
+    private static func trimmed(_ s: String) -> String {
+        var p = s
+        while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
+        return p
     }
 }
