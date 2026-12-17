@@ -9,6 +9,8 @@ public struct TopOptions: Sendable {
     public var filter = ""
     public var thresholds = WatchThresholds()
     public var demo = false
+    /// Ring the terminal bell when a droid starts waiting on you.
+    public var bell = false
     public init() {}
 }
 
@@ -88,6 +90,8 @@ public final class TopApp {
         var lastDraw = Date.distantPast
         var lastSize = terminal.size
         var dirty = true
+        var title = ""
+        var alerts = 0
         loop: while true {
             let bytes = terminal.read(timeoutMs: 60)
             var keys = parser.feed(bytes)
@@ -121,6 +125,14 @@ public final class TopApp {
                     model.messages[id] = list
                 }
             }
+            if model.windowTitle != title {
+                title = model.windowTitle
+                terminal.write("\u{1B}]2;\(title)\u{07}")
+            }
+            if model.alertCount != alerts {
+                if options.bell && model.alertCount > alerts { terminal.write("\u{07}") }
+                alerts = model.alertCount
+            }
             let size = terminal.size
             if size != lastSize { lastSize = size; previous = nil; dirty = true }
             // Redraw at least four times a second so spinners, clocks and the pulse move.
@@ -133,6 +145,27 @@ public final class TopApp {
                 dirty = false
             }
         }
+    }
+
+    /// One frame, rendered after a single refresh (demo mode replays its history first), for
+    /// `droidhud top --once`. `ok` is false when the refresh failed and nothing could be shown.
+    public func renderOnce(width: Int, height: Int, now: Date = Date()) async -> (text: String, ok: Bool) {
+        var model = TopModel(palette: .named(options.theme), colorMode: options.colorMode, isDemo: options.demo)
+        model.filter = options.filter
+        model.stallAfter = options.thresholds.stallAfter ?? 20 * 60
+        await engine.setThresholds(options.thresholds)
+        var updates: [HUDEngine.Update] = []
+        if options.demo {
+            let start = now.addingTimeInterval(-600)
+            for k in 0..<40 { updates.append(await engine.tick(now: start.addingTimeInterval(Double(k) * 15))) }
+        }
+        updates.append(await engine.tick(now: now))
+        for u in updates {
+            model.apply(snapshot: u.snapshot, events: u.events, connection: u.connection, history: u.history,
+                        error: u.lastError?.description, now: now)
+        }
+        let frame = TopRenderer(model: model, width: width, height: height, now: now).render()
+        return (frame.lines(mode: model.colorMode).joined(separator: "\n"), model.hasData)
     }
 
     func loadMessages(_ id: String) {

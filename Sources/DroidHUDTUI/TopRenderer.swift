@@ -86,19 +86,20 @@ public struct TopRenderer {
         let snap = model.snapshot
         let stalled = snap.sessions.filter { $0.isStalled(now: now, after: model.stallAfter) }.count
         let credits = snap.sessions.compactMap(\.credits).reduce(0, +)
-        var spans: [Span] = [Span(" ◢◤ DROID HUD ", CellStyle(fg: mono ? nil : p.background, bg: mono ? nil : p.accent, bold: true, reverse: mono)),
-                             Span("  ", s(p.text))]
+        let brand = Span(" ◢◤ DROID HUD ", CellStyle(fg: mono ? nil : p.background, bg: mono ? nil : p.accent, bold: true, reverse: mono))
+        // Chips in display order with a priority (lower survives longer); whole chips drop on narrow terminals.
+        var chips: [(span: Span, priority: Int)] = []
         let needs = snap.count(.needsInput)
         let pulse = Int(now.timeIntervalSinceReferenceDate * 2) % 2 == 0
-        if needs > 0 { spans.append(Span("\(pulse ? "◆" : "◇") \(needs) need\(needs == 1 ? "s" : "") you  ", s(p.needs, bold: true))) }
-        spans.append(Span("● \(snap.count(.running)) running  ", s(p.running)))
-        if stalled > 0 { spans.append(Span("◷ \(stalled) quiet  ", s(p.danger))) }
-        if snap.count(.queued) > 0 { spans.append(Span("◌ \(snap.count(.queued)) queued  ", s(p.queued))) }
-        spans.append(Span("○ \(snap.count(.idle)) idle  ", s(p.dim)))
-        if !snap.workstreams.isEmpty { spans.append(Span("▣ \(snap.workstreams.count) workstreams  ", s(p.dim))) }
-        spans.append(Span("◈ \(HUDFormat.credits(credits))", s(p.text)))
+        if needs > 0 { chips.append((Span("\(pulse ? "◆" : "◇") \(needs) need\(needs == 1 ? "s" : "") you  ", s(p.needs, bold: true)), 0)) }
+        chips.append((Span("● \(snap.count(.running)) running  ", s(p.running)), 1))
+        if stalled > 0 { chips.append((Span("◷ \(stalled) quiet  ", s(p.danger)), 2)) }
+        if snap.count(.queued) > 0 { chips.append((Span("◌ \(snap.count(.queued)) queued  ", s(p.queued)), 5)) }
+        chips.append((Span("○ \(snap.count(.idle)) idle  ", s(p.dim)), 6))
+        if !snap.workstreams.isEmpty { chips.append((Span("▣ \(snap.workstreams.count) workstreams  ", s(p.dim)), 7)) }
+        chips.append((Span("◈ \(HUDFormat.credits(credits))  ", s(p.text)), 3))
         if let burn = model.history.creditBurnPerHour(window: 600, now: now), burn > 0 {
-            spans.append(Span("  ▲ \(HUDFormat.compact(burn))/h", s(p.dim)))
+            chips.append((Span("▲ \(HUDFormat.compact(burn))/h  ", s(p.dim)), 4))
         }
 
         let clock = Self.clockFormatter.string(from: now)
@@ -115,9 +116,21 @@ public struct TopRenderer {
         if let u = model.lastUpdated, model.hasData { right.append(Span(" " + HUDFormat.shortAge(now.timeIntervalSince(u)), s(p.dim))) }
         right.append(Span("  " + clock + " ", s(p.text, bold: true)))
         let rw = right.width
+        let room = r.width - rw - 1 - TextWidth.of(brand.text) - 2
+        while chips.reduce(0, { $0 + TextWidth.of($1.span.text) }) > room, let drop = chips.indices.max(by: { chips[$0].priority < chips[$1].priority }) {
+            chips.remove(at: drop)
+        }
+        let spans = [brand, Span("  ", s(p.text))] + chips.map(\.span)
         buf.put(spans, x: r.x, y: r.y, maxWidth: max(0, r.width - rw - 1))
         buf.put(right, x: r.maxX - rw, y: r.y)
     }
+
+    /// What the panes say before the first snapshot: the error once a refresh has failed.
+    var loadingMessage: String {
+        guard let err = model.lastError, !err.isEmpty else { return "Loading…" }
+        return "Can't load droids: \(err)"
+    }
+    var loadingStyle: CellStyle { model.lastError == nil ? dim : ink(p.danger, bold: true) }
 
     static let clockFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -151,8 +164,11 @@ public struct TopRenderer {
                 buf.put("\(hidden) waiting on you outside the filter. Esc clears it.", x: inner.x, y: inner.y, style: ink(p.needs, bold: true), maxWidth: inner.width)
                 return
             }
-            let msg = model.hasData ? "✓ Nobody is waiting on you." : "Loading…"
-            buf.put(msg, x: inner.x, y: inner.y, style: ink(model.hasData ? p.running : p.dim, bold: model.hasData))
+            if !model.hasData {
+                buf.put(loadingMessage, x: inner.x, y: inner.y, style: loadingStyle, maxWidth: inner.width)
+                return
+            }
+            buf.put("✓ Nobody is waiting on you.", x: inner.x, y: inner.y, style: ink(p.running, bold: true))
             return
         }
         let perItem = inner.height >= queue.count * 2 || inner.height >= 4 ? 2 : 1
@@ -249,8 +265,12 @@ public struct TopRenderer {
         let listTop = inner.y + 1
         let visible = inner.height - 1
         if rows.isEmpty {
-            buf.put(model.hasData ? (model.filter.isEmpty ? "No droids yet." : "No droids match “\(model.filter)”. Esc clears the filter.") : "Loading…",
-                    x: inner.x, y: listTop, style: dim)
+            if model.hasData {
+                buf.put(model.filter.isEmpty ? "No droids yet." : "No droids match “\(model.filter)”. Esc clears the filter.",
+                        x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+            } else {
+                buf.put(loadingMessage, x: inner.x, y: listTop, style: loadingStyle, maxWidth: inner.width)
+            }
             return
         }
         let selIndex = rows.firstIndex { $0.sessionId != nil && $0.sessionId == model.selection[.droids] }
@@ -342,7 +362,9 @@ public struct TopRenderer {
                 var bx = inner.x + 2
                 let colors = [p.accent, p.running, p.needs, p.border]
                 for (k, n) in cells.enumerated() where n > 0 {
-                    bx = buf.put(String(repeating: k == 3 ? "░" : "█", count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
+                    // Without color the segments need distinct shapes: done, working, waiting, not started.
+                    let fill: Character = mono ? ["█", "▓", "▒", "░"][k] : (k == 3 ? "░" : "█")
+                    bx = buf.put(String(repeating: fill, count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
                 }
                 if prog.total == 0 { bx = buf.put(String(repeating: "░", count: barWidth), x: bx, y: y + 1, style: st(ink(p.border))) }
                 buf.put(" " + label, x: bx, y: y + 1, style: st(dim))

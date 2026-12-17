@@ -130,6 +130,10 @@ public struct TopModel: Sendable {
     public var creditTrail: [String: [Double]] = [:]
     public var inFlight: Set<String> = []
     public var stallAfter: TimeInterval = 20 * 60
+    /// Droids waiting on you in the last snapshot. Each fresh snapshot that adds one bumps
+    /// `alertCount`, which the run loop turns into a bell when `--bell` is on.
+    public var waitingIds: Set<String> = []
+    public var alertCount = 0
 
     public init(palette: TUIPalette = .named(HUDTheme.defaultTheme.id), colorMode: ColorMode = .truecolor, isDemo: Bool = false) {
         self.palette = palette
@@ -147,6 +151,12 @@ public struct TopModel: Sendable {
         guard snapshot.fetchedAt != HUDSnapshot.empty.fetchedAt else { return }
         if hasData && snapshot.fetchedAt == lastUpdated && new.isEmpty { return }
         self.snapshot = snapshot
+        let waiting = Set(snapshot.waitingQueue(now: now).map(\.id))
+        // Replayed history (demo warm-up) and the first load are not news.
+        if hasData && abs(now.timeIntervalSince(snapshot.fetchedAt)) < 30 {
+            alertCount += waiting.subtracting(waitingIds).count
+        }
+        waitingIds = waiting
         hasData = true
         if let history { self.history = history } else { self.history.record(ActivitySample(snapshot: snapshot)) }
         if !new.isEmpty { events = Array((new.reversed() + events).prefix(200)) }
@@ -163,6 +173,14 @@ public struct TopModel: Sendable {
             mode = .normal
             showToast("That prompt is no longer pending.", .info, now: now)
         }
+    }
+
+    /// Terminal window title: what needs you, so a background tab still tells you.
+    public var windowTitle: String {
+        guard hasData else { return "droidhud top" }
+        let running = snapshot.sessions.filter { $0.state == .running }.count
+        if !waitingIds.isEmpty { return "◆ \(waitingIds.count) need you · \(running) running · droidhud" }
+        return "\(running) running · droidhud"
     }
 
     public mutating func showToast(_ text: String, _ kind: Toast.Kind = .info, now: Date = Date(), seconds: TimeInterval = 5) {

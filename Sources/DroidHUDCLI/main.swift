@@ -51,6 +51,9 @@ OPTIONS
   --json            status, needs, prs, repos, update and the commands above: print JSON
   --theme NAME      top: a theme id such as factory, midnight, phosphor, tron or paper (t lists them all)
   --color MODE      top: truecolor, 256 or none (default: detected from the terminal)
+  --bell            top: ring the terminal bell when a droid starts waiting on you
+  --once            top: print one frame and exit (works in pipes and CI)
+  --size WxH        top --once: frame size (default: the terminal's, or 120x40)
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -68,6 +71,10 @@ struct Options {
     var json = false
     var theme = HUDTheme.defaultTheme.id
     var colorMode: ColorMode?
+    var noColor = ProcessInfo.processInfo.environment["NO_COLOR"] != nil
+    var bell = false
+    var once = false
+    var size: (width: Int, height: Int)?
     var positional: [String] = []
 }
 
@@ -78,7 +85,13 @@ func parse(_ args: [String]) -> Options {
         let a = args[i]
         switch a {
         case "--demo": o.demo = true
-        case "--no-color": o.color = false
+        case "--no-color": o.color = false; o.noColor = true
+        case "--bell": o.bell = true
+        case "--once": o.once = true
+        case "--size":
+            i += 1
+            let parts = (args[safe: i] ?? "").lowercased().split(separator: "x").compactMap { Int($0) }
+            if parts.count == 2, parts[0] > 0, parts[1] > 0 { o.size = (min(parts[0], 1000), min(parts[1], 500)) }
         case "--subagents": o.subagents = true
         case "--limit": i += 1; o.limit = Int(args[safe: i] ?? "") ?? o.limit
         case "--interval": i += 1; o.interval = Double(args[safe: i] ?? "")
@@ -342,7 +355,7 @@ func runMain() async {
             }
 
         case "top":
-            guard Terminal.isInteractive else {
+            guard Terminal.isInteractive || o.once else {
                 print("droidhud top needs an interactive terminal. Try `droidhud watch` or `droidhud status`."); exit(2)
             }
             var topts = TopOptions()
@@ -353,7 +366,18 @@ func runMain() async {
             topts.thresholds = WatchThresholds(stallAfter: o.stallMinutes.map { $0 * 60 }, dailyCreditBudget: o.budget,
                                                remindAfter: o.remindMinutes.map { $0 * 60 })
             topts.demo = o.demo
-            await TopApp(client: client, loader: loader, options: topts, open: openInBrowser).run()
+            topts.bell = o.bell
+            if o.once {
+                let tty = isatty(STDOUT_FILENO) != 0
+                topts.colorMode = o.noColor ? .none : (o.colorMode ?? (tty ? ColorMode.detect(ProcessInfo.processInfo.environment) : .none))
+                let size = o.size ?? (tty ? Terminal().size : (120, 40))
+                let frame = await TopApp(client: client, loader: loader, options: topts, open: openInBrowser)
+                    .renderOnce(width: size.width, height: size.height)
+                print(frame.text)
+                if !frame.ok { exit(1) }
+            } else {
+                await TopApp(client: client, loader: loader, options: topts, open: openInBrowser).run()
+            }
 
         case "watch":
             var prev: HUDSnapshot?

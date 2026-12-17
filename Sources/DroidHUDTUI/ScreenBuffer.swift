@@ -183,6 +183,19 @@ public struct ScreenBuffer: Hashable, Sendable {
         return out + "\u{1B}[0m"
     }
 
+    /// The whole frame as lines for printing (no cursor movement). Without color, trailing
+    /// spaces are dropped so the text pastes cleanly.
+    public func lines(mode: ColorMode) -> [String] {
+        if mode == .none {
+            return plainLines.map { line in
+                var l = Substring(line)
+                while l.last == " " { l = l.dropLast() }
+                return String(l)
+            }
+        }
+        return (0..<height).map { ansiRow($0, mode: mode) }
+    }
+
     /// The escape sequence that turns `previous` into this frame on screen. Only changed rows
     /// are redrawn; a size change redraws everything.
     public func diff(from previous: ScreenBuffer?, mode: ColorMode) -> String {
