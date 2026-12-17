@@ -134,7 +134,7 @@ struct GolfModeView: View {
                 CourseCanvas(course: layout, inset: inset, hovered: hovered, reduceMotion: ctx.reduceMotion,
                              flagSince: flagSince, tick: rippleTick, pal: pal, strip: ctx.sizeClass == .strip,
                              showPaths: layout.balls.count <= 24 && ctx.sizeClass != .strip,
-                             labels: labelPolicy(count: layout.balls.count))
+                             labels: labelPolicy(count: layout.balls.filter { $0.area != .tee }.count))
                 if ctx.droids.isEmpty {
                     Text("Course is empty").font(pal.sans(11)).foregroundStyle(pal.text2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,7 +167,7 @@ struct GolfModeView: View {
     private func labelPolicy(count: Int) -> CourseLabels {
         switch ctx.sizeClass {
         case .strip: return .none
-        case .column, .compact: return .flags(maxChars: 12)
+        case .column, .compact: return count <= 16 ? .all(maxChars: 12) : .flags(maxChars: 12)
         case .regular: return count <= 24 ? .all(maxChars: 16) : .flags(maxChars: 14)
         case .large: return count <= 24 ? .all(maxChars: 22) : .flags(maxChars: 18)
         }
@@ -351,6 +351,8 @@ private struct CourseCanvas: View {
         let texts: [GraphicsContext.ResolvedText?] = course.balls.map { b in
             let d = b.droid
             guard !flagsOnly || d.status == .waiting else { return nil }
+            // A crowded tee stays unlabelled; its balls are waiting, not news.
+            if d.status == .idle && course.balls.count > 12 { return nil }
             let ink: Color = d.status == .waiting ? pal.accent : d.status == .error ? pal.error
                 : d.status == .idle ? pal.faint : pal.text2
             return gc.resolve(Text(GolfLayout.shortTitle(d.title, max: maxChars)).font(pal.mono(9)).foregroundStyle(ink))

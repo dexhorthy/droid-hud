@@ -140,6 +140,22 @@ public enum GolfLayout {
         return 0.15 + 0.7 * unit(d.id, salt: 5)
     }
 
+    /// How far down the fairway each ball is. Reported progress wins. Without it, balls are spread by
+    /// time out on the course relative to each other (newest near the tee, oldest near the green), since
+    /// real sessions often run for hours and an absolute clock would pile them all at the green.
+    public static func distances(_ droids: [ModeDroid], now: Date) -> [String: Double] {
+        var out: [String: Double] = [:]
+        let timed = droids.filter { $0.progress == nil && $0.startedAt != nil }
+        for d in droids where d.progress != nil || d.startedAt == nil { out[d.id] = distance(d, now: now) }
+        if timed.count == 1, let d = timed.first {
+            out[d.id] = distance(d, now: now)
+        } else if timed.count > 1 {
+            let ranked = timed.sorted { ($0.startedAt!, $0.id) > ($1.startedAt!, $1.id) }
+            for (i, d) in ranked.enumerated() { out[d.id] = 0.08 + 0.84 * Double(i) / Double(ranked.count - 1) }
+        }
+        return out
+    }
+
     /// Stable 0..<1 value for a droid id and salt (FNV-1a with a splitmix64 finish).
     public static func unit(_ id: String, salt: UInt64 = 0) -> Double {
         var h: UInt64 = 0xcbf29ce484222325 ^ salt
@@ -215,6 +231,7 @@ public enum GolfLayout {
             let gr = grid(rect.inset(2), cell: 2 * r + spacing, topReserve: anyFlag ? min(flagH, max(0, rect.h - 2 * r - 8)) : 0)
             guard gr.cols > 0, gr.rows > 0 else { hidden += members.count; continue }
             var taken = Set<Int>()
+            let along = area == .fairway ? distances(members, now: now) : [:]
             let cap = gr.cols * gr.rows
             // Flags block cells, so a full fairway may hide a few more than the plain capacity says.
             let shown = members.count <= cap ? members : Array(members.prefix(max(0, cap - 1)))
@@ -223,7 +240,7 @@ public enum GolfLayout {
                 let want: Point
                 switch area {
                 case .fairway:
-                    let p = distance(d, now: now)
+                    let p = along[d.id] ?? distance(d, now: now)
                     let across = 0.08 + 0.84 * unit(d.id, salt: 2)
                     want = g.vertical ? Point(x: gr.area.x + across * gr.area.w, y: gr.area.maxY - p * gr.area.h)
                                       : Point(x: gr.area.x + p * gr.area.w, y: gr.area.y + across * gr.area.h)

@@ -90,6 +90,21 @@ final class GolfLayoutTests: XCTestCase {
         XCTAssertGreaterThan(y["slow"]!.y, y["fast"]!.y)
     }
 
+    func testLongRunningBallsSpreadOutInsteadOfPilingAtTheGreen() {
+        let list = (0..<12).map { i in
+            ModeDroid(id: "w\(i)", title: "w\(i)", status: .working, startedAt: now.addingTimeInterval(-Double(5 + i) * 3600))
+        }
+        let along = GolfLayout.distances(list, now: now)
+        let values = list.map { along[$0.id]! }
+        XCTAssertEqual(values.min()!, 0.08, accuracy: 1e-9)
+        XCTAssertEqual(values.max()!, 0.92, accuracy: 1e-9)
+        XCTAssertGreaterThan(along["w11"]!, along["w0"]!)
+        let c = GolfLayout.course(list, width: 280, height: 360, radius: 6, now: now)
+        let xs = c.balls.map(\.center.x)
+        XCTAssertGreaterThan(xs.max()! - xs.min()!, c.grounds.fairway.w * 0.6)
+        XCTAssertEqual(GolfLayout.distances([d("p", .working, progress: 0.3)], now: now)["p"], 0.3)
+    }
+
     func testDistance() {
         XCTAssertEqual(GolfLayout.distance(d("a", .working, progress: 1.4), now: now), 1)
         let fresh = ModeDroid(id: "b", title: "b", status: .working, startedAt: now)
