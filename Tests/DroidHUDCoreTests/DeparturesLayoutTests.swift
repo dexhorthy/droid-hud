@@ -136,6 +136,23 @@ final class DeparturesLayoutTests: XCTestCase {
     func testPagingCyclesOnPeriodBoundaries() {
         XCTAssertEqual(DeparturesBoard.pageCount(items: 0, perPage: 5), 1)
         XCTAssertEqual(DeparturesBoard.pageCount(items: 60, perPage: 7), 9)
+    }
+
+    func testBalancedPagesSplitRowsEvenly() {
+        XCTAssertEqual(DeparturesBoard.balancedPerPage(items: 24, capacity: 19), 12)
+        XCTAssertEqual(DeparturesBoard.balancedPerPage(items: 25, capacity: 19), 13)
+        XCTAssertEqual(DeparturesBoard.balancedPerPage(items: 5, capacity: 19), 5)
+        XCTAssertEqual(DeparturesBoard.balancedPerPage(items: 0, capacity: 19), 19)
+        XCTAssertEqual(DeparturesBoard.balancedPerPage(items: 60, capacity: 7), 7)
+        // Balanced pages never need more pages than full ones, so page indices stay valid.
+        for items in 1...80 {
+            for capacity in 1...30 {
+                let per = DeparturesBoard.balancedPerPage(items: items, capacity: capacity)
+                XCTAssertLessThanOrEqual(per, capacity)
+                XCTAssertEqual(DeparturesBoard.pageCount(items: items, perPage: per),
+                               DeparturesBoard.pageCount(items: items, perPage: capacity), "\(items) in \(capacity)")
+            }
+        }
         let t0 = Date(timeIntervalSince1970: 1000) // 100 * period
         XCTAssertEqual(DeparturesBoard.page(at: t0, pages: 3), 1)
         XCTAssertEqual(DeparturesBoard.page(at: t0.addingTimeInterval(9.99), pages: 3), 1)
