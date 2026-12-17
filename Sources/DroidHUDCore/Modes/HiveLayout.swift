@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Which way the comb grows inside its rectangle.
 public enum HiveShape: String, Equatable, Sendable {

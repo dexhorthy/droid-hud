@@ -10,6 +10,7 @@ enum ModeRegistry {
         FogOfWarMode.descriptor,
         HeatmapMode.descriptor,
         HighScoresMode.descriptor,
+        HiveMode.descriptor,
         InitiativeMode.descriptor,
         IsometricColonyMode.descriptor,
         KanbanMode.descriptor,
