@@ -20,24 +20,51 @@ struct WidgetPalette {
     var secondary: Color { Color(widgetHex: theme.secondaryText) }
     var accent: Color { Color(widgetHex: theme.accent) }
     var danger: Color { Color(widgetHex: theme.danger) }
+    var border: Color { theme.border.map { Color(widgetHex: $0) } ?? secondary.opacity(0.25) }
     func state(_ s: DroidState) -> Color { Color(widgetHex: theme.color(for: s)) }
-    func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: theme.monospaced ? .monospaced : .rounded)
+
+    func font(_ size: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> Font {
+        if mono || theme.monospaced {
+            if let family = theme.monoFontFamily { return .custom(family, fixedSize: size).weight(weight) }
+            return .system(size: size, weight: weight, design: .monospaced)
+        }
+        if let family = theme.fontFamily { return .custom(family, fixedSize: size).weight(weight) }
+        return .system(size: size, weight: weight, design: .rounded)
+    }
+
+    /// Big counts: light Geist on the flat Factory themes, `weight` on the others.
+    func numberFont(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        theme.isFlat ? font(size, size >= 30 ? .light : .regular) : font(size, weight)
     }
 }
 
 extension View {
-    /// The themed widget background, with a soft glow in the accent color.
+    /// Small uppercase labels: tracked Geist Mono on the Factory themes, the widget font elsewhere.
+    func widgetLabel(_ p: WidgetPalette, size: CGFloat = 9, weight: Font.Weight = .medium) -> some View {
+        let mono = p.theme.usesUppercaseLabels
+        return font(mono ? p.font(size, .regular, mono: true) : p.font(size, weight))
+            .textCase(.uppercase)
+            .tracking(mono ? 0.6 : 0)
+    }
+
+    /// The themed widget background: an opaque panel with a hairline on flat themes, a soft accent
+    /// glow on the others.
     func droidBackground(_ p: WidgetPalette) -> some View {
         containerBackground(for: .widget) {
-            ZStack {
-                p.background
-                LinearGradient(colors: [p.accent.opacity(0.18), .clear], startPoint: .topLeading, endPoint: .center)
+            if p.theme.isFlat {
+                ZStack {
+                    p.panel
+                    ContainerRelativeShape().strokeBorder(p.border, lineWidth: 1)
+                }
+            } else {
+                ZStack {
+                    p.background
+                    LinearGradient(colors: [p.accent.opacity(0.18), .clear], startPoint: .topLeading, endPoint: .center)
+                }
             }
         }
     }
 }
-
 // MARK: Pieces
 
 struct WidgetHeader: View {
@@ -49,7 +76,7 @@ struct WidgetHeader: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "dot.radiowaves.left.and.right").font(p.font(10, .bold)).foregroundStyle(p.accent)
-            Text(title).font(p.font(10, .semibold)).foregroundStyle(p.secondary).textCase(.uppercase)
+            Text(title).widgetLabel(p, size: 10, weight: .semibold).foregroundStyle(p.secondary).lineLimit(1)
             Spacer(minLength: 2)
             StatusTag(snapshot: snapshot, date: date, p: p)
         }
@@ -67,8 +94,8 @@ struct StatusTag: View {
             Text("Updated " + HUDFormat.relative(snapshot.dataAt, now: date))
                 .font(p.font(9, .medium)).foregroundStyle(p.danger).lineLimit(1)
         } else if let label = snapshot.connectionLabel {
-            Text(label).font(p.font(9, .medium))
-                .foregroundStyle(snapshot.connection == .demo ? p.accent : p.danger).lineLimit(1)
+            Text(label).widgetLabel(p)
+                .foregroundStyle(snapshot.connection == .demo ? (p.theme.isFlat ? p.text : p.accent) : p.danger).lineLimit(1)
         }
     }
 }
@@ -104,8 +131,10 @@ struct ActivitySparkline: View {
 
     var body: some View {
         ZStack {
-            SparklineShape(values: snapshot.sparkline, filled: true)
-                .fill(LinearGradient(colors: [p.state(.running).opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+            if !p.theme.isFlat {
+                SparklineShape(values: snapshot.sparkline, filled: true)
+                    .fill(LinearGradient(colors: [p.state(.running).opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+            }
             SparklineShape(values: snapshot.sparkline, filled: false)
                 .stroke(p.state(.running), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             // Same scale as the active line, so the two are comparable.
@@ -163,14 +192,15 @@ struct DroidRow: View {
 struct CountTile: View {
     let value: Int
     let label: String
+    /// Color for a nonzero count; zero draws in secondary text.
     let color: Color
     let p: WidgetPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("\(value)").font(p.font(22, .bold)).foregroundStyle(value > 0 ? color : p.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value)").font(p.numberFont(22, .bold)).foregroundStyle(value > 0 ? color : p.secondary)
                 .contentTransition(.numericText()).monospacedDigit()
-            Text(label).font(p.font(9, .medium)).foregroundStyle(p.secondary).textCase(.uppercase).lineLimit(1)
+            Text(label).widgetLabel(p).foregroundStyle(p.secondary).lineLimit(1)
         }
     }
 }
@@ -193,8 +223,8 @@ struct CreditsLine: View {
             if let fraction = snapshot.budgetFraction {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(p.secondary.opacity(0.25))
-                        Capsule().fill(fraction >= 1 ? p.danger : p.accent)
+                        bar.fill(p.secondary.opacity(0.25))
+                        bar.fill(fraction >= 1 ? p.danger : p.accent)
                             .frame(width: geo.size.width * min(1, fraction))
                     }
                 }
@@ -202,6 +232,8 @@ struct CreditsLine: View {
             }
         }
     }
+
+    private var bar: AnyShape { p.theme.isFlat ? AnyShape(Rectangle()) : AnyShape(Capsule()) }
 }
 
 /// Shown before the app has written anything.
@@ -239,12 +271,11 @@ struct NeedsYouView: View {
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("\(needs > 0 ? needs : s.counts.running)")
-                    .font(p.font(44, .heavy)).monospacedDigit()
+                    .font(p.numberFont(44, .heavy)).monospacedDigit()
                     .foregroundStyle(needs > 0 ? p.state(.needsInput) : p.state(.running))
                     .shadow(color: p.theme.glow ? p.state(needs > 0 ? .needsInput : .running).opacity(0.7) : .clear, radius: 6)
                     .contentTransition(.numericText())
-                Text(needs > 0 ? (needs == 1 ? "needs\nyou" : "need\nyou") : "running")
-                    .font(p.font(11, .semibold)).foregroundStyle(p.secondary).lineLimit(2)
+                caption(needs > 0 ? (needs == 1 ? "needs\nyou" : "need\nyou") : "running", p)
             }
             if let first = s.waiting.first {
                 Text(first.title).font(p.font(11, .medium)).foregroundStyle(p.text).lineLimit(2).privacySensitive()
@@ -259,6 +290,14 @@ struct NeedsYouView: View {
             }
         }
         .widgetURL(needs > 0 ? DeepLink.next.url : DeepLink.show.url)
+    }
+
+    @ViewBuilder private func caption(_ text: String, _ p: WidgetPalette) -> some View {
+        if p.theme.usesUppercaseLabels {
+            Text(text).widgetLabel(p).foregroundStyle(p.secondary).lineLimit(2)
+        } else {
+            Text(text).font(p.font(11, .semibold)).foregroundStyle(p.secondary).lineLimit(2)
+        }
     }
 }
 
@@ -321,7 +360,9 @@ struct DroidBoardView: View {
     }
 
     @ViewBuilder private func content(_ s: WidgetSnapshot, _ p: WidgetPalette) -> some View {
-        let limit = family == .systemExtraLarge ? 10 : 7
+        // Five two-line rows fit above the credits line; extra large adds a second column.
+        let wide = family == .systemExtraLarge
+        let rows = Array(s.droids.prefix(wide ? 2 * Self.rowsPerColumn : Self.rowsPerColumn))
         VStack(alignment: .leading, spacing: 8) {
             WidgetHeader(snapshot: s, date: entry.date, p: p, title: s.profileName.map { "Droid HUD · \($0)" } ?? "Droid HUD")
             HStack(spacing: 16) {
@@ -333,16 +374,17 @@ struct DroidBoardView: View {
                     CountTile(value: s.counts.quiet, label: "quiet", color: p.danger, p: p)
                 }
             }
-            ActivitySparkline(snapshot: s, p: p).frame(height: 34)
-            Divider().overlay(p.secondary.opacity(0.3))
+            ActivitySparkline(snapshot: s, p: p).frame(height: 30)
+            Rectangle().fill(p.border).frame(height: 1)
             if s.droids.isEmpty {
                 Spacer()
                 Text("No droids at work. Enjoy it.").font(p.font(13, .medium)).foregroundStyle(p.secondary)
                     .frame(maxWidth: .infinity)
                 Spacer()
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(s.droids.prefix(limit)) { DroidRow(droid: $0, now: entry.date, p: p) }
+                HStack(alignment: .top, spacing: 16) {
+                    column(Array(rows.prefix(Self.rowsPerColumn)), p)
+                    if wide { column(Array(rows.dropFirst(Self.rowsPerColumn)), p) }
                 }
                 Spacer(minLength: 0)
             }
@@ -356,6 +398,15 @@ struct DroidBoardView: View {
             }
         }
         .widgetURL(DeepLink.dashboard.url)
+    }
+
+    private static let rowsPerColumn = 5
+
+    private func column(_ rows: [WidgetDroid], _ p: WidgetPalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(rows) { DroidRow(droid: $0, now: entry.date, p: p) }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 #endif

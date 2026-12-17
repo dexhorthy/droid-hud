@@ -33,6 +33,11 @@ targets:
         excludes:
           - LinuxStub.swift
           - Resources/Info.plist
+          - Resources/Fonts
+      # Kept as a folder so ATSApplicationFontsPath can name it, as in the SwiftPM bundle.
+      - path: ../Sources/DroidHUD/Resources/Fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: DroidHUDPackage
         product: DroidHUDCore
@@ -50,6 +55,7 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: Built with Factory droids.
         DroidHUDAppGroup: $(DROIDHUD_APP_GROUP)
+        ATSApplicationFontsPath: Fonts
         CFBundleURLTypes:
           - CFBundleURLName: com.dexhorthy.droidhud
             CFBundleURLSchemes: [droidhud]
@@ -72,6 +78,10 @@ targets:
       - path: ../Sources/DroidHUDWidgets
         excludes:
           - Resources
+      # Geist, registered through ATSApplicationFontsPath below.
+      - path: ../Sources/DroidHUD/Resources/Fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: DroidHUDPackage
         product: DroidHUDCore
@@ -84,6 +94,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         DroidHUDAppGroup: $(DROIDHUD_APP_GROUP)
+        ATSApplicationFontsPath: Fonts
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

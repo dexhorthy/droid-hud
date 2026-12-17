@@ -60,8 +60,10 @@ trap 'rm -rf "$ENT_DIR"' EXIT
 if [[ "$WIDGETS" == "1" ]]; then
   APPEX="$APP/Contents/PlugIns/DroidHUDWidgets.appex"
   echo "▸ Embedding widgets (App Group $APP_GROUP)"
-  mkdir -p "$APPEX/Contents/MacOS"
+  mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
   cp "$BIN_DIR/DroidHUDWidgets" "$APPEX/Contents/MacOS/DroidHUDWidgets"
+  # The extension runs in its own process and can't see the app's fonts; its Info.plist registers these.
+  cp -R Sources/DroidHUD/Resources/Fonts "$APPEX/Contents/Resources/Fonts"
   fill Sources/DroidHUDWidgets/Resources/Info.plist > "$APPEX/Contents/Info.plist"
   fill Sources/DroidHUDWidgets/Resources/DroidHUDWidgets.entitlements > "$ENT_DIR/widgets.entitlements"
   plutil -lint "$APPEX/Contents/Info.plist" "$ENT_DIR/widgets.entitlements" > /dev/null
