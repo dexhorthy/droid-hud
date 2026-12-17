@@ -18,10 +18,10 @@ final class DeparturesLayoutTests: XCTestCase {
         let m = DeparturesBoard.model([
             input("a", .done), input("b", .working, startedMinsAgo: 5), input("c", .waiting),
             input("d", .working, startedMinsAgo: 50), input("e", .error), input("f", .idle),
-            input("g", .working, activeMinsAgo: 11), input("h", .idle),
+            input("g", .working, activeMinsAgo: 31), input("h", .idle),
         ], now: now)
-        XCTAssertEqual(m.sections.map(\.section), [.gateCall, .inFlight, .delayed, .cancelled])
-        XCTAssertEqual(m.sections.map { $0.rows.map(\.id) }, [["c"], ["d", "b"], ["g"], ["e"]])
+        XCTAssertEqual(m.sections.map(\.section), [.gateCall, .cancelled, .delayed, .inFlight])
+        XCTAssertEqual(m.sections.map { $0.rows.map(\.id) }, [["c"], ["e"], ["g"], ["d", "b"]])
         XCTAssertEqual(m.gateCalls, 1)
         XCTAssertEqual(m.rowCount, 5)
         XCTAssertEqual(m.parked, 2)
@@ -40,7 +40,7 @@ final class DeparturesLayoutTests: XCTestCase {
 
     func testOnlyQuietWorkingFlightsAreDelayed() {
         let m = DeparturesBoard.model([
-            input("w", .working, activeMinsAgo: 9), input("s", .working, activeMinsAgo: 10),
+            input("w", .working, activeMinsAgo: 29), input("s", .working, activeMinsAgo: 30),
             input("q", .waiting, activeMinsAgo: 30),
         ], now: now)
         XCTAssertEqual(m.allRows.first { $0.id == "w" }?.section, .inFlight)
@@ -54,6 +54,7 @@ final class DeparturesLayoutTests: XCTestCase {
             input("x", .working, startedMinsAgo: nil, activeMinsAgo: nil), input("y", .working),
         ], now: now)
         XCTAssertEqual(m.sections[0].rows.map(\.id), ["old", "new"])
+        XCTAssertEqual(m.sections[1].section, .inFlight)
         XCTAssertEqual(m.sections[1].rows.map(\.id), ["y", "x"])
     }
 
@@ -61,13 +62,13 @@ final class DeparturesLayoutTests: XCTestCase {
         let m = DeparturesBoard.model([
             input("w", .working, startedMinsAgo: 90, activeMinsAgo: 1),
             input("q", .waiting, startedMinsAgo: 90, activeMinsAgo: 4),
-            input("s", .working, startedMinsAgo: 90, activeMinsAgo: 25),
+            input("s", .working, startedMinsAgo: 90, activeMinsAgo: 45),
             input("n", .working, startedMinsAgo: nil, activeMinsAgo: nil),
         ], now: now)
         let age = Dictionary(uniqueKeysWithValues: m.allRows.map { ($0.id, $0.age) })
         XCTAssertEqual(age["w"], "1h30")
         XCTAssertEqual(age["q"], "4m")
-        XCTAssertEqual(age["s"], "25m")
+        XCTAssertEqual(age["s"], "45m", "a delayed flight's time is time since it went quiet")
         XCTAssertEqual(age["n"], "")
     }
 
@@ -78,10 +79,10 @@ final class DeparturesLayoutTests: XCTestCase {
             DepartureInput(id: "s2", title: "  ✨  ", status: .waiting),
         ], now: now)
         let r = m.allRows.first { $0.id == "s1" }!
-        XCTAssertEqual(r.destination, "Cafe: anadir login!")
+        XCTAssertEqual(r.destination, "CAFE: ANADIR LOGIN!")
         XCTAssertEqual(r.gate, "droid-hud")
         let blank = m.allRows.first { $0.id == "s2" }!
-        XCTAssertEqual(blank.destination, "Untitled")
+        XCTAssertEqual(blank.destination, "UNTITLED")
         XCTAssertEqual(blank.gate, "")
         XCTAssertEqual(blank.age, "")
     }
@@ -91,12 +92,12 @@ final class DeparturesLayoutTests: XCTestCase {
             "Mac views: radar, RTS and arcade", "Mac views: Subway", "Mac views: Tiny", "Fix login: retry on 401",
             "A sentence that happens to be long enough: with a colon", "Solo title",
         ])
-        XCTAssertEqual(d[0], "Radar, RTS and arcade")
-        XCTAssertEqual(d[1], "Subway", "a stripped title of six characters is kept")
-        XCTAssertEqual(d[2], "Mac views: Tiny", "too little left after stripping, so the prefix stays")
-        XCTAssertEqual(d[3], "Fix login: retry on 401", "a prefix only one title has is context, not noise")
-        XCTAssertEqual(d[4], "A sentence that happens to be long enough: with a colon")
-        XCTAssertEqual(d[5], "Solo title")
+        XCTAssertEqual(d[0], "RADAR, RTS AND ARCADE")
+        XCTAssertEqual(d[1], "SUBWAY", "a stripped title of six characters is kept")
+        XCTAssertEqual(d[2], "MAC VIEWS: TINY", "too little left after stripping, so the prefix stays")
+        XCTAssertEqual(d[3], "FIX LOGIN: RETRY ON 401", "a prefix only one title has is context, not noise")
+        XCTAssertEqual(d[4], "A SENTENCE THAT HAPPENS TO BE LONG ENOUGH: WITH A COLON")
+        XCTAssertEqual(d[5], "SOLO TITLE")
     }
 
     func testAgeFitsFourCells() {
@@ -125,70 +126,68 @@ final class DeparturesLayoutTests: XCTestCase {
         XCTAssertEqual(DeparturesBoard.fitRight("4m", 4), "  4m")
     }
 
-    func testWrapBreaksOnWordsAndMarksLeftovers() {
-        XCTAssertEqual(DeparturesBoard.wrap("Radar view for droids", width: 10, maxLines: 2), ["Radar view", "for droids"])
-        XCTAssertEqual(DeparturesBoard.wrap("Radar view for droids", width: 10, maxLines: 1), ["Radar vie…"])
-        XCTAssertEqual(DeparturesBoard.wrap("Radar view for all droids", width: 10, maxLines: 2), ["Radar view", "for all d…"])
-        XCTAssertEqual(DeparturesBoard.wrap("Supercalifragilistic", width: 8, maxLines: 3), ["Supercal", "ifragili", "stic"])
-        XCTAssertEqual(DeparturesBoard.wrap("", width: 8, maxLines: 2), [""])
-        for w in 3...30 {
-            for line in DeparturesBoard.wrap("Mac views: radar, RTS and arcade boards with depth", width: w, maxLines: 2) {
-                XCTAssertLessThanOrEqual(line.count, w, "\(w)")
-            }
-        }
-    }
-
     // MARK: Pages
 
-    func testPagesPinGateCallsAndRepeatSplitHeadings() {
-        var inputs = [input("c1", .waiting), input("c2", .waiting)]
+    func testCalmFleetFitsOnOnePage() {
+        // The real fleet the review measured: 10 in flight, 2 delayed, 14 parked, at 296x445 (about 19 lines).
+        var inputs = (0..<10).map { input("w\($0)", .working, startedMinsAgo: Double(100 - $0)) }
+        inputs += [input("d1", .working, activeMinsAgo: 31), input("d2", .working, activeMinsAgo: 45)]
+        inputs += (0..<14).map { input("p\($0)", .idle) }
+        let pages = DeparturesBoard.pages(DeparturesBoard.model(inputs, now: now), capacity: 19)
+        XCTAssertEqual(pages.count, 1)
+        XCTAssertEqual(pages[0].count, 15)
+        XCTAssertEqual(pages[0].first, .heading(.delayed, count: 2, continued: false))
+        XCTAssertEqual(pages[0].last, .rest("14 parked"))
+    }
+
+    func testOnlyInFlightPagesAndUrgentSectionsStay() {
+        var inputs = [input("c1", .waiting), input("e1", .error), input("d1", .working, activeMinsAgo: 40)]
         inputs += (0..<10).map { input("w\($0)", .working, startedMinsAgo: Double(100 - $0)) }
         inputs += [input("p", .idle), input("l", .done)]
         let m = DeparturesBoard.model(inputs, now: now)
-        let cap = 7
-        let pages = DeparturesBoard.pages(m, capacity: cap, destinationWidth: 30, maxLines: 1)
-        XCTAssertGreaterThan(pages.count, 1)
+        let cap = 12
+        let pages = DeparturesBoard.pages(m, capacity: cap)
+        XCTAssertEqual(pages.count, 3, "6 urgent lines, a heading and the rest line leave 4 in-flight rows a page")
         var seen: [String] = []
         for (i, page) in pages.enumerated() {
             XCTAssertLessThanOrEqual(page.count, cap)
-            XCTAssertEqual(page.first, .heading(.gateCall, count: 2, continued: false), "page \(i)")
-            XCTAssertEqual(page.prefix(3).compactMap(\.rowID), ["c1", "c2"])
-            seen += page.dropFirst(3).compactMap(\.rowID)
-            let inFlightHeadings = page.filter { if case .heading(.inFlight, _, _) = $0 { return true }; return false }
-            XCTAssertLessThanOrEqual(inFlightHeadings.count, 1)
-            if i > 0, let h = inFlightHeadings.first { XCTAssertEqual(h, .heading(.inFlight, count: 10, continued: true)) }
+            XCTAssertEqual(Array(page.prefix(6)), [
+                .heading(.gateCall, count: 1, continued: false), .flight(m.sections[0].rows[0]),
+                .heading(.cancelled, count: 1, continued: false), .flight(m.sections[1].rows[0]),
+                .heading(.delayed, count: 1, continued: false), .flight(m.sections[2].rows[0]),
+            ], "page \(i)")
+            XCTAssertEqual(page[6], .heading(.inFlight, count: 10, continued: i > 0))
+            XCTAssertEqual(page.last, .rest("1 parked · 1 landed"))
+            seen += page.dropFirst(7).compactMap(\.rowID)
         }
         XCTAssertEqual(seen, (0..<10).map { "w\($0)" }, "every flight once, oldest first")
-        for page in pages { XCTAssertEqual(page.last, .rest("1 parked · 1 landed")) }
     }
 
-    func testWrappedFlightsStayOnOnePage() {
-        let m = DeparturesBoard.model((0..<6).map {
-            input("w\($0)", .working, title: "A title long enough to wrap onto two lines", startedMinsAgo: Double(60 - $0))
-        }, now: now)
-        let pages = DeparturesBoard.pages(m, capacity: 6, destinationWidth: 24, maxLines: 2)
-        for page in pages {
-            XCTAssertLessThanOrEqual(page.count, 6)
-            var parts: [String: [Int]] = [:]
-            for case let .flight(r, _, part) in page { parts[r.id, default: []].append(part) }
-            for (id, p) in parts { XCTAssertEqual(p, [0, 1], id) }
-        }
-        XCTAssertEqual(Set(pages.flatMap { $0.compactMap(\.rowID) }).count, 6)
+    func testCrowdedBoardFoldsInFlightInsteadOfPagingOneRowAtATime() {
+        var inputs = (0..<8).map { input("c\($0)", .waiting) }
+        inputs += (0..<20).map { input("w\($0)", .working, startedMinsAgo: Double(100 - $0)) }
+        let m = DeparturesBoard.model(inputs, now: now)
+        let pages = DeparturesBoard.pages(m, capacity: 13)
+        XCTAssertEqual(pages.count, 1)
+        XCTAssertEqual(pages[0].count, 13)
+        XCTAssertEqual(Array(pages[0].suffix(4)), [.heading(.inFlight, count: 20, continued: false),
+                                                    .flight(m.sections[1].rows[0]), .flight(m.sections[1].rows[1]), .more(18)])
     }
 
     func testEmptyAndCalmPages() {
-        XCTAssertEqual(DeparturesBoard.pages(DeparturesBoard.model([], now: now), capacity: 10, destinationWidth: 20, maxLines: 1), [[]])
+        XCTAssertEqual(DeparturesBoard.pages(DeparturesBoard.model([], now: now), capacity: 10), [[]])
         let calm = DeparturesBoard.model([input("a", .idle)], now: now)
-        XCTAssertEqual(DeparturesBoard.pages(calm, capacity: 10, destinationWidth: 20, maxLines: 1), [[.rest("1 parked")]])
+        XCTAssertEqual(DeparturesBoard.pages(calm, capacity: 10), [[.rest("1 parked")]])
     }
 
-    func testTooManyGateCallsStillPage() {
-        let m = DeparturesBoard.model((0..<20).map { input("c\($0)", .waiting, activeMinsAgo: Double(40 - $0)) }, now: now)
-        let pages = DeparturesBoard.pages(m, capacity: 6, destinationWidth: 20, maxLines: 1)
+    func testTooManyUrgentFlightsStillPage() {
+        let m = DeparturesBoard.model((0..<20).map { input("c\($0)", .waiting, activeMinsAgo: Double(40 - $0)) }
+                                      + [input("w", .working)], now: now)
+        let pages = DeparturesBoard.pages(m, capacity: 6)
         for page in pages { XCTAssertLessThanOrEqual(page.count, 6) }
-        XCTAssertEqual(pages.flatMap { $0.compactMap(\.rowID) }, (0..<20).map { "c\($0)" })
+        XCTAssertEqual(pages.flatMap { $0.compactMap(\.rowID) }, (0..<20).map { "c\($0)" } + ["w"])
+        XCTAssertEqual(pages[1].first, .heading(.gateCall, count: 20, continued: true))
     }
-
     // MARK: Geometry
 
     func testStripFitsSegmentsInsideItsWidth() {
@@ -310,7 +309,7 @@ final class DeparturesLayoutTests: XCTestCase {
         }
         let start = Date()
         let m = DeparturesBoard.model(inputs, now: now)
-        let pages = DeparturesBoard.pages(m, capacity: 19, destinationWidth: 22, maxLines: 2)
+        let pages = DeparturesBoard.pages(m, capacity: 19)
         XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
         XCTAssertEqual(m.rowCount + m.parked + m.landed, 60)
         XCTAssertEqual(Set(pages.flatMap { $0.compactMap(\.rowID) }).count, m.rowCount)

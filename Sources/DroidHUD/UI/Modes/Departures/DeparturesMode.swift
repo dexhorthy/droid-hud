@@ -4,14 +4,15 @@ import SwiftUI
 /// An airport split-flap departures board.
 ///
 /// What it encodes, and nothing else:
-/// - Position: a flight's section is its state, in the order GATE CALL (needs you), IN FLIGHT (working),
-///   DELAYED (working but quiet for ten minutes), CANCELLED (error). Gate calls are pinned to the top of
-///   every page. Parked (idle) and landed (done) droids are a count on one quiet line, never rows.
-/// - Text: the destination is the droid's title, with a prefix the fleet shares stripped. The gate, when the
-///   board is wide enough, is the workstream. The right-hand time is how long the droid has been in its state.
-/// - Colour: orange only for gate calls; the dot is the droid's state colour; delayed flights are dimmed.
-/// - Motion: a cell flips only when its text changes. The board pages every ten seconds only when the
-///   flights don't fit on one page; otherwise it is still.
+/// - Position: a flight's section is its state, most urgent first: GATE CALL (needs you), CANCELLED (error),
+///   DELAYED (working but quiet for 30 minutes, so stalled), IN FLIGHT (working). Parked (idle) and landed
+///   (done) droids are a count on one quiet line, never rows.
+/// - Text: one line per flight. The destination is the droid's title in capitals with a prefix the fleet
+///   shares stripped, cut at the tail; hover shows the full title. The gate, when the board is wide enough,
+///   is the workstream. The right-hand time is how long the droid has been in its state.
+/// - Colour: orange only for gate calls. The dot is the state colour (dim for delayed).
+/// - Motion: a cell flips only when its text changes. Only when one-line rows overflow does IN FLIGHT page,
+///   every ten seconds, with the urgent sections held on every page; a fleet that fits is still.
 enum DeparturesMode {
     static let descriptor = ModeDescriptor(
         id: "departures", name: "Departures",
@@ -53,8 +54,6 @@ struct DeparturesBoardGeometry {
     /// A gate (workstream) column only when the destination still gets a full line next to it.
     var gateWidth: Int { totalChars >= 60 ? 18 : 0 }
     var destinationWidth: Int { totalChars - DeparturesBoard.ageWidth - 1 - (gateWidth > 0 ? gateWidth + 1 : 0) }
-    /// Narrow boards wrap a title onto a second line rather than cut it.
-    var maxLines: Int { totalChars >= 60 ? 1 : 2 }
     var gateStart: Int { destinationWidth + 1 }
     var ageStart: Int { totalChars - DeparturesBoard.ageWidth }
     var lineCapacity: Int { max(2, Int((size.height - top) / metrics.pitch)) }
@@ -136,8 +135,7 @@ struct DeparturesView: View {
         let metrics = DeparturesMetrics.of(width: ctx.size.width, strip: false)
         let geo = DeparturesBoardGeometry(metrics: metrics, size: canvasSize)
         let model = DeparturesBoard.model(inputs, now: DeparturesBoard.tick(ctx.now))
-        let pages = DeparturesBoard.pages(model, capacity: geo.lineCapacity, destinationWidth: geo.destinationWidth,
-                                          maxLines: geo.maxLines).count
+        let pages = DeparturesBoard.pages(model, capacity: geo.lineCapacity).count
         return VStack(spacing: 0) {
             DeparturesHeader(pages: pages)
                 .frame(height: headerH)
@@ -255,8 +253,7 @@ struct DeparturesCanvas: View {
     }
 
     private func boardPage(_ geo: DeparturesBoardGeometry, now: Date) -> [DepartureLine] {
-        let pages = DeparturesBoard.pages(model(now: now), capacity: geo.lineCapacity,
-                                          destinationWidth: geo.destinationWidth, maxLines: geo.maxLines)
+        let pages = DeparturesBoard.pages(model(now: now), capacity: geo.lineCapacity)
         return pages[DeparturesBoard.page(at: now, pages: pages.count)]
     }
 
@@ -301,14 +298,10 @@ struct DeparturesCanvas: View {
             return
         }
 
-        // Hover highlights every line of the hovered flight.
-        if let hoverID {
-            let idx = lines.indices.filter { lines[$0].rowID == hoverID }
-            if let a = idx.first, let b = idx.last {
-                let r = CGRect(x: geo.pad - 4, y: geo.lineY(a) - metrics.lineGap / 2, width: size.width - geo.pad * 2 + 8,
-                               height: CGFloat(b - a + 1) * metrics.pitch)
-                gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(palette.hover))
-            }
+        if let hoverID, let i = lines.firstIndex(where: { $0.rowID == hoverID }) {
+            let r = CGRect(x: geo.pad - 4, y: geo.lineY(i) - metrics.lineGap / 2, width: size.width - geo.pad * 2 + 8,
+                           height: metrics.pitch)
+            gc.fill(Path(roundedRect: r, cornerRadius: DS.radius), with: .color(palette.hover))
         }
 
         // Keys carry the board's shape, so a resize redraws settled instead of flipping every cell.
@@ -326,33 +319,31 @@ struct DeparturesCanvas: View {
             case let .rest(text):
                 gc.draw(Text(text).font(palette.sans(12)).foregroundColor(palette.text2),
                         at: CGPoint(x: geo.pad, y: mid), anchor: .leading)
-            case let .flight(row, text, part):
-                let color = Self.destinationColor(row, palette)
-                if part == 0 {
-                    let d: CGFloat = 6
-                    gc.fill(Path(ellipseIn: CGRect(x: geo.pad + 1, y: mid - d / 2, width: d, height: d)),
-                            with: .color(Self.dotColor(row, palette)))
-                }
+            case let .more(n):
+                gc.draw(Text("+\(n) more in flight").font(palette.sans(12)).foregroundColor(palette.text2),
+                        at: CGPoint(x: geo.charsX, y: mid), anchor: .leading)
+            case let .flight(row):
+                let d: CGFloat = 6
+                gc.fill(Path(ellipseIn: CGRect(x: geo.pad + 1, y: mid - d / 2, width: d, height: d)),
+                        with: .color(Self.dotColor(row, palette)))
                 let destKey = "\(shape).\(slot).d"
                 keys.insert(destKey)
-                memory.set(destKey, DeparturesBoard.fit(text, geo.destinationWidth), now: now, animate: !reduceMotion)
+                memory.set(destKey, DeparturesBoard.fit(row.destination, geo.destinationWidth), now: now, animate: !reduceMotion)
                 drawCells(memory.glyphs(destKey, now: now), in: &gc, x: geo.cellX(0), y: y,
-                          tile: palette.surface, color: color, glyphs: &glyphs)
-                if part == 0 {
-                    if geo.gateWidth > 0 {
-                        let gateKey = "\(shape).\(slot).g"
-                        keys.insert(gateKey)
-                        memory.set(gateKey, DeparturesBoard.fit(row.gate, geo.gateWidth), now: now, animate: !reduceMotion)
-                        drawCells(memory.glyphs(gateKey, now: now), in: &gc, x: geo.cellX(geo.gateStart), y: y,
-                                  tile: palette.surface, color: palette.text2, glyphs: &glyphs)
-                    }
-                    let ageKey = "\(shape).\(slot).a"
-                    keys.insert(ageKey)
-                    memory.set(ageKey, DeparturesBoard.fitRight(row.age, DeparturesBoard.ageWidth), now: now,
-                               animate: !reduceMotion)
-                    drawCells(memory.glyphs(ageKey, now: now), in: &gc, x: geo.cellX(geo.ageStart), y: y,
-                              tile: palette.surface, color: Self.ageColor(row, palette), glyphs: &glyphs)
+                          tile: palette.surface, color: palette.text, glyphs: &glyphs)
+                if geo.gateWidth > 0 {
+                    let gateKey = "\(shape).\(slot).g"
+                    keys.insert(gateKey)
+                    memory.set(gateKey, DeparturesBoard.fit(row.gate, geo.gateWidth), now: now, animate: !reduceMotion)
+                    drawCells(memory.glyphs(gateKey, now: now), in: &gc, x: geo.cellX(geo.gateStart), y: y,
+                              tile: palette.surface, color: palette.text2, glyphs: &glyphs)
                 }
+                let ageKey = "\(shape).\(slot).a"
+                keys.insert(ageKey)
+                memory.set(ageKey, DeparturesBoard.fitRight(row.age, DeparturesBoard.ageWidth), now: now,
+                           animate: !reduceMotion)
+                drawCells(memory.glyphs(ageKey, now: now), in: &gc, x: geo.cellX(geo.ageStart), y: y,
+                          tile: palette.surface, color: Self.ageColor(row, palette), glyphs: &glyphs)
             }
         }
         memory.retain(keys)
@@ -386,7 +377,7 @@ struct DeparturesCanvas: View {
             let parts: [(String, String, Int, Color)] = [
                 ("s", DeparturesBoard.fit(row.section.title, layout.statusWidth), start, Self.statusColor(row, palette)),
                 ("d", DeparturesBoard.fit(row.destination, layout.destinationWidth), start + layout.destinationStart,
-                 Self.destinationColor(row, palette)),
+                 palette.text),
                 ("a", DeparturesBoard.fitRight(row.age, DeparturesBoard.ageWidth), start + layout.ageStart,
                  Self.ageColor(row, palette)),
             ]
@@ -422,10 +413,6 @@ struct DeparturesCanvas: View {
         case .delayed: return p.text3
         case .cancelled: return p.status(.error)
         }
-    }
-
-    static func destinationColor(_ row: DepartureRow, _ p: DS.Palette) -> Color {
-        row.section == .delayed ? p.text2 : p.text
     }
 
     static func statusColor(_ row: DepartureRow, _ p: DS.Palette) -> Color {

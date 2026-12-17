@@ -4,11 +4,11 @@ import Foundation
 // Nothing here knows about SwiftUI, so it builds and tests on Linux.
 //
 // What the board encodes (and nothing else):
-// - A row is one droid. Its destination is the droid's title, with a prefix the fleet shares
-//   ("Mac views: ") stripped, in mixed case so it reads like a title.
-// - The section a row sits in is its state: GATE CALL (it needs you), IN FLIGHT (working),
-//   DELAYED (working, but quiet for `delayAfter`), CANCELLED (errored). Sections are listed in
-//   that order and an empty section is not drawn.
+// - A row is one droid on one line. Its destination is the droid's title in capitals (the board's
+//   genre), with a prefix the fleet shares ("Mac views: ") stripped, cut at the tail when too long.
+// - The section a row sits in is its state, most urgent first: GATE CALL (it needs you), CANCELLED
+//   (errored), DELAYED (working, but quiet for 30 minutes: stalled), IN FLIGHT (working). An empty
+//   section is not drawn. Only IN FLIGHT ever pages, and only when the rows don't fit.
 // - Parked (idle) and landed (done) droids are not rows: they are counted on one quiet line,
 //   and a zero count is left out.
 // - The right-hand time is real: how long the droid has been in its current state.
@@ -37,7 +37,7 @@ public struct DepartureInput: Hashable, Sendable {
 
 /// The board section a flight is listed under.
 public enum DepartureSection: Int, CaseIterable, Hashable, Sendable {
-    case gateCall, inFlight, delayed, cancelled
+    case gateCall, cancelled, delayed, inFlight
 
     public var title: String {
         switch self {
@@ -53,7 +53,7 @@ public enum DepartureSection: Int, CaseIterable, Hashable, Sendable {
 public struct DepartureRow: Hashable, Sendable, Identifiable {
     public var id: String
     public var section: DepartureSection
-    /// Mixed case, limited to characters the flaps can show.
+    /// Capitals, limited to characters the flaps can show.
     public var destination: String
     /// The workstream, or "" when the droid has none.
     public var gate: String
@@ -86,16 +86,17 @@ public struct DepartureBoardModel: Hashable, Sendable {
     }
 }
 
-/// One line of a page: a section heading, part of a flight's destination, or the parked/landed line.
+/// One line of a page: a section heading, a flight, or the parked/landed line.
 public enum DepartureLine: Hashable, Sendable {
     /// `continued` marks a section carried over from the previous page.
     case heading(DepartureSection, count: Int, continued: Bool)
-    /// `part` is the line index within the row's wrapped destination.
-    case flight(DepartureRow, text: String, part: Int)
+    case flight(DepartureRow)
     case rest(String)
+    /// In-flight droids left off a board too full to page them usefully.
+    case more(Int)
 
     public var rowID: String? {
-        if case let .flight(r, _, _) = self { return r.id }
+        if case let .flight(r) = self { return r.id }
         return nil
     }
 }
@@ -117,13 +118,15 @@ public struct DepartureStripLayout: Hashable, Sendable {
 public enum DeparturesBoard {
     public static let statusWidth = 9
     public static let ageWidth = 4
-    /// A working droid with no activity for this long is DELAYED.
-    public static let delayAfter: TimeInterval = 10 * 60
+    /// A working droid with no activity for this long is DELAYED. Builds and long thinks routinely run
+    /// ten minutes or more, so a shorter threshold would flag healthy droids.
+    public static let delayAfter: TimeInterval = 30 * 60
     /// The board changes page (and refreshes times) on multiples of this, and only when the
     /// flights don't fit on one page. It divides 60, so the clock's minute flip lands on a boundary too.
     public static let pagePeriod: TimeInterval = 10
     /// Titles shorter than this after stripping keep their prefix, so a row never reads as one word of context.
     static let minStrippedTitle = 6
+    static let minPagedRows = 4
 
     // MARK: Model
 
@@ -170,18 +173,16 @@ public enum DeparturesBoard {
         }
     }
 
-    /// Titles as destinations: sanitized, and with a "Prefix: " that two or more titles share removed,
+    /// Titles as destinations: sanitized, in capitals, and with a "Prefix: " that two or more titles share removed,
     /// since on a board of "Mac views: …" rows the prefix is the one part that tells them apart least.
     public static func destinations(_ titles: [String]) -> [String] {
         let clean = titles.map(sanitize)
         var counts: [String: Int] = [:]
         for t in clean { if let p = prefix(t) { counts[p, default: 0] += 1 } }
         return clean.map { t in
-            guard let p = prefix(t), counts[p, default: 0] >= 2 else { return t.isEmpty ? "Untitled" : t }
-            var rest = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
-            guard rest.count >= minStrippedTitle else { return t }
-            rest = rest.prefix(1).uppercased() + rest.dropFirst()
-            return rest
+            guard let p = prefix(t), counts[p, default: 0] >= 2 else { return t.isEmpty ? "UNTITLED" : t.uppercased() }
+            let rest = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
+            return (rest.count >= minStrippedTitle ? rest : t).uppercased()
         }
     }
 
@@ -239,77 +240,50 @@ public enum DeparturesBoard {
         s.count >= width ? fit(s, width) : String(repeating: " ", count: width - s.count) + s
     }
 
-    /// Word-wraps `s` into at most `maxLines` lines of `width` cells; the last line ends in "…" if text is left over.
-    /// A word longer than a line is broken.
-    public static func wrap(_ s: String, width: Int, maxLines: Int) -> [String] {
-        guard width > 0, maxLines > 0 else { return [] }
-        var lines: [String] = []
-        var rest = Substring(s)
-        while !rest.isEmpty {
-            if lines.count == maxLines - 1 || rest.count <= width {
-                lines.append(rest.count <= width ? String(rest) : fit(String(rest), width).trimmingCharacters(in: .whitespaces))
-                break
-            }
-            let window = rest.prefix(width + 1)
-            if let space = window.lastIndex(of: " "), space > rest.startIndex {
-                lines.append(String(rest[..<space]))
-                rest = rest[rest.index(after: space)...]
-            } else {
-                lines.append(String(rest.prefix(width)))
-                rest = rest.dropFirst(width)
-            }
-            while rest.first == " " { rest = rest.dropFirst() }
-        }
-        return lines.isEmpty ? [""] : lines
-    }
-
     // MARK: Pages
 
-    /// Cuts the board into pages of `capacity` lines. Gate calls are pinned to the top of every page, so the
-    /// flights that need you are never paged away; a section split across pages repeats its heading. The
-    /// parked/landed line closes every page, so no page is left holding only that line.
-    public static func pages(_ m: DepartureBoardModel, capacity: Int, destinationWidth: Int, maxLines: Int) -> [[DepartureLine]] {
+    /// Cuts the board into pages of `capacity` one-line rows. Everything that may need you (GATE CALL,
+    /// CANCELLED, DELAYED) is on every page and only IN FLIGHT pages, so a calm fleet that fits is still.
+    /// The parked/landed line closes every page. When the urgent sections leave room for fewer than
+    /// `minPagedRows` in-flight rows, the overflow folds into one "+N more in flight" line instead of
+    /// cycling a long run of near-empty pages. If the urgent sections alone overflow, every section pages,
+    /// with a split section repeating its heading.
+    public static func pages(_ m: DepartureBoardModel, capacity: Int) -> [[DepartureLine]] {
         let rest = m.restLine.map { DepartureLine.rest($0) }
         let cap = max(2, capacity - (rest == nil ? 0 : 1))
-        func block(_ s: DepartureSection, _ rows: [DepartureRow]) -> [[DepartureLine]] {
-            rows.map { r in
-                wrap(r.destination, width: destinationWidth, maxLines: maxLines).enumerated()
-                    .map { DepartureLine.flight(r, text: $1, part: $0) }
-            }
+        let close: ([[DepartureLine]]) -> [[DepartureLine]] = { pages in rest.map { r in pages.map { $0 + [r] } } ?? pages }
+        let urgent = m.sections.filter { $0.section != .inFlight }
+        let inFlight = m.sections.first { $0.section == .inFlight }?.rows ?? []
+        let pinned = urgent.flatMap { [DepartureLine.heading($0.section, count: $0.rows.count, continued: false)] + $0.rows.map(DepartureLine.flight) }
+        let room = cap - pinned.count - 1
+        if inFlight.isEmpty && pinned.count <= cap { return close([pinned]) }
+        if !inFlight.isEmpty && room >= 1 && room < minPagedRows {
+            let shown = room - 1
+            return close([pinned + [.heading(.inFlight, count: inFlight.count, continued: false)]
+                          + inFlight.prefix(shown).map(DepartureLine.flight) + (shown > 0 ? [.more(inFlight.count - shown)] : [])])
         }
-        var pinned: [DepartureLine] = []
-        if let calls = m.sections.first(where: { $0.section == .gateCall }) {
-            pinned = [.heading(.gateCall, count: calls.rows.count, continued: false)] + block(.gateCall, calls.rows).flatMap { $0 }
-            // Calls alone overflow the board: show as many as fit and let the rest page like any section.
-            if pinned.count > cap - 1 { pinned = [] }
+        if !inFlight.isEmpty && room >= 1 {
+            let chunks = stride(from: 0, to: inFlight.count, by: room).map { Array(inFlight[$0..<min($0 + room, inFlight.count)]) }
+            return close(chunks.enumerated().map { i, chunk in
+                pinned + [.heading(.inFlight, count: inFlight.count, continued: i > 0)] + chunk.map(DepartureLine.flight)
+            })
         }
         var pages: [[DepartureLine]] = []
-        var page = pinned
-        let pinnedCalls = !pinned.isEmpty
-        var started = Set<DepartureSection>()
-        for b in m.sections where !(pinnedCalls && b.section == .gateCall) {
-            let s = b.section, rows = b.rows
-            var headed = false
-            for flight in block(s, rows) {
-                let need = flight.count + (headed ? 0 : 1)
-                if page.count + need > cap && page.count > pinned.count {
-                    pages.append(page)
-                    page = pinned
-                    headed = false
-                }
+        var page: [DepartureLine] = []
+        for b in m.sections {
+            var headed = false, started = false
+            for r in b.rows {
+                if page.count + (headed ? 1 : 2) > cap && !page.isEmpty { pages.append(page); page = []; headed = false }
                 if !headed {
-                    page.append(.heading(s, count: rows.count, continued: started.contains(s)))
-                    started.insert(s)
-                    headed = true
+                    page.append(.heading(b.section, count: b.rows.count, continued: started))
+                    headed = true; started = true
                 }
-                page.append(contentsOf: flight.prefix(max(1, cap - page.count)))
+                page.append(.flight(r))
             }
         }
         if !page.isEmpty || pages.isEmpty { pages.append(page) }
-        guard let rest else { return pages }
-        return pages.map { $0 + [rest] }
+        return close(pages)
     }
-
     public static func strip(totalChars: Int) -> DepartureStripLayout {
         let gap = 3
         let minDest = 14
