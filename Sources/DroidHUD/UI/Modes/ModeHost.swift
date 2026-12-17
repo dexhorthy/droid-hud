@@ -88,6 +88,7 @@ struct ModeSwitcherMenu: View {
             Divider()
             Button("Next view  ⌘]") { store.stepMode(by: 1) }
             Button("Previous view  ⌘[") { store.stepMode(by: -1) }
+            Button("View Gallery…") { AppDelegate.shared?.showGallery() }
             Divider()
             Picker("Window size", selection: $store.settings.hudSizePreset) {
                 ForEach(HUDSizePreset.allCases) { Text($0.label).tag($0) }

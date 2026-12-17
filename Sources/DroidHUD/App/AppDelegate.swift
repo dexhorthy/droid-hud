@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
     private var hud: HUDPanelController?
     private var notifier: Notifier?
     private var dashboardWindow: NSWindow?
+    private var galleryWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
     private var paletteWindow: NSPanel?
@@ -65,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
                                               hasKey: store.hasAnyKey, demoMode: store.settings.demoMode) {
             showOnboarding()
         }
+        if ProcessInfo.processInfo.arguments.contains("--gallery") { showGallery() }
     }
 
     private struct HotkeyChoice: Equatable {
@@ -124,6 +126,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
         }
         NSApp.activate(ignoringOtherApps: true)
         dashboardWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showGallery() {
+        if galleryWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1090, height: 760),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.title = "View Gallery"
+            window.titlebarAppearsTransparent = true
+            window.isReleasedWhenClosed = false
+            window.backgroundColor = NSColor(DS.bg)
+            window.appearance = NSAppearance(named: .darkAqua)
+            let gallery = ModeGalleryView { [weak self] _ in self?.store.settings.hudVisible = true }
+            window.contentView = NSHostingView(rootView: gallery.environmentObject(store))
+            window.setFrameAutosaveName("DroidHUD.gallery")
+            if window.frame.origin == .zero { window.center() }
+            galleryWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        galleryWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc func showSettingsFromMenu(_ sender: Any?) { showSettings() }

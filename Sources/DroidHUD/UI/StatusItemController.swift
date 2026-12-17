@@ -99,6 +99,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if !store.snapshot.needsInput.isEmpty { menu.addItem(.separator()) }
         menu.addItem(ActionMenuItem(title: store.settings.hudVisible ? "Hide HUD" : "Show HUD", key: "d") { [weak self] in self?.actions?.toggleHUD() })
         menu.addItem(ActionMenuItem(title: "Open Dashboard", key: "1") { [weak self] in self?.actions?.showDashboard() })
+        menu.addItem(ActionMenuItem(title: "View Gallery…") { [weak self] in self?.actions?.showGallery() })
         menu.addItem(ActionMenuItem(title: "Command Palette…", key: "k") { [weak self] in self?.actions?.showPalette() })
         menu.addItem(ActionMenuItem(title: "Refresh Now", key: "r") { [weak self] in self?.store.refresh() })
         menu.addItem(ActionMenuItem(title: "Copy Today's Digest") { [weak self] in self?.store.copyDigest() })
@@ -165,6 +166,7 @@ final class ActionMenuItem: NSMenuItem {
 protocol AppActions: AnyObject {
     func toggleHUD()
     func showDashboard()
+    func showGallery()
     func showSettings()
     func showPalette()
     func focusSession(_ id: String)
