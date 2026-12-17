@@ -19,6 +19,9 @@ import SwiftUI
 ///   droid that changed. Between changes the scope is still. Reduce Motion skips the sweep.
 /// - Callout: the droid that has waited longest for you; when nothing needs you, the latest finish,
 ///   or failing that the most recently active droid. Hovering a blip shows that droid instead.
+/// - Recent list (regular and large only): the next droids by name, needs-you first, then errors,
+///   then the most recently active, each with its full title and age. Hovering a row rings its blip.
+///   At large size the callout and list sit beside the scope and the callout stays on its pick.
 enum RadarMode {
     static let descriptor = ModeDescriptor(
         id: "radar", name: "Radar", blurb: "Distance from the centre is time since activity; each sector is a workstream.",
@@ -69,22 +72,37 @@ struct RadarView: View {
                 HStack(spacing: 0) {
                     scope(pic)
                     Rectangle().fill(pal.line).frame(width: DS.hairline)
-                    VStack(spacing: 0) {
-                        RadarCalloutView(ctx: ctx, hovered: hovered, large: true)
-                            .padding(DS.space(4))
+                    VStack(alignment: .leading, spacing: DS.space(3)) {
+                        RadarCalloutView(ctx: ctx, hovered: nil, large: true)
+                        let ids = recentIDs(limit: max(0, Int((ctx.size.height - 190) / 46)))
+                        if !ids.isEmpty {
+                            Rectangle().fill(pal.line).frame(height: DS.hairline)
+                            Text("Recent").dsLabel(pal.text2, size: 10, in: pal)
+                            RadarRecentList(ctx: ctx, ids: ids, hovered: $hovered, large: true)
+                        }
                         Spacer(minLength: 0)
                     }
-                    .frame(width: min(280, ctx.size.width * 0.34))
+                    .padding(DS.space(4))
+                    .frame(width: min(340, ctx.size.width * 0.36))
                 }
             case .column, .compact, .regular:
                 if ctx.size.height >= 300, ctx.size.height - 92 >= ctx.size.width * 0.6 {
+                    // Regular windows have room under the scope for a few more droids by name.
+                    let rows = ctx.sizeClass == .regular
+                        ? max(0, min(4, Int((ctx.size.height - 92 - ctx.size.width * 0.68) / 22))) : 0
+                    let ids = recentIDs(limit: rows)
                     VStack(spacing: 0) {
                         scope(pic).frame(maxHeight: .infinity)
                         Rectangle().fill(pal.line).frame(height: DS.hairline)
-                        RadarCalloutView(ctx: ctx, hovered: hovered, large: false)
-                            .padding(.horizontal, DS.space(3))
-                            .padding(.vertical, DS.space(3))
-                            .frame(height: 92, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: DS.space(2)) {
+                            RadarCalloutView(ctx: ctx, hovered: ids.isEmpty ? hovered : nil, large: false)
+                            if !ids.isEmpty {
+                                RadarRecentList(ctx: ctx, ids: ids, hovered: $hovered, large: false)
+                            }
+                        }
+                        .padding(.horizontal, DS.space(3))
+                        .padding(.vertical, DS.space(3))
+                        .frame(height: 92 + CGFloat(ids.count) * 22 + (ids.isEmpty ? 0 : 4), alignment: .topLeading)
                     }
                 } else {
                     // Too short to stack: the callout floats over the scope only when it matters.
@@ -113,6 +131,11 @@ struct RadarView: View {
             try? await Task.sleep(nanoseconds: UInt64((RadarMode.sweep + RadarMode.ping) * 1e9))
             if !Task.isCancelled { pass = nil }
         }
+    }
+
+    /// Droids for the recent list, skipping the one the callout already shows.
+    private func recentIDs(limit: Int) -> [String] {
+        RadarLayout.recent(ctx.droids, now: ctx.now, excluding: RadarLayout.callout(ctx.droids, now: ctx.now)?.id, limit: limit)
     }
 
     private func scope(_ pic: RadarPicture) -> some View {
@@ -459,6 +482,64 @@ struct RadarCalloutView: View {
     }
 }
 
+// MARK: - Recent list
+
+/// The droids behind the callout, one row each with a full title, so a roomy window answers
+/// "what else is going on" without hovering. Hovering a row rings its blip on the scope.
+struct RadarRecentList: View {
+    @Environment(\.modePalette) private var pal
+    let ctx: ModeContext
+    let ids: [String]
+    @Binding var hovered: String?
+    let large: Bool
+
+    var body: some View {
+        let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        VStack(alignment: .leading, spacing: large ? DS.space(2) : DS.space(1)) {
+            ForEach(ids.compactMap { droids[$0] }, id: \.id) { d in
+                row(d)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private func row(_ d: ModeDroid) -> some View {
+        let age = RadarContact(id: d.id, group: nil, lastActivity: d.lastActivity, startedAt: d.startedAt).age(at: ctx.now)
+        return Button { ctx.open(d.id) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: DS.space(2)) {
+                Canvas { g, size in
+                    RadarGlyph.draw(d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), size: 3.5, opacity: 1,
+                                    in: g, palette: pal)
+                }
+                .frame(width: 12, height: 12)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                VStack(alignment: .leading, spacing: 1) {
+                    DroidTitle(d, ctx: ctx, size: large ? 13 : 12, lineLimit: large ? 2 : 1)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(d.status == .waiting ? pal.accent : pal.text)
+                    if large, let ws = d.workstream {
+                        Text(ws).font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: DS.space(1))
+                if let age {
+                    Text(age < 5 ? "now" : RadarScale.label(age))
+                        .font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2)
+                }
+            }
+            .padding(.vertical, 2)
+            .padding(.horizontal, DS.space(1))
+            .background(hovered == d.id ? pal.hover : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hovered = d.id } else if hovered == d.id { hovered = nil }
+        }
+        .help("\(d.title) · \(d.status.label)")
+    }
+}
 // MARK: - Strip: a horizontal range-finder
 
 struct RadarStrip: View {

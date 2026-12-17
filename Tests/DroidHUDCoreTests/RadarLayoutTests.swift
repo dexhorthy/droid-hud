@@ -239,6 +239,18 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], errors: ["a", "e"], nearest: 1), ["e", "a", "b"])
     }
 
+    func testRecentListsNeedsYouThenErrorsThenFreshestAndSkipsTheCallout() {
+        func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
+            ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })
+        }
+        let droids = [d("old", .idle, ago: 9000), d("fresh", .working, ago: 5), d("mid", .done, ago: 300),
+                      d("w1", .waiting, ago: 60), d("w2", .waiting, ago: 600), d("err", .error, ago: 4000),
+                      d("unknown", .working, ago: nil)]
+        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: "w2", limit: 5), ["w1", "err", "fresh", "mid", "old"])
+        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 2), ["w2", "w1"])
+        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 0), [])
+        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 99).last, "unknown")
+    }
     func testCalloutPrefersLongestWaitThenLatestFinishThenLatest() {
         func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
             ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })

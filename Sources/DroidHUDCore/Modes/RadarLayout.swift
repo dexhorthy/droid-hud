@@ -235,6 +235,25 @@ public enum RadarLayout {
         return freshest(droids).map { ($0.id, .latest) }
     }
 
+    /// Droids for the recent list under or beside a roomy scope, in order: those that need you
+    /// (longest wait first), then errors, then the most recently active others. `excluding` drops
+    /// the droid the callout already shows.
+    public static func recent(_ droids: [ModeDroid], now: Date, excluding: String?, limit: Int) -> [String] {
+        guard limit > 0 else { return [] }
+        func age(_ d: ModeDroid) -> TimeInterval {
+            RadarContact(id: d.id, group: nil, lastActivity: d.lastActivity, startedAt: d.startedAt).age(at: now) ?? .infinity
+        }
+        let rank: (ModeDroid) -> Int = { $0.status == .waiting ? 0 : $0.status == .error ? 1 : 2 }
+        return droids.filter { $0.id != excluding }
+            .sorted { a, b in
+                let ra = rank(a), rb = rank(b)
+                if ra != rb { return ra < rb }
+                // Waiting droids: longest wait first. Everyone else: freshest first.
+                let (x, y) = ra == 0 ? (-age(a), -age(b)) : (age(a), age(b))
+                return x != y ? x < y : a.id < b.id
+            }
+            .prefix(limit).map(\.id)
+    }
     /// Places blip labels so each one starts at its blip and grows outward, away from the hub:
     /// to the right of blips on the right half and to the left of blips on the left half. When
     /// that spot is taken, the label tries a row above or below, then spots further out along
