@@ -33,16 +33,6 @@ final class KitchenLayoutTests: XCTestCase {
         XCTAssertNil(KitchenLayout.rails([d("w", .working, ws: "a")]).first { $0.kind == .ask })
     }
 
-    func testTicketTitlesDropASharedPrefixOnly() {
-        let list = [d("a", .working, title: "Mac views: Radar, RTS"), d("b", .working, title: "Mac views: Subway"),
-                    d("c", .working, title: "Fix: login"), d("e", .idle, title: "Plain title")]
-        let t = KitchenLayout.ticketTitles(list)
-        XCTAssertEqual(t["a"], "Radar, RTS")
-        XCTAssertEqual(t["b"], "Subway")
-        XCTAssertEqual(t["c"], "Fix: login")
-        XCTAssertEqual(t["e"], "Plain title")
-    }
-
     func testTimerAndTick() {
         XCTAssertEqual(KitchenLayout.timer(nil), "")
         XCTAssertEqual(KitchenLayout.timer(42), "0:42")
@@ -81,17 +71,46 @@ final class KitchenLayoutTests: XCTestCase {
                                droids: (0..<(i == 0 ? 9 : 2)).map { d("r\(i)-\($0)", i == 0 ? .waiting : .working) })
         }
         let p = KitchenLayout.plan(rails, perLine: 4, height: 200, lineHeight: 40)
-        XCTAssertEqual(p.rails.count, 5)
-        XCTAssertEqual(p.rails.last?.name, KitchenLayout.otherStation)
-        XCTAssertEqual(p.rails.last?.droids.count, 4)
+        XCTAssertEqual(p.lines[0], 3)  // the ask rail gets every line it needs first
+        XCTAssertEqual(p.shown(0), 9)
+        XCTAssertEqual(p.rails.map(\.name), ["r0", "r1", KitchenLayout.otherStation])
+        XCTAssertEqual(p.rails.last?.droids.count, 8)
         let roomy = KitchenLayout.plan(rails, perLine: 4, height: 400, lineHeight: 40)
         XCTAssertEqual(roomy.rails.count, 6)
-        XCTAssertEqual(roomy.lines[0], 3)  // the ask rail grows first
         XCTAssertEqual(roomy.shown(0), 9)
-        // One ticket per line still shows a ticket; the overflow is only counted.
+        // With no room left after the needs-you tickets, stations are dropped and counted, never the reverse.
         let narrow = KitchenLayout.plan(rails, perLine: 1, height: 200, lineHeight: 40)
-        XCTAssertEqual(narrow.shown(0), narrow.lines[0])
-        XCTAssertEqual(narrow.hidden(0), 9 - narrow.lines[0])
+        XCTAssertEqual(narrow.rails.map(\.name), ["r0"])
+        XCTAssertEqual(narrow.shown(0), 5)
+        XCTAssertEqual(narrow.dropped, 10)
+    }
+
+    /// 296×445 compact: 12pt padding, footer room 32, 18pt rail labels, cards 32pt (48pt when the title
+    /// wraps) plus a 5pt clip and 4pt gap.
+    private func live(_ rails: [KitchenLayout.Rail], tall: Set<String> = []) -> KitchenLayout.Plan {
+        KitchenLayout.plan(rails, perLine: 1, height: 445 - 24 - 32, railOverhead: 18) { tall.contains($0.id) ? 57 : 41 }
+    }
+
+    func testTwoWaitingAndFourBusyStationsAllShowAt296x445() {
+        let waiting = [d("a1", .waiting, ws: "pay", last: 3), d("a2", .waiting, ws: "web", last: 1)]
+        let busy = ["hud", "pay", "web", "ops"].flatMap { ws in (0..<3).map { d("\(ws)\($0)", .working, ws: ws, start: 10) } }
+        let p = live(KitchenLayout.rails(waiting + busy + [d("x", .error, ws: "ops", last: 2)]), tall: ["a1"])
+        XCTAssertEqual(p.rails.first?.kind, .ask)
+        XCTAssertEqual(p.shown(0), 2)
+        XCTAssertEqual(p.hidden(0), 0)
+        XCTAssertEqual(p.rails.dropFirst().map(\.name), ["ops", "hud", "pay", "web"])
+        XCTAssertTrue(p.rails.indices.allSatisfy { p.shown($0) >= 1 })
+        XCTAssertEqual(p.dropped, 0)
+    }
+
+    func testNeedsYouIsNeverHiddenWhileAWorkingTicketShows() {
+        let waiting = (0..<8).map { d("a\($0)", .waiting, last: Double($0)) }
+        let busy = (0..<6).map { d("w\($0)", .working, ws: "hud", start: 10) }
+        let p = live(KitchenLayout.rails(waiting + busy))
+        XCTAssertEqual(p.shown(0), 8)
+        let stationShown = p.rails.indices.dropFirst().reduce(0) { $0 + p.shown($1) }
+        XCTAssertTrue(stationShown == 0 || p.hidden(0) == 0)
+        XCTAssertEqual(stationShown + p.rails.indices.dropFirst().reduce(0) { $0 + p.hidden($1) } + p.dropped, 6)
     }
 
     func testQuietStationsAreThoseWithOnlyRestingDroids() {
@@ -135,7 +154,7 @@ final class KitchenLayoutTests: XCTestCase {
             let rails = KitchenLayout.rails(all)
             for (h, per) in [(40.0, 10), (200.0, 2), (520.0, 3)] {
                 let p = KitchenLayout.plan(rails, perLine: per, height: h, lineHeight: 40)
-                let counted = p.rails.indices.reduce(0) { $0 + p.shown($1) + p.hidden($1) }
+                let counted = p.rails.indices.reduce(0) { $0 + p.shown($1) + p.hidden($1) } + p.dropped
                 XCTAssertEqual(counted + KitchenLayout.pass(all).count + KitchenLayout.resting(all).count, n, "n=\(n) h=\(h)")
                 for i in p.rails.indices { XCTAssertLessThanOrEqual(p.shown(i), p.lines[i] * p.perLine) }
             }

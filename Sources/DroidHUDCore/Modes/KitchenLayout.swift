@@ -81,27 +81,6 @@ public enum KitchenLayout {
         }
     }
 
-    // MARK: Titles
-
-    /// The order written on each ticket, keyed by droid id. A "Group: " prefix that two or more droids
-    /// share is dropped ("Mac views: Radar, RTS" and "Mac views: Subway" become "Radar, RTS" and
-    /// "Subway"), so a short ticket shows what tells it apart.
-    public static func ticketTitles(_ droids: [ModeDroid]) -> [String: String] {
-        func split(_ t: String) -> (prefix: String, rest: String)? {
-            guard let r = t.range(of: ": ") else { return nil }
-            let rest = t[r.upperBound...].trimmingCharacters(in: .whitespaces)
-            return rest.isEmpty ? nil : (String(t[..<r.lowerBound]), rest)
-        }
-        var counts: [String: Int] = [:]
-        for d in droids { if let p = split(d.title)?.prefix { counts[p, default: 0] += 1 } }
-        var out: [String: String] = [:]
-        for d in droids {
-            let t = d.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let s = split(t), (counts[s.prefix] ?? 0) >= 2 { out[d.id] = s.rest } else { out[d.id] = t }
-        }
-        return out
-    }
-
     // MARK: Timers
 
     /// Seconds on the ticket's timer, i.e. time in the current state: cooking since the droid started,
@@ -155,9 +134,11 @@ public enum KitchenLayout {
 
     /// The quiet bottom line, e.g. "14 resting · 3 served"; nil when both are zero. `shown` resting
     /// droids already have a quiet-station row and aren't counted again.
-    public static func footer(_ droids: [ModeDroid], shown: Int = 0) -> String? {
+    /// `cooking` is station tickets with no room on screen ("4 more cooking").
+    public static func footer(_ droids: [ModeDroid], shown: Int = 0, cooking: Int = 0) -> String? {
         let resting = max(0, resting(droids).count - shown), served = pass(droids).count
-        let parts = [resting > 0 ? "\(resting) resting" : nil, served > 0 ? "\(served) served" : nil].compactMap { $0 }
+        let parts = [cooking > 0 ? "\(cooking) more cooking" : nil, resting > 0 ? "\(resting) resting" : nil,
+                     served > 0 ? "\(served) served" : nil].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -179,6 +160,8 @@ public enum KitchenLayout {
         public let perLine: Int
         /// Quiet-station rows that fit below the rails; the rest fold into the footer.
         public var quiet: Int = 0
+        /// Station tickets with no room at all (the needs-you rail took it); counted in the footer.
+        public var dropped: Int = 0
 
         /// Tickets rail `i` can show; the rest are counted as "+N" beside the rail's name.
         public func shown(_ i: Int) -> Int { min(rails[i].droids.count, lines[i] * perLine) }
@@ -194,48 +177,82 @@ public enum KitchenLayout {
         return (n, (width - gap * Double(n - 1)) / Double(n))
     }
 
-    /// Lays rails into `height`: every rail gets one line (plus `railOverhead` for its label), rails that
-    /// don't fit merge into a last "Other stations" rail. Spare room goes first to the needs-you rail,
-    /// then to `quiet` station rows of `quietHeight`, then to crowded station rails in order.
-    public static func plan(_ rails: [Rail], perLine: Int, height: Double, lineHeight: Double,
-                            railOverhead: Double = 0, quiet: Int = 0, quietHeight: Double = 0) -> Plan {
+    /// Lays rails into `height`, where `lineHeight` gives each ticket's height (a line is as tall as its
+    /// tallest ticket) and every rail also costs `railOverhead` for its label.
+    ///
+    /// The needs-you rail comes first and gets every line it needs that fits, so a droid waiting on you is
+    /// never hidden while a working one shows. Station rails then get one line each in order; ones that
+    /// don't fit merge into a last "Other stations" rail, or are dropped (and counted) if even that won't
+    /// fit. Then `quiet` station rows of `quietHeight`, then more lines for crowded stations in order.
+    public static func plan(_ rails: [Rail], perLine: Int, height: Double, railOverhead: Double = 0,
+                            quiet: Int = 0, quietHeight: Double = 0,
+                            lineHeight: (ModeDroid) -> Double) -> Plan {
         let per = max(1, perLine)
-        let rowCost = lineHeight + railOverhead
-        guard !rails.isEmpty, rowCost > 0 else {
-            var empty = Plan(rails: [], lines: [], perLine: per)
-            if quietHeight > 0 { empty.quiet = min(quiet, max(0, Int((height / quietHeight).rounded(.down)))) }
-            return empty
+        func lineCost(_ r: Rail, _ k: Int) -> Double {
+            r.droids.dropFirst(k * per).prefix(per).map(lineHeight).max() ?? 0
         }
-        let fit = max(1, Int((height / rowCost).rounded(.down)))
-        var kept = rails
-        if rails.count > fit {
-            let head = Array(rails.prefix(fit - 1))
-            let rest = rails.dropFirst(fit - 1)
-            let merged = rest.count == 1 ? rest.first!
-                : Rail(kind: .station, name: otherStation, droids: rest.flatMap(\.droids).sorted(by: lineOrder))
-            kept = head + [merged]
+        func need(_ r: Rail) -> Int { Int((Double(r.droids.count) / Double(per)).rounded(.up)) }
+        var spare = height
+        var kept: [Rail] = []
+        var lines: [Int] = []
+        let askRail = rails.first { $0.kind == .ask }
+        if let ask = askRail {
+            var n = 0
+            var used = railOverhead
+            while n < need(ask) && used + lineCost(ask, n) <= spare { used += lineCost(ask, n); n += 1 }
+            // Even with no room the ask rail keeps one line: clipped beats hidden.
+            kept.append(ask); lines.append(max(n, 1)); spare -= n > 0 ? used : railOverhead + lineCost(ask, 0)
         }
-        var lines = Array(repeating: 1, count: kept.count)
-        var spare = height - Double(kept.count) * rowCost
-        let need = kept.map { Int((Double($0.droids.count) / Double(per)).rounded(.up)) }
-        func grow(_ which: (Rail) -> Bool) {
-            var grew = true
-            while spare >= lineHeight && grew {
-                grew = false
-                for i in kept.indices where which(kept[i]) && spare >= lineHeight && lines[i] < need[i] {
-                    lines[i] += 1; spare -= lineHeight; grew = true
+        let stations = rails.filter { $0.kind == .station }
+        func firstCost(_ r: Rail) -> Double { railOverhead + lineCost(r, 0) }
+        var fitting = 0
+        var used = 0.0
+        for s in stations {
+            if used + firstCost(s) > spare { break }
+            used += firstCost(s); fitting += 1
+        }
+        var dropped = 0
+        var stationRails = stations
+        if fitting < stations.count {
+            // Make room for the merged rail by giving up kept rails from the end.
+            var head = Array(stations.prefix(fitting))
+            while true {
+                let rest = Array(stations.dropFirst(head.count))
+                let merged = rest.count == 1 ? rest[0]
+                    : Rail(kind: .station, name: otherStation, droids: rest.flatMap(\.droids).sorted(by: lineOrder))
+                if head.reduce(0, { $0 + firstCost($1) }) + firstCost(merged) <= spare {
+                    stationRails = head + [merged]; break
                 }
+                if head.isEmpty {
+                    stationRails = []; dropped = rest.reduce(0) { $0 + $1.droids.count }; break
+                }
+                head.removeLast()
             }
         }
-        grow { $0.kind == .ask }
+        for s in stationRails { kept.append(s); lines.append(1); spare -= firstCost(s) }
         var quietRows = 0
-        if kept.count == rails.count, quiet > 0, quietHeight > 0 {
+        if stationRails.count == stations.count, dropped == 0, quiet > 0, quietHeight > 0 {
             quietRows = min(quiet, max(0, Int((spare / quietHeight).rounded(.down))))
             spare -= Double(quietRows) * quietHeight
         }
-        grow { $0.kind == .station }
+        var grew = true
+        while grew {
+            grew = false
+            for i in kept.indices where kept[i].kind == .station && lines[i] < need(kept[i]) {
+                let c = lineCost(kept[i], lines[i])
+                if c <= spare { lines[i] += 1; spare -= c; grew = true }
+            }
+        }
         var plan = Plan(rails: kept, lines: lines, perLine: per)
         plan.quiet = quietRows
+        plan.dropped = dropped
         return plan
+    }
+
+    /// `plan` with every ticket the same height.
+    public static func plan(_ rails: [Rail], perLine: Int, height: Double, lineHeight: Double,
+                            railOverhead: Double = 0, quiet: Int = 0, quietHeight: Double = 0) -> Plan {
+        plan(rails, perLine: perLine, height: height, railOverhead: railOverhead, quiet: quiet,
+             quietHeight: quietHeight) { _ in lineHeight }
     }
 }
