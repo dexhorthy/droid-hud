@@ -1,4 +1,3 @@
-#if os(macOS)
 import DroidHUDCore
 import SwiftUI
 
@@ -27,16 +26,19 @@ struct TickerQuote: Identifiable, Equatable {
     /// Listings sorted by what needs you first; ties keep the incoming order.
     static func make(_ droids: [ModeDroid]) -> [TickerQuote] {
         let symbols = TickerLayout.symbols(for: droids.map { (id: $0.id, title: $0.title) })
-        return droids.enumerated()
-            .map { (i, d) -> (Int, TickerQuote) in
-                let trend = TickerLayout.Trend(status: d.status.rawValue)
-                return (i, TickerQuote(
-                    droid: d, symbol: symbols[d.id] ?? "DRD", trend: trend,
-                    price: TickerLayout.price(d.tokens),
-                    change: TickerLayout.change(progress: d.progress, trend: trend)))
-            }
-            .sorted { a, b in a.1.trend.rank != b.1.trend.rank ? a.1.trend.rank < b.1.trend.rank : a.0 < b.0 }
-            .map(\.1)
+        var quotes: [(index: Int, quote: TickerQuote)] = []
+        for (i, d) in droids.enumerated() {
+            let trend = TickerLayout.Trend(status: d.status.rawValue)
+            let q = TickerQuote(droid: d, symbol: symbols[d.id] ?? "DRD", trend: trend,
+                                price: TickerLayout.price(d.tokens),
+                                change: TickerLayout.change(progress: d.progress, trend: trend))
+            quotes.append((i, q))
+        }
+        quotes.sort { a, b in
+            let ra = a.quote.trend.rank, rb = b.quote.trend.rank
+            return ra != rb ? ra < rb : a.index < b.index
+        }
+        return quotes.map(\.quote)
     }
 
     var changeColor: Color {
@@ -549,4 +551,3 @@ private func tickerPreview(_ size: HUDSizeClass) -> some View {
 #Preview("Compact") { tickerPreview(.compact) }
 #Preview("Regular") { tickerPreview(.regular) }
 #Preview("Large") { tickerPreview(.large) }
-#endif
