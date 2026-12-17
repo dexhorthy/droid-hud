@@ -157,4 +157,138 @@ public enum SwimlanesLayout {
         }
         return "\(s / 86_400)d"
     }
+    // MARK: Lanes
+
+    /// How far back the chart looks: the last three hours, with NOW on the right edge.
+    public static let span: TimeInterval = 3 * 3600
+    public static let noWorkstream = "No workstream"
+
+    /// The last `span` seconds, ending exactly at `now`.
+    public static func recent(now: Date, span: TimeInterval = span) -> SwimWindow {
+        SwimWindow(from: now.addingTimeInterval(-span), to: now)
+    }
+
+    /// A block of lanes: everything that needs you, or one workstream's running droids.
+    public struct Section: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable { case needsYou, workstream }
+        public let kind: Kind
+        public let name: String
+        /// One lane each.
+        public let droids: [ModeDroid]
+        /// Idle and finished droids in this workstream; counted, not drawn.
+        public let resting: Int
+        public init(kind: Kind, name: String, droids: [ModeDroid], resting: Int) {
+            self.kind = kind; self.name = name; self.droids = droids; self.resting = resting
+        }
+    }
+
+    public static func workstream(_ d: ModeDroid) -> String {
+        guard let w = d.workstream?.trimmingCharacters(in: .whitespaces), !w.isEmpty else { return noWorkstream }
+        return w
+    }
+
+    /// Idle and finished droids: they get no lane.
+    public static func resting(_ droids: [ModeDroid]) -> [ModeDroid] {
+        droids.filter { $0.status == .idle || $0.status == .done }
+    }
+
+    /// The needs-you section first (longest wait first), then one section per workstream that has a
+    /// working or stuck droid: workstreams with an error first, then the busiest, then by name. Within
+    /// a workstream, stuck droids first, then the longest running.
+    public static func sections(_ droids: [ModeDroid]) -> [Section] {
+        let restingBy = Dictionary(grouping: resting(droids), by: workstream).mapValues(\.count)
+        let waiting = droids.filter { $0.status == .waiting }.sorted { a, b in
+            earlier(a.lastActivity ?? a.startedAt, b.lastActivity ?? b.startedAt, a.id, b.id)
+        }
+        let running = droids.filter { $0.status == .working || $0.status == .error }
+        let groups = Dictionary(grouping: running, by: workstream).map { name, list in
+            Section(kind: .workstream, name: name, droids: list.sorted { a, b in
+                if (a.status == .error) != (b.status == .error) { return a.status == .error }
+                return earlier(a.startedAt ?? a.lastActivity, b.startedAt ?? b.lastActivity, a.id, b.id)
+            }, resting: restingBy[name] ?? 0)
+        }.sorted { a, b in
+            let ea = a.droids.contains { $0.status == .error }, eb = b.droids.contains { $0.status == .error }
+            if ea != eb { return ea }
+            if a.droids.count != b.droids.count { return a.droids.count > b.droids.count }
+            return a.name < b.name
+        }
+        return (waiting.isEmpty ? [] : [Section(kind: .needsYou, name: "Needs you", droids: waiting, resting: 0)]) + groups
+    }
+
+    static func earlier(_ x: Date?, _ y: Date?, _ ia: String, _ ib: String) -> Bool {
+        switch (x, y) {
+        case let (x?, y?) where x != y: return x < y
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: return ia < ib
+        }
+    }
+
+    /// A row of the lane list: a section's header, a droid's lane, or the count of lanes that didn't fit.
+    public enum Row: Equatable, Sendable {
+        case header(Int)
+        case lane(String)
+        case more(Int)
+    }
+
+    /// Rows that fit in `height`, in section order, so needs-you lanes are the last to be hidden. A
+    /// section header only appears with at least one of its lanes, and a "+N more" row is reserved
+    /// whenever lanes remain.
+    public static func rows(_ sections: [Section], height: Double, header: Double, more: Double,
+                            lane: (ModeDroid) -> Double) -> [Row] {
+        let total = sections.reduce(0) { $0 + $1.droids.count }
+        var out: [Row] = [], used = 0.0, shown = 0
+        outer: for (i, s) in sections.enumerated() {
+            for (j, d) in s.droids.enumerated() {
+                let h = lane(d) + (j == 0 ? header : 0)
+                let left = total - shown - 1
+                if used + h + (left > 0 ? more : 0) > height { break outer }
+                if j == 0 { out.append(.header(i)) }
+                out.append(.lane(d.id))
+                used += h
+                shown += 1
+            }
+        }
+        if shown < total { out.append(.more(total - shown)) }
+        return out
+    }
+
+    /// Lines a title needs at `width` points, estimated from an average glyph width; one or two.
+    public static func titleLines(_ title: String, width: Double, glyph: Double = 7) -> Int {
+        Double(title.count) * glyph <= width ? 1 : 2
+    }
+
+    /// Each droid's title with a "Group: " prefix dropped when two or more droids share it
+    /// ("Mac views: Radar, RTS" and "Mac views: Subway" become "Radar, RTS" and "Subway").
+    public static func laneTitles(_ droids: [ModeDroid]) -> [String: String] {
+        func split(_ t: String) -> (prefix: String, rest: String)? {
+            guard let r = t.range(of: ": ") else { return nil }
+            let rest = t[r.upperBound...].trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? nil : (String(t[..<r.lowerBound]), rest)
+        }
+        var counts: [String: Int] = [:]
+        for d in droids { if let p = split(d.title)?.prefix { counts[p, default: 0] += 1 } }
+        var out: [String: String] = [:]
+        for d in droids {
+            let t = d.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let s = split(t), (counts[s.prefix] ?? 0) >= 2 { out[d.id] = s.rest } else { out[d.id] = t }
+        }
+        return out
+    }
+
+    /// Header counts that aren't zero, in the order they matter.
+    public static func headline(_ droids: [ModeDroid]) -> [(count: Int, word: String, status: ModeStatus)] {
+        let ask = droids.filter { $0.status == .waiting }.count
+        let working = droids.filter { $0.status == .working }.count
+        let stuck = droids.filter { $0.status == .error }.count
+        return [(ask, "need you", ModeStatus.waiting), (working, "working", .working),
+                (stuck, stuck == 1 ? "error" : "errors", .error)].filter { $0.count > 0 }
+    }
+
+    /// The quiet bottom line, e.g. "14 resting · 3 done"; nil when there are none.
+    public static func footer(_ droids: [ModeDroid]) -> String? {
+        let idle = droids.filter { $0.status == .idle }.count, done = droids.filter { $0.status == .done }.count
+        let parts = [idle > 0 ? "\(idle) resting" : nil, done > 0 ? "\(done) done" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
