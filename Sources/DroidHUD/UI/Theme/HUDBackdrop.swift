@@ -85,10 +85,10 @@ struct GridFloor: View {
             let horizon = size.height * 0.42
             let vanish = CGPoint(x: size.width / 2, y: horizon)
             if let sun {
-                let r = min(size.width, size.height) * 0.22
+                let r = min(size.width, size.height) * 0.16
                 let sunRect = CGRect(x: vanish.x - r, y: horizon - r * 1.4, width: r * 2, height: r * 2)
                 var stripes = Path(ellipseIn: sunRect)
-                ctx.fill(stripes, with: .linearGradient(Gradient(colors: [Color.yellow.opacity(0.55), sun.opacity(0.55)]),
+                ctx.fill(stripes, with: .linearGradient(Gradient(colors: [Color.yellow.opacity(0.32), sun.opacity(0.32)]),
                                                         startPoint: CGPoint(x: 0, y: sunRect.minY), endPoint: CGPoint(x: 0, y: horizon)))
                 stripes = Path()
                 var y = horizon - r * 0.55

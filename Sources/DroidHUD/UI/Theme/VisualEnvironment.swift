@@ -48,7 +48,7 @@ private struct HUDVisualsModifier: ViewModifier {
 
 extension View {
     /// Applies the user's motion, shape and effect preferences below this view. Needs `HUDStore` in the environment.
-    func hudVisuals() -> some View { modifier(HUDVisualsModifier()) }
+    @MainActor func hudVisuals() -> some View { modifier(HUDVisualsModifier()) }
 }
 
 extension HUDStore {

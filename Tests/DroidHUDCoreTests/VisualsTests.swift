@@ -187,6 +187,19 @@ final class VisualsTests: XCTestCase {
         XCTAssertNil(SoundSynth.wav(.chime, pack: .silent))
     }
 
+    /// Writes every synthesized cue as `<pack>-<cue>.wav` when DROIDHUD_EXPORT_SOUNDS names a directory
+    /// so the packs can be auditioned. Does nothing otherwise.
+    func testExportSoundsWhenAsked() throws {
+        guard let dir = ProcessInfo.processInfo.environment["DROIDHUD_EXPORT_SOUNDS"], !dir.isEmpty else { return }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        for pack in SoundPack.allCases where pack.isSynthesized {
+            for cue in HUDSound.allCases {
+                let data = try XCTUnwrap(SoundSynth.wav(cue, pack: pack))
+                try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(pack.rawValue)-\(cue.rawValue).wav"))
+            }
+        }
+    }
+
     func testWavHeaderAndDeterminism() throws {
         let data = try XCTUnwrap(SoundSynth.wav(.success, pack: .holo))
         XCTAssertEqual(String(decoding: data[0..<4], as: UTF8.self), "RIFF")
