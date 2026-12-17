@@ -226,7 +226,7 @@ The macOS items in this section were written against the macOS 14 SDK and review
 156. **done** Every app theme in truecolor or 256 colors, a live-preview theme picker (`t`), and a monochrome mode (`--color none`, `NO_COLOR`).
 157. **done** Session details with recent messages (`v`), open in Factory (`o`).
 158. **done** Demo mode replays ten minutes of the simulated fleet so the charts have history on first draw.
-159. **done** 67 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
+159. **done** 70 tests for layout at every size, frame geometry, wide characters, row diffing, colors, key parsing and every write flow.
 160. **done** `scripts/tui-screenshots.sh`: real PNG captures of `droidhud top` running in demo mode (tmux, rendered in headless Chrome).
 
 ## Tests and API coverage, continued
@@ -240,3 +240,4 @@ The macOS items in this section were written against the macOS 14 SDK and review
 164. **done** Header chips drop whole, lowest priority first, so "need you" survives on narrow terminals; a failed first load shows the error instead of "Loading…"; monochrome workstream bars use a distinct shape per segment.
 165. **done** Mouse: click selects a row in any pane, a second click opens it like `Enter`, the wheel scrolls the pane under the pointer; modals ignore the mouse. `--no-mouse` leaves the mouse to the terminal. Checked in tmux with raw SGR mouse reports; mouse mode is switched off on exit.
 166. **done** Message search (`f`): searches every session's messages through `POST /api/v0/sessions/search`, lists matches with snippets, opens a match's details, or opens Factory for sessions outside the current list. Run in demo mode only; not tried with the live key.
+167. **done** Progress bars: the empty part is a subtle track tuned per theme (about 1.3:1 against the panel), and the finished part no longer uses the text color in themes whose accent is the text color (Factory Dark and Light, Phosphor, Amber), where it read as a solid white or black block. A test checks every theme. Modal drop shadows no longer erase the footer under them.
