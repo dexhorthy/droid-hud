@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Pure layout maths for the Kanban HUD view: which lane each droid sits in,
 /// how big each lane is, and how much detail each card can afford.
@@ -11,6 +14,9 @@ public enum KanbanStatus: String, CaseIterable, Sendable {
 
     /// Left-to-right flow of the board.
     public static let flow: [KanbanStatus] = [.idle, .working, .waiting, .error, .done]
+
+    /// Which lanes get detail first when space is short.
+    public static let attention: [KanbanStatus] = [.waiting, .error, .working, .idle, .done]
 
     public var label: String {
         switch self {
@@ -236,8 +242,9 @@ public enum KanbanLayout {
             items.isEmpty ? minimums[i]
                 : max(minimums[i], m.headerHeight + listHeight(items.count, .card, m) + m.lanePadding)
         }
-        let heights = waterFill(available: avail, minimums: minimums, desires: desires,
-                                weights: lanes.map { CGFloat($0.count) })
+        let heights = priorityFill(available: avail, minimums: minimums, desires: desires,
+                                   order: KanbanStatus.attention.compactMap { KanbanStatus.flow.firstIndex(of: $0) },
+                                   weights: lanes.map { CGFloat($0.count) })
         var y = b.minY
         return lanes.enumerated().map { i, items in
             let frame = CGRect(x: b.minX, y: y, width: b.width, height: heights[i])
@@ -404,6 +411,26 @@ public enum KanbanLayout {
                    y: rect.minY + CGFloat(i / cols) * (cell.height + gap),
                    width: cell.width, height: cell.height)
         }
+    }
+
+    /// Like `waterFill`, but spare space goes to lanes one at a time in `order` (most important first),
+    /// each up to its desire, so a crowded low-priority lane can't starve an urgent one.
+    public static func priorityFill(available: CGFloat, minimums: [CGFloat], desires: [CGFloat],
+                                    order: [Int], weights: [CGFloat]) -> [CGFloat] {
+        let minSum = minimums.reduce(0, +)
+        if minSum >= available { return waterFill(available: available, minimums: minimums, desires: desires, weights: weights) }
+        var out = minimums
+        var spare = available - minSum
+        for i in order where i < out.count {
+            let grow = min(spare, max(0, desires[i] - out[i]))
+            out[i] += grow
+            spare -= grow
+        }
+        if spare > 0 {
+            let wSum = weights.reduce(0, +)
+            for i in out.indices { out[i] += spare * (wSum > 0 ? weights[i] / wSum : 1 / CGFloat(out.count)) }
+        }
+        return out
     }
 
     /// Splits `available` between lanes: everyone gets their minimum, then lanes
