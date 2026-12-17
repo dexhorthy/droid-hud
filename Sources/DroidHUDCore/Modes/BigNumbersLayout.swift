@@ -214,7 +214,7 @@ public enum BigNumbersLayout {
             guard !group.isEmpty else { return "No usage yet" }
             let total = group.compactMap(\.tokens).reduce(0, +)
             let avg = compact(total / group.count)
-            return "\(avg.digits)\(avg.unit) avg · \(group.count) droids"
+            return "\(avg.digits)\(avg.unit) avg · \(group.count) \(group.count == 1 ? "droid" : "droids")"
         }
     }
 
