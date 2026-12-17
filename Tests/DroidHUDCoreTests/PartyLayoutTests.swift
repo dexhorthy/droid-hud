@@ -105,18 +105,6 @@ final class PartyLayoutTests: XCTestCase {
         XCTAssertFalse(PartyLayout.sprite(seed: "x").filled(-1, 0))
     }
 
-    func testMotionHelpersStayInRange() {
-        var frames = Set<Int>()
-        for i in 0..<100 {
-            let t = Double(i) * 0.05
-            frames.insert(PartyLayout.bobFrame(time: t, seed: "a"))
-            let z = PartyLayout.sleepZ(time: t, seed: "a")
-            XCTAssertTrue((0...1).contains(z.rise))
-            XCTAssertTrue((0...1).contains(z.opacity))
-        }
-        XCTAssertEqual(frames, [0, 1])
-        XCTAssertNotEqual((0..<12).map { PartyLayout.bobFrame(time: 0, seed: "m\($0)") }.reduce(0, +), 0)
-    }
 
     func testGridFitsStripColumnAndSquare() {
         // Strip 1200x72: six cards of 168pt fit in one row.

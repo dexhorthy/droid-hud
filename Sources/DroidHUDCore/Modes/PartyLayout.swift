@@ -194,24 +194,6 @@ public enum PartyLayout {
         return Sprite(cells: cells, eyes: [(2, 2), (w - 3, 2)])
     }
 
-    // MARK: Motion
-
-    /// Two-frame idle bob (0 or 1 pixel), with a per-member phase so the party doesn't march in step.
-    public static func bobFrame(time: Double, seed: String, period: Double = 1.2) -> Int {
-        let phase = Double(stableHash(seed) % 1000) / 1000
-        let t = (time / period + phase).truncatingRemainder(dividingBy: 1)
-        return t < 0.5 ? 0 : 1
-    }
-
-    /// A rising "z" for sleeping members: rise 0...1 and opacity, looping every `period` seconds.
-    public static func sleepZ(time: Double, seed: String, period: Double = 2.4) -> (rise: Double, opacity: Double) {
-        let phase = Double(stableHash(seed) % 997) / 997
-        var t = (time / period + phase).truncatingRemainder(dividingBy: 1)
-        if t < 0 { t += 1 }
-        let opacity = t < 0.2 ? t / 0.2 : (1 - t) / 0.8
-        return (t, max(0, min(1, opacity)))
-    }
-
     // MARK: Slot grid
 
     public struct Grid: Equatable {
