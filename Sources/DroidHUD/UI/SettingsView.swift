@@ -319,6 +319,11 @@ private struct HUDSettings: View {
                 Picker("Window size", selection: $store.settings.hudSizePreset) {
                     ForEach(HUDSizePreset.allCases) { Text($0.label).tag($0) }
                 }
+                Toggle("Attract mode: cycle through views", isOn: $store.settings.attract.enabled)
+                Picker("Cycle every", selection: $store.settings.attract.interval) {
+                    ForEach(AttractSettings.intervalChoices, id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                }
+                .disabled(!store.settings.attract.enabled)
             }
             Section("Window") {
                 Toggle("Show the HUD", isOn: $store.settings.hudVisible)

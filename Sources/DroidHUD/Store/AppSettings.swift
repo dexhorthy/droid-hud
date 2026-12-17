@@ -35,6 +35,8 @@ struct AppSettings: Codable, Equatable {
     var hudModeId = "cards"
     /// Last window size preset picked in the view switcher; `free` once the user resizes by hand.
     var hudSizePreset = HUDSizePreset.free
+    /// Attract mode: cycle through view modes on a timer.
+    var attract = AttractSettings()
     var hudVisible = true
     var clickThrough = false
     var hudOnAllSpaces = true
@@ -108,7 +110,7 @@ struct AppSettings: Codable, Equatable {
             let legacy = try? decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(String.self, forKey: .hudMode)
             hudModeId = ModeSelection.migrateLegacyHUDMode(legacy)
         }
-        hudSizePreset = v(.hudSizePreset, d.hudSizePreset)
+        hudSizePreset = v(.hudSizePreset, d.hudSizePreset); attract = v(.attract, d.attract)
         hudVisible = v(.hudVisible, d.hudVisible); clickThrough = v(.clickThrough, d.clickThrough)
         hudOnAllSpaces = v(.hudOnAllSpaces, d.hudOnAllSpaces); hudCorner = v(.hudCorner, d.hudCorner)
         hudMaxRows = v(.hudMaxRows, d.hudMaxRows); hideIdleInHUD = v(.hideIdleInHUD, d.hideIdleInHUD)

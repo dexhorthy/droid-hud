@@ -34,6 +34,8 @@ final class HUDStore: ObservableObject {
     private var client: FactoryClient?
     private var updatesTask: Task<Void, Never>?
     private(set) var demoWorld: DemoWorld?
+    /// Cycles the HUD through view modes while `settings.attract.enabled`.
+    let attract = AttractController()
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -48,12 +50,14 @@ final class HUDStore: ObservableObject {
         isFirstLaunch = AppSettings.isFirstLaunch
         settings = AppSettings.load()
         if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
+        if let cycle = AttractSettings.fromArguments(ProcessInfo.processInfo.arguments) { settings.attract = cycle }
         HUDTextScale.current = settings.visuals.textSize.scale
         // Redraw when the user flips Increase Contrast or Reduce Motion in System Settings.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
                                                           object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.objectWillChange.send() }
         }
+        attract.bind(self)
     }
 
     var theme: HUDTheme { HUDStore.resolvedTheme(settings) }

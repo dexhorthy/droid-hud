@@ -25,14 +25,19 @@ extension HUDStore {
 
     var currentMode: ModeDescriptor { ModeRegistry.mode(settings.hudModeId) }
 
-    func selectMode(_ id: String) { settings.hudModeId = id }
+    func selectMode(_ id: String) {
+        attract.interact()
+        settings.hudModeId = id
+    }
 
     func stepMode(by delta: Int) {
+        attract.interact()
         if let next = ModeSelection.step(currentMode.id, ids: ModeRegistry.ids, by: delta) { settings.hudModeId = next }
     }
 
     /// Select the n-th registered mode (1-based, for ⌘1–⌘9).
     func selectMode(number n: Int) {
+        attract.interact()
         let ids = ModeRegistry.ids
         if n >= 1 && n <= ids.count { settings.hudModeId = ids[n - 1] }
     }
@@ -47,6 +52,13 @@ struct ModeHost: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
+        // The ZStack lets the old and new mode overlap while they crossfade instead of stacking.
+        ZStack {
+            content.id(mode.id).transition(.opacity)
+        }
+    }
+
+    private var content: some View {
         GeometryReader { geo in
             let stripFallback = windowClass.needsStripFallback(supported: mode.sizes)
             let shown = stripFallback ? StripMode.descriptor : mode
@@ -62,7 +74,6 @@ struct ModeHost: View {
                 .frame(width: geo.size.width, height: geo.size.height)
                 .environment(\.hudStore, store)
         }
-        .id(mode.id)
     }
 }
 
@@ -96,6 +107,8 @@ struct ModeSwitcherMenu: View {
             Button("Next view  ⌘]") { store.stepMode(by: 1) }
             Button("Previous view  ⌘[") { store.stepMode(by: -1) }
             Button("View Gallery…") { AppDelegate.shared?.showGallery() }
+            Divider()
+            AttractMenuItems()
             Divider()
             Picker("Window size", selection: $store.settings.hudSizePreset) {
                 ForEach(HUDSizePreset.allCases) { Text($0.label).tag($0) }
