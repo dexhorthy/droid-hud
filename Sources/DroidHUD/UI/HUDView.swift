@@ -194,12 +194,14 @@ struct HUDHeader: View {
                     .foregroundStyle(colors.secondary)
                     .help("Hide HUD (\(store.settings.hudHotkey.display))")
             }
-            HStack(spacing: 14) {
-                counter(stats.needsInput, "need you", .needsInput, colors)
-                counter(stats.running, "running", .running, colors)
-                counter(stats.queued, "queued", .queued, colors)
-                counter(stats.idle, "idle", .idle, colors)
-                Spacer()
+            // Counters stay on one line: full labels, then short ones, then a status dot and the number.
+            HStack(spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    counters(stats, colors, labels: .full)
+                    counters(stats, colors, labels: .short)
+                    counters(stats, colors, labels: .none)
+                }
+                Spacer(minLength: 0)
             }
             StateMixBar(snapshot: store.snapshot)
                 .accessibilityElement()
@@ -237,19 +239,41 @@ struct HUDHeader: View {
         .foregroundStyle(colors.secondary)
     }
 
-    private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors) -> some View {
+    enum CounterLabels { case full, short, none }
+
+    private func counters(_ stats: HUDStats, _ colors: ThemeColors, labels: CounterLabels) -> some View {
+        let items: [(Int, String, String, DroidState)] = [
+            (stats.needsInput, "need you", "need", .needsInput),
+            (stats.running, "running", "run", .running),
+            (stats.queued, "queued", "queue", .queued),
+            (stats.idle, "idle", "idle", .idle),
+        ]
+        return HStack(spacing: labels == .full ? 14 : 10) {
+            ForEach(items, id: \.1) { n, full, short, state in
+                counter(n, full, state, colors, shown: labels == .full ? full : (labels == .short ? short : nil))
+            }
+        }
+        .fixedSize()
+    }
+
+    private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors, shown: String?) -> some View {
         Button {
             store.filterText = n > 0 && store.filterText.isEmpty ? state.filterQuery : ""
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+            HStack(alignment: shown == nil ? .center : .firstTextBaseline, spacing: 5) {
+                if shown == nil { StatusRing(state: state, size: 6) }
                 // Only "need you" takes the accent; the other counts stay ink so orange keeps one meaning.
                 Text("\(n)")
                     .font(colors.font(size: 20, weight: .light))
                     .monospacedDigit()
                     .foregroundStyle(state == .needsInput && n > 0 ? colors.state(state) : (n > 0 ? colors.text : colors.tertiary))
                     .contentTransition(.numericText())
-                Text(label).hudLabel(colors, size: 9).foregroundStyle(colors.tertiary).fixedSize()
+                if let shown {
+                    Text(shown).hudLabel(colors, size: 9).foregroundStyle(colors.tertiary).lineLimit(1)
+                }
             }
+            .lineLimit(1)
+            .fixedSize()
         }
         .buttonStyle(.plain)
         .help("Filter to \(label)")
