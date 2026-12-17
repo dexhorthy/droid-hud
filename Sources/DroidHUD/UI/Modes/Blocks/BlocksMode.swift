@@ -4,7 +4,7 @@ import SwiftUI
 enum BlocksMode {
     static let descriptor = ModeDescriptor(
         id: "blocks", name: "Blocks",
-        blurb: "Falling-blocks well: droids drop in as pieces sized by tokens, finished droids clear lines, needs-you pieces pile up in the danger zone.",
+        blurb: "Falling-blocks well: droids drop in as pieces sized by token use (or run time) against the rest of the fleet, finished droids clear lines, needs-you pieces pile up in the danger zone.",
         symbol: "square.grid.3x3.fill", category: .game, sizes: Set(HUDSizeClass.allCases),
         make: { AnyView(BlocksView(ctx: $0)) })
 }
@@ -325,11 +325,12 @@ struct BlocksWell: View {
 /// A piece on its own, for the next-piece preview.
 struct BlocksPieceView: View {
     let droid: ModeDroid
+    let kind: BlocksLayout.Kind
     let label: String
     let cell: CGFloat
 
     var body: some View {
-        let cells = BL.kind(droid).rotations[0]
+        let cells = kind.rotations[0]
         let w = CGFloat((cells.map(\.x).max() ?? 0) + 1), h = CGFloat((cells.map(\.y).max() ?? 0) + 1)
         Canvas { g, _ in
             BlocksPainter.draw(g, cells: cells,
@@ -378,7 +379,7 @@ struct BlocksNext: View {
         return VStack(alignment: .leading, spacing: mini ? 2 : DS.space(1)) {
             Text("Next").dsLabel(DS.textFaint, size: 9)
             HStack(alignment: .center, spacing: DS.space(1)) {
-                BlocksPieceView(droid: d, label: labels[i], cell: mini ? 9 : 18)
+                BlocksPieceView(droid: d, kind: BL.kinds(ctx.droids)[i], label: labels[i], cell: mini ? 9 : 18)
                 if queued > 1 {
                     Text("+\(queued - 1)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
                 }

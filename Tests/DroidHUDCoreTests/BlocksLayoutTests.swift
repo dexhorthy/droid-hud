@@ -8,11 +8,34 @@ final class BlocksLayoutTests: XCTestCase {
 
     private func allPieces(_ w: BlocksLayout.Well) -> [BlocksLayout.Piece] { w.stack + w.danger }
 
-    func testTokensPickPieceSize() {
-        XCTAssertEqual(BlocksLayout.kind(droid("a", .working)).cellCount, 2)
-        XCTAssertEqual(BlocksLayout.kind(droid("a", .working, tokens: 100_000)).cellCount, 3)
-        XCTAssertTrue([.o, .t, .s, .z].contains(BlocksLayout.kind(droid("a", .working, tokens: 200_000))))
-        XCTAssertTrue([.i, .j, .l].contains(BlocksLayout.kind(droid("a", .working, tokens: 900_000))))
+    func testTokenRankPicksPieceSize() {
+        let ds = [40_000, 10_000, 30_000, 20_000].enumerated().map { droid("d\($0)", .working, tokens: $1) }
+        let k = BlocksLayout.kinds(ds)
+        XCTAssertEqual(k.map(\.cellCount), [4, 2, 4, 3])
+        XCTAssertTrue([.i, .j, .l].contains(k[0]), "heaviest gets a long piece")
+        XCTAssertTrue([.o, .t, .s, .z].contains(k[2]))
+    }
+
+    func testRunTimeRanksDroidsWithoutTokens() {
+        let ds = [droid("new", .working, started: 400), droid("old", .working, started: 100),
+                  droid("mid", .working, started: 200), droid("mid2", .working, started: 300)]
+        let k = BlocksLayout.kinds(ds)
+        XCTAssertEqual(k[0], .d2, "newest is a domino")
+        XCTAssertTrue([.i, .j, .l].contains(k[1]), "oldest is a long piece")
+    }
+
+    func testLightFleetStillShowsEverySize() {
+        let ds = (0..<12).map { droid("d\($0)", .working, tokens: 5_000 + $0 * 1_000) }
+        XCTAssertEqual(Set(BlocksLayout.kinds(ds).map(\.cellCount)), [2, 3, 4])
+        XCTAssertTrue(BlocksLayout.kinds(ds).contains { [.i, .j, .l].contains($0) })
+    }
+
+    func testLoneOrTiedDroidsSitInTheMiddleAndDoneDroidsDontRank() {
+        XCTAssertTrue([.o, .t, .s, .z].contains(BlocksLayout.kinds([droid("a", .working)])[0]))
+        let tied = BlocksLayout.kinds([droid("a", .working, tokens: 9), droid("b", .working, tokens: 9)])
+        XCTAssertEqual(tied.map(\.cellCount), [4, 4])
+        let k = BlocksLayout.kinds([droid("a", .working, tokens: 9), droid("b", .done, tokens: 9_000_000)])
+        XCTAssertTrue([.o, .t, .s, .z].contains(k[0]))
     }
 
     func testTetrominoShapes() {
@@ -48,7 +71,7 @@ final class BlocksLayoutTests: XCTestCase {
         let w = BlocksLayout.build(ds, cols: 10, rows: 20)
         XCTAssertEqual(w.danger.map(\.droid), [0])
         XCTAssertEqual(w.danger.first?.maxY, 19, "needs-you pieces sit against the top")
-        XCTAssertEqual(w.dangerRows, 1)
+        XCTAssertEqual(w.dangerRows, w.danger.first?.height, "danger zone is as tall as its pieces")
         XCTAssertEqual(w.lines, 1)
         XCTAssertEqual(w.next, [2])
         XCTAssertEqual(Set(w.stack.map(\.droid)), [3, 4, 5])
