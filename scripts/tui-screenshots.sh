@@ -41,3 +41,4 @@ shot tui-themes     140 40 tron          t j
 shot tui-filter     140 40 amber         / i s : r u n n i n g
 shot tui-help       120 36 factory       '?'
 shot tui-compact    100 30 midnight
+shot tui-search     140 40 factory       f c h e c k o u t Enter
