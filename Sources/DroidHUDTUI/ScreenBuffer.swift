@@ -72,9 +72,27 @@ public struct Rect: Hashable, Sendable, CustomStringConvertible {
     public var description: String { "(\(x),\(y) \(width)×\(height))" }
 }
 
+/// What a mouse click at some cell means.
+public enum HitTarget: Hashable, Sendable {
+    case pane(TopPane)
+    case row(TopPane, String)
+}
+
+public struct HitRegion: Hashable, Sendable {
+    public var rect: Rect
+    public var target: HitTarget
+}
+
 /// An off-screen grid of styled cells. Panes draw into it; the terminal gets only the rows
 /// that changed since the last frame.
 public struct ScreenBuffer: Hashable, Sendable {
+    /// Clickable areas, in drawing order; later (more specific) ones win.
+    public var hits: [HitRegion] = []
+
+    public func hit(x: Int, y: Int) -> HitTarget? {
+        hits.last { $0.rect.x <= x && x < $0.rect.maxX && $0.rect.y <= y && y < $0.rect.maxY }?.target
+    }
+
     public let width: Int
     public let height: Int
     public private(set) var cells: [Cell]

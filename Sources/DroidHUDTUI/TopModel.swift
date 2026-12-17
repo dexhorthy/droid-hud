@@ -277,6 +277,26 @@ public struct TopModel: Sendable {
         }
     }
 
+    /// A click or wheel turn over `target` (from the frame on screen). Clicking a row focuses
+    /// and selects it; clicking the selected row again acts like Enter. Modals ignore the mouse.
+    public mutating func handleMouse(_ m: Mouse, target: HitTarget?, now: Date = Date()) -> [TopEffect] {
+        if let t = toast, t.expires <= now { toast = nil }
+        guard case .normal = mode, let target else { return [] }
+        let pane: TopPane
+        switch target { case .pane(let p), .row(let p, _): pane = p }
+        switch m.action {
+        case .wheelUp, .wheelDown:
+            focus = pane
+            move(m.action == .wheelUp ? -3 : 3, now: now)
+        case .press where m.button == 0:
+            if case .row(_, let id) = target, focus == pane, selection[pane] == id { return handleNormal(.enter, now: now) }
+            focus = pane
+            if case .row(_, let id) = target { selection[pane] = id }
+        default: break
+        }
+        return []
+    }
+
     mutating func move(_ delta: Int, now: Date) {
         let ids = self.ids(for: focus, now: now)
         selection[focus] = ListNavigation.move(in: ids, from: selection[focus], by: delta)

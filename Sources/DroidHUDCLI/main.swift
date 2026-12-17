@@ -52,6 +52,7 @@ OPTIONS
   --theme NAME      top: a theme id such as factory, midnight, phosphor, tron or paper (t lists them all)
   --color MODE      top: truecolor, 256 or none (default: detected from the terminal)
   --bell            top: ring the terminal bell when a droid starts waiting on you
+  --no-mouse        top: leave the mouse to the terminal (clicks and the wheel select rows by default)
   --once            top: print one frame and exit (works in pipes and CI)
   --size WxH        top --once: frame size (default: the terminal's, or 120x40)
 
@@ -73,6 +74,7 @@ struct Options {
     var colorMode: ColorMode?
     var noColor = ProcessInfo.processInfo.environment["NO_COLOR"] != nil
     var bell = false
+    var mouse = true
     var once = false
     var size: (width: Int, height: Int)?
     var positional: [String] = []
@@ -87,6 +89,7 @@ func parse(_ args: [String]) -> Options {
         case "--demo": o.demo = true
         case "--no-color": o.color = false; o.noColor = true
         case "--bell": o.bell = true
+        case "--no-mouse": o.mouse = false
         case "--once": o.once = true
         case "--size":
             i += 1
@@ -367,6 +370,7 @@ func runMain() async {
                                                remindAfter: o.remindMinutes.map { $0 * 60 })
             topts.demo = o.demo
             topts.bell = o.bell
+            topts.mouse = o.mouse
             if o.once {
                 let tty = isatty(STDOUT_FILENO) != 0
                 topts.colorMode = o.noColor ? .none : (o.colorMode ?? (tty ? ColorMode.detect(ProcessInfo.processInfo.environment) : .none))

@@ -5,7 +5,18 @@ public enum Key: Hashable, Sendable {
     case ctrl(Character)
     case enter, escape, tab, backTab, backspace, delete
     case up, down, left, right, home, end, pageUp, pageDown
+    case mouse(Mouse)
     case unknown
+}
+
+/// A mouse report (SGR 1006 encoding), with 0-based cell coordinates.
+public struct Mouse: Hashable, Sendable {
+    public enum Action: Hashable, Sendable { case press, release, wheelUp, wheelDown, other }
+    public var action: Action
+    public var button: Int
+    public var x: Int
+    public var y: Int
+    public init(_ action: Action, button: Int = 0, x: Int, y: Int) { self.action = action; self.button = button; self.x = x; self.y = y }
 }
 
 /// Turns raw terminal bytes into keys. Holds on to a partial escape sequence or UTF-8
@@ -65,6 +76,7 @@ public struct KeyParser: Sendable {
             let x = b[i]
             if x >= 0x40 && x <= 0x7E {
                 let params = String(decoding: b[2..<i], as: UTF8.self)
+                if params.hasPrefix("<"), x == 0x4D || x == 0x6D { return (Self.mouse(params.dropFirst(), release: x == 0x6D), i + 1) }
                 let key: Key
                 switch x {
                 case 0x41: key = .up
@@ -88,8 +100,20 @@ public struct KeyParser: Sendable {
                 return (key, i + 1)
             }
             i += 1
-            if i > 16 { return (.unknown, i) }
+            if i > 32 { return (.unknown, i) }
         }
         return nil
+    }
+
+    /// `ESC [ < b ; x ; y M` (press) or `m` (release); x and y are 1-based on the wire.
+    static func mouse(_ params: Substring, release: Bool) -> Key {
+        let n = params.split(separator: ";").compactMap { Int($0) }
+        guard n.count == 3 else { return .unknown }
+        let b = n[0], x = n[1] - 1, y = n[2] - 1
+        let action: Mouse.Action
+        if b & 64 != 0 { action = b & 1 == 0 ? .wheelUp : .wheelDown }
+        else if b & 32 != 0 { action = .other }
+        else { action = release ? .release : .press }
+        return .mouse(Mouse(action, button: b & 3, x: x, y: y))
     }
 }

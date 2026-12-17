@@ -11,6 +11,8 @@ public struct TopOptions: Sendable {
     public var demo = false
     /// Ring the terminal bell when a droid starts waiting on you.
     public var bell = false
+    /// Report clicks and the wheel (SGR mouse mode). Shift-drag still selects text in most terminals.
+    public var mouse = true
     public init() {}
 }
 
@@ -60,7 +62,7 @@ public final class TopApp {
         model.stallAfter = options.thresholds.stallAfter ?? 20 * 60
         await engine.setThresholds(options.thresholds)
 
-        terminal.enter()
+        terminal.enter(mouse: options.mouse)
         defer { terminal.leave() }
 
         let poller = Task { [engine, inbox, options] in
@@ -100,7 +102,13 @@ public final class TopApp {
             for key in keys {
                 dirty = true
                 if key == .ctrl("l") { previous = nil; continue }
-                for effect in model.handle(key, now: now) {
+                let effects: [TopEffect]
+                if case .mouse(let m) = key {
+                    effects = model.handleMouse(m, target: previous?.hit(x: m.x, y: m.y), now: now)
+                } else {
+                    effects = model.handle(key, now: now)
+                }
+                for effect in effects {
                     switch effect {
                     case .quit: break loop
                     case .refresh: inbox.requestRefresh()

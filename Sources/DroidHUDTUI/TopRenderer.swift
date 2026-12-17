@@ -154,6 +154,7 @@ public struct TopRenderer {
 
     func drawNeeds(_ buf: inout ScreenBuffer, _ r: Rect, _ queue: [DroidSession]) {
         let focused = model.focus == .needs
+        buf.hits.append(HitRegion(rect: r, target: .pane(.needs)))
         let inner = panel(&buf, r, title: TopPane.needs.title, count: queue.count, focused: focused,
                           right: queue.isEmpty ? [] : [Span("n next · ⏎ answer", ink(p.dim))],
                           titleColor: queue.isEmpty ? nil : p.needs)
@@ -180,6 +181,7 @@ public struct TopRenderer {
             let y = inner.y + (i - offset) * perItem
             let isSel = focused && i == selIndex
             let rowRect = Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem)
+            buf.hits.append(HitRegion(rect: rowRect, target: .row(.needs, s.id)))
             if isSel { buf.fill(rowRect, style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let kind = s.attention?.kind == .askUser || s.elicitations.first?.kind == .askUser ? "QUESTION" : "PERMISSION"
@@ -249,6 +251,7 @@ public struct TopRenderer {
         var right: [Span] = [Span("sort: \(model.sort.rawValue)", ink(p.dim))]
         if !model.filter.isEmpty { right = [Span("/ " + TextWidth.truncate(model.filter, 24), ink(p.accent, bold: true)), Span("  ", ink(p.dim))] + right }
         if !model.showIdle { right.insert(Span("idle hidden  ", ink(p.dim)), at: 0) }
+        buf.hits.append(HitRegion(rect: r, target: .pane(.droids)))
         let inner = panel(&buf, r, title: TopPane.droids.title, count: count, focused: focused, right: right)
         guard inner.height > 1 else { return }
         let c = columns(inner.width)
@@ -286,6 +289,7 @@ public struct TopRenderer {
                 buf.put(spans, x: inner.x, y: y, maxWidth: inner.width)
             case .session(let s, let depth):
                 let isSel = focused && i == selIndex
+                buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), target: .row(.droids, s.id)))
                 if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), style: selected(text)) }
                 func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
                 let stalled = s.isStalled(now: now, after: model.stallAfter)
@@ -334,6 +338,7 @@ public struct TopRenderer {
     func drawWorkstreams(_ buf: inout ScreenBuffer, _ r: Rect) {
         let focused = model.focus == .workstreams
         let list = model.snapshot.workstreams
+        buf.hits.append(HitRegion(rect: r, target: .pane(.workstreams)))
         let inner = panel(&buf, r, title: TopPane.workstreams.title, count: list.count, focused: focused,
                           right: list.isEmpty ? [] : [Span("⏎ filter", ink(p.dim))])
         guard inner.height > 0 else { return }
@@ -345,6 +350,7 @@ public struct TopRenderer {
         for (i, ws) in list.enumerated().dropFirst(offset).prefix(visible) {
             let y = inner.y + (i - offset) * perItem
             let isSel = focused && i == selIndex
+            buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem), target: .row(.workstreams, ws.id)))
             if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem), style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let prog = model.snapshot.progress(of: ws)
@@ -385,6 +391,7 @@ public struct TopRenderer {
 
     func drawEvents(_ buf: inout ScreenBuffer, _ r: Rect) {
         let focused = model.focus == .events
+        buf.hits.append(HitRegion(rect: r, target: .pane(.events)))
         let inner = panel(&buf, r, title: TopPane.events.title, count: nil, focused: focused)
         guard inner.height > 0 else { return }
         let list = model.events
@@ -394,6 +401,7 @@ public struct TopRenderer {
         for (i, e) in list.enumerated().dropFirst(offset).prefix(inner.height) {
             let y = inner.y + i - offset
             let isSel = focused && i == selIndex
+            buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), target: .row(.events, e.id.uuidString)))
             if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let time = String(Self.clockFormatter.string(from: e.date).prefix(5))
@@ -749,7 +757,8 @@ public struct TopRenderer {
 
     static let helpSections: [(String, [(String, String)])] = [
         ("Move", [("j k ↑ ↓", "select"), ("g G", "first / last"), ("PgUp PgDn", "page"), ("Tab ⇧Tab h l", "switch pane"),
-                  ("1 2 3 4", "needs / droids / workstreams / events"), ("n", "next droid waiting on you"), ("z", "zoom pane")]),
+                  ("1 2 3 4", "needs / droids / workstreams / events"), ("n", "next droid waiting on you"), ("z", "zoom pane"),
+                  ("click wheel", "select · click again to open · scroll")]),
         ("Act", [("⏎", "answer prompt · details · filter to workstream"), ("a", "allow once (asks first)"), ("d", "deny or dismiss (asks first)"),
                  ("r", "reply to the droid (asks first)"), ("i", "interrupt (asks first)"), ("v", "details and recent messages"), ("o", "open in Factory")]),
         ("View", [("/", "filter: is:running repo:web ws:… -is:idle"), ("s", "sort"), ("w", "group by workstream"), (".", "show or hide idle"),

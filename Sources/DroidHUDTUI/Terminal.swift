@@ -16,7 +16,7 @@ public final class Terminal {
 
     public static var isInteractive: Bool { isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0 }
 
-    public func enter() {
+    public func enter(mouse: Bool = false) {
         guard !active else { return }
         tcgetattr(input, &original)
         var raw = original
@@ -26,7 +26,7 @@ public final class Terminal {
         active = true
         Terminal.saved = original
         atexit { Terminal.restoreSaved() }
-        write("\u{1B}[22;0t\u{1B}[?1049h\u{1B}[?25l\u{1B}[?7l\u{1B}[H\u{1B}[2J")
+        write("\u{1B}[22;0t\u{1B}[?1049h\u{1B}[?25l\u{1B}[?7l\u{1B}[H\u{1B}[2J" + (mouse ? "\u{1B}[?1000h\u{1B}[?1006h" : ""))
     }
 
     public func leave() {
@@ -39,7 +39,7 @@ public final class Terminal {
 
     /// Leaves the alternate screen and restores the window title saved on entry (xterm's title
     /// stack; terminals without one ignore it).
-    static let resetSequence = "\u{1B}[0m\u{1B}[?7h\u{1B}[?25h\u{1B}[?1049l\u{1B}[23;0t"
+    static let resetSequence = "\u{1B}[?1006l\u{1B}[?1000l\u{1B}[0m\u{1B}[?7h\u{1B}[?25h\u{1B}[?1049l\u{1B}[23;0t"
 
     nonisolated(unsafe) static var saved: termios?
     static func restoreSaved() {
