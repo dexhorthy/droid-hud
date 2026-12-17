@@ -15,37 +15,66 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertNil(contact("c", ago: nil).age(at: now))
     }
 
-    func testScaleFitsLadderAndIsMonotonic() {
-        XCTAssertEqual(RadarScale(fitting: []).maxAge, 5 * 60)
-        XCTAssertEqual(RadarScale(fitting: [30, 400]).maxAge, 15 * 60)
-        XCTAssertEqual(RadarScale(fitting: [18_000.0]).maxAge, 6 * 3600)
-        XCTAssertEqual(RadarScale(fitting: [2_592_000.0]).maxAge, 7 * 86_400)
+    func testScaleAutoRangesToTheFleetAndIsMonotonic() {
+        // Hub edge snaps down from the freshest age (never under 5s); rim snaps up to the stalest.
+        XCTAssertEqual(RadarScale(fitting: [2, 400]).minAge, 5)
+        XCTAssertEqual(RadarScale(fitting: [2, 400]).maxAge, 15 * 60)
+        XCTAssertEqual(RadarScale(fitting: [40, 18_000]).minAge, 30)
+        XCTAssertEqual(RadarScale(fitting: [40, 18_000]).maxAge, 6 * 3600)
+        XCTAssertEqual(RadarScale(fitting: [7_200, 9_000]).minAge, 2 * 3600)
+        XCTAssertGreaterThanOrEqual(RadarScale(fitting: [7_200, 9_000]).maxAge, 4 * 2 * 3600)
+        XCTAssertEqual(RadarScale(fitting: [2_592_000.0]).maxAge, 30 * 86_400)
+        XCTAssertEqual(RadarScale(fitting: []).minAge, 5)
 
-        let s = RadarScale(maxAge: 3600)
+        let s = RadarScale(minAge: 5, maxAge: 3600)
         XCTAssertEqual(s.fraction(forAge: 0), RadarScale.innerFraction, accuracy: 1e-9)
+        XCTAssertEqual(s.fraction(forAge: 5), RadarScale.innerFraction, accuracy: 1e-9)
         XCTAssertEqual(s.fraction(forAge: 3600), 1, accuracy: 1e-9)
         XCTAssertEqual(s.fraction(forAge: 99_999), 1, accuracy: 1e-9)
         XCTAssertEqual(s.fraction(forAge: nil), 1)
         var last = -1.0
-        for a in stride(from: 0.0, through: 3600, by: 30) {
+        for a in stride(from: 5.0, through: 3600, by: 30) {
             let f = s.fraction(forAge: a)
             XCTAssertGreaterThan(f, last)
             last = f
         }
         // Log scale: the first minute gets far more room than the last one.
-        XCTAssertGreaterThan(s.fraction(forAge: 60) - s.fraction(forAge: 0),
+        XCTAssertGreaterThan(s.fraction(forAge: 60) - s.fraction(forAge: 5),
                              (s.fraction(forAge: 3600) - s.fraction(forAge: 3540)) * 5)
     }
 
+    func testRealFleetWorkingDroidsSpreadOverTheInnerThird() {
+        let fleet = ModeDroid.realFleet()
+        let contacts = fleet.map { RadarContact(id: $0.id, group: $0.workstream, lastActivity: $0.lastActivity, startedAt: $0.startedAt) }
+        let pic = RadarLayout.picture(contacts, now: ModeDroid.demoNow)
+        let working = Set(fleet.filter { $0.status == .working }.map(\.id))
+        let ranges = pic.plots.filter { working.contains($0.id) }.map(\.range)
+        XCTAssertGreaterThan(ranges.count, 5)
+        XCTAssertGreaterThanOrEqual(ranges.max()! - ranges.min()!, 0.25)
+        // Idle droids keep the outer rings.
+        let idle = pic.plots.filter { !working.contains($0.id) }.map(\.range)
+        XCTAssertGreaterThan(idle.min()!, ranges.max()!)
+    }
+
+    func testRangeBlendEasesBetweenScales() {
+        let a = RadarScale(minAge: 5, maxAge: 3600), b = RadarScale(minAge: 30, maxAge: 86_400)
+        XCTAssertEqual(RadarScale.blend(a, b, t: 0), a)
+        XCTAssertEqual(RadarScale.blend(a, b, t: 1).maxAge, b.maxAge, accuracy: 1e-6)
+        let mid = RadarScale.blend(a, b, t: 0.5)
+        XCTAssertGreaterThan(mid.maxAge, a.maxAge); XCTAssertLessThan(mid.maxAge, b.maxAge)
+        XCTAssertEqual(RadarScale.blend(a, b, t: 5).minAge, b.minAge, accuracy: 1e-6)
+    }
+
     func testRingsAreOrderedSpacedAndEndAtRim() {
-        for maxAge in RadarScale.ladder {
-            let s = RadarScale(maxAge: maxAge)
+        for (lo, hi) in [(5.0, 60.0), (5, 300), (5, 900), (5, 3600), (10, 6 * 3600), (5, 86_400), (60, 7 * 86_400), (3600, 30 * 86_400)] {
+            let s = RadarScale(minAge: lo, maxAge: hi)
             let rings = s.rings
-            XCTAssertEqual(rings.last, maxAge)
-            XCTAssertGreaterThanOrEqual(rings.count, 2, "\(maxAge)")
+            XCTAssertEqual(rings.last, hi)
             let fr = rings.map { s.fraction(forAge: $0) }
             for (a, b) in zip(fr, fr.dropFirst()) { XCTAssertGreaterThan(b - a, 0.14 - 1e-9) }
+            for f in fr { XCTAssertGreaterThan(f, RadarScale.innerFraction + 0.1 - 1e-9) }
         }
+        XCTAssertGreaterThanOrEqual(RadarScale(minAge: 5, maxAge: 86_400).rings.count, 3)
     }
 
     func testLabels() {
@@ -63,13 +92,21 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertGreaterThan(RadarScale.ink(range: 0.4), RadarScale.ink(range: 0.8))
     }
 
-    func testFreshWorkSpreadsOffTheHub() {
-        // A busy fleet's working droids are seconds to minutes old; they must not pile on the hub.
-        let s = RadarScale(maxAge: 24 * 3600)
-        XCTAssertGreaterThan(s.fraction(forAge: 60) - s.fraction(forAge: 0), 0.12)
-        XCTAssertGreaterThan(s.fraction(forAge: 5 * 60) - s.fraction(forAge: 60), 0.08)
+    func testLabelsStayWithinReachOfTheirBlipOrDrop() {
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let c = CGPoint(x: 150, y: 150)
+        let a = RadarLabelRequest(id: "a", anchor: CGPoint(x: 200, y: 150), size: CGSize(width: 60, height: 14), outwardRight: true)
+        // A blocker right beside the blip: the only free spots are far away, so the label drops.
+        let blocked = [CGRect(x: 200, y: 100, width: 100, height: 100)]
+        XCTAssertTrue(RadarLayout.placeLabels([a], reserved: blocked, obstacles: [], bounds: bounds, center: c, hubRadius: 10,
+                                              radialSteps: 4, maxDistance: 24).isEmpty)
+        let placed = RadarLayout.placeLabels([a], reserved: [], obstacles: [], bounds: bounds, center: c, hubRadius: 10,
+                                             radialSteps: 1, maxDistance: 24)
+        XCTAssertEqual(placed.count, 1)
+        let near = RadarLayout.nearestPoint(on: placed[0].rect, to: a.anchor)
+        XCTAssertLessThanOrEqual(hypot(near.x - a.anchor.x, near.y - a.anchor.y), 24)
+        XCTAssertFalse(placed[0].leader)
     }
-
     func testEmptyAndSingle() {
         XCTAssertTrue(RadarLayout.picture([], now: now).plots.isEmpty)
         let one = RadarLayout.picture([contact("a", ago: 10)], now: now)
@@ -239,18 +276,6 @@ final class RadarLayoutTests: XCTestCase {
         XCTAssertEqual(RadarLayout.labelled(plots, needsYou: ["e"], errors: ["a", "e"], nearest: 1), ["e", "a", "b"])
     }
 
-    func testRecentListsNeedsYouThenErrorsThenFreshestAndSkipsTheCallout() {
-        func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
-            ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })
-        }
-        let droids = [d("old", .idle, ago: 9000), d("fresh", .working, ago: 5), d("mid", .done, ago: 300),
-                      d("w1", .waiting, ago: 60), d("w2", .waiting, ago: 600), d("err", .error, ago: 4000),
-                      d("unknown", .working, ago: nil)]
-        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: "w2", limit: 5), ["w1", "err", "fresh", "mid", "old"])
-        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 2), ["w2", "w1"])
-        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 0), [])
-        XCTAssertEqual(RadarLayout.recent(droids, now: now, excluding: nil, limit: 99).last, "unknown")
-    }
     func testCalloutPrefersLongestWaitThenLatestFinishThenLatest() {
         func d(_ id: String, _ s: ModeStatus, ago: TimeInterval?) -> ModeDroid {
             ModeDroid(id: id, title: id, status: s, lastActivity: ago.map { now.addingTimeInterval(-$0) })

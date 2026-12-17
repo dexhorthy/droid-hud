@@ -22,53 +22,76 @@ public struct RadarContact: Equatable {
     }
 }
 
-/// Logarithmic range scale: fresh activity sits near the centre, stale contacts drift out.
+/// Auto-ranging log scale, like a scope's AUTO: the hub edge is the freshest age on screen and the
+/// rim the stalest, each snapped to a round value so the rings keep stable labels between changes.
 public struct RadarScale: Equatable {
-    /// Range settings the scope can switch between, in seconds.
-    public static let ladder: [TimeInterval] = [5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 7 * 86_400]
+    /// Ages under this share the hub edge; a just-active droid is never further in than 5s.
+    public static let floor: TimeInterval = 5
+    /// Round values the hub edge snaps down to.
+    static let lowSteps: [TimeInterval] = [5, 10, 15, 30, 60, 2 * 60, 5 * 60, 10 * 60, 15 * 60, 30 * 60, 3600,
+                                           2 * 3600, 6 * 3600, 86_400]
+    /// Round values the rim snaps up to.
+    static let highSteps: [TimeInterval] = [60, 5 * 60, 15 * 60, 30 * 60, 3600, 3 * 3600, 6 * 3600, 12 * 3600,
+                                            86_400, 3 * 86_400, 7 * 86_400, 14 * 86_400, 30 * 86_400]
     /// Candidate ring distances; the scale shows the ones inside its range.
-    static let ringCandidates: [TimeInterval] = [60, 5 * 60, 15 * 60, 3600, 6 * 3600, 24 * 3600, 3 * 86_400, 7 * 86_400]
-    /// Knee of the log curve: ages well under this are spread almost linearly. Kept short so a
-    /// busy fleet's working droids (seconds to a few minutes old) spread out instead of piling on the hub.
-    static let knee: TimeInterval = 15
+    static let ringCandidates: [TimeInterval] = [15, 60, 5 * 60, 15 * 60, 3600, 3 * 3600, 6 * 3600, 86_400,
+                                                 3 * 86_400, 7 * 86_400, 14 * 86_400]
+    /// Below 1 the log curve is opened up near the hub, so a busy fleet's working droids, seconds to a
+    /// few minutes apart, spread over the inner third instead of sharing one ring.
+    static let gamma = 0.75
     /// Fraction of the radius kept clear around the centre so fresh blips never sit on the hub.
     public static let innerFraction = 0.12
     /// Ink at the rim relative to the hub; stale contacts recede but stay visible.
     public static let rimInk = 0.5
 
+    /// Age at the hub edge.
+    public let minAge: TimeInterval
+    /// Age at the rim.
     public let maxAge: TimeInterval
 
-    public init(maxAge: TimeInterval) {
-        self.maxAge = max(maxAge, 1)
+    public init(minAge: TimeInterval = RadarScale.floor, maxAge: TimeInterval) {
+        let lo = max(minAge, 1)
+        self.minAge = lo
+        self.maxAge = max(maxAge, lo * 2)
     }
 
-    /// The smallest ladder step that holds every known age (the oldest step if none fits).
+    /// Fitted to these ages: hub edge at the freshest (floored at `floor`), rim at the stalest.
     public init(fitting ages: [TimeInterval]) {
-        let oldest = ages.max() ?? 0
-        self.init(maxAge: Self.ladder.first { $0 >= oldest } ?? Self.ladder[Self.ladder.count - 1])
+        let freshest = max(ages.min() ?? Self.floor, Self.floor)
+        let lo = Self.lowSteps.last { $0 <= freshest } ?? Self.floor
+        let stalest = ages.max() ?? 0
+        let hi = Self.highSteps.first { $0 >= stalest && $0 >= lo * 4 } ?? Self.highSteps[Self.highSteps.count - 1]
+        self.init(minAge: lo, maxAge: max(hi, lo * 4))
     }
 
     /// 0 at the centre to 1 at the rim. Unknown or out-of-range ages sit on the rim.
     public func fraction(forAge age: TimeInterval?) -> Double {
         guard let age else { return 1 }
-        let a = min(max(age, 0), maxAge)
-        let f = log1p(a / Self.knee) / log1p(maxAge / Self.knee)
-        return Self.innerFraction + (1 - Self.innerFraction) * f
+        let a = min(max(age, minAge), maxAge)
+        let t = log(a / minAge) / log(maxAge / minAge)
+        return Self.innerFraction + (1 - Self.innerFraction) * pow(t, Self.gamma)
     }
 
     /// Range rings, innermost first, always ending with the rim itself.
     public var rings: [TimeInterval] {
-        var r = Self.ringCandidates.filter { $0 < maxAge * 0.99 && fraction(forAge: $0) > Self.innerFraction + 0.12 }
-        // Drop rings that would sit too close to their neighbour to label cleanly.
         var kept: [TimeInterval] = []
-        for t in r where kept.last.map({ fraction(forAge: t) - fraction(forAge: $0) > 0.14 }) ?? true {
-            kept.append(t)
+        // Drop rings too close to the hub or a neighbour to label cleanly.
+        for t in Self.ringCandidates where t < maxAge * 0.99 && fraction(forAge: t) > Self.innerFraction + 0.1 {
+            if kept.last.map({ fraction(forAge: t) - fraction(forAge: $0) > 0.14 }) ?? true { kept.append(t) }
         }
-        r = kept
-        if let last = r.last, fraction(forAge: maxAge) - fraction(forAge: last) < 0.14 { r.removeLast() }
-        return r + [maxAge]
+        if let last = kept.last, fraction(forAge: maxAge) - fraction(forAge: last) < 0.14 { kept.removeLast() }
+        return kept + [maxAge]
     }
 
+    /// Partway from `a` to `b` (`t` in 0...1), eased in log space so a range change glides.
+    public static func blend(_ a: RadarScale, _ b: RadarScale, t: Double) -> RadarScale {
+        let k = min(max(t, 0), 1)
+        if k <= 0 { return a }
+        if k >= 1 { return b }
+        let e = k * k * (3 - 2 * k)
+        func mix(_ x: Double, _ y: Double) -> Double { exp(log(x) + (log(y) - log(x)) * e) }
+        return RadarScale(minAge: mix(a.minAge, b.minAge), maxAge: mix(a.maxAge, b.maxAge))
+    }
     /// Opacity for a blip at `range`: 1 on the hub, falling linearly to `rimInk` at the rim.
     public static func ink(range: Double) -> Double {
         let t = min(max((range - innerFraction) / (1 - innerFraction), 0), 1)
@@ -235,25 +258,6 @@ public enum RadarLayout {
         return freshest(droids).map { ($0.id, .latest) }
     }
 
-    /// Droids for the recent list under or beside a roomy scope, in order: those that need you
-    /// (longest wait first), then errors, then the most recently active others. `excluding` drops
-    /// the droid the callout already shows.
-    public static func recent(_ droids: [ModeDroid], now: Date, excluding: String?, limit: Int) -> [String] {
-        guard limit > 0 else { return [] }
-        func age(_ d: ModeDroid) -> TimeInterval {
-            RadarContact(id: d.id, group: nil, lastActivity: d.lastActivity, startedAt: d.startedAt).age(at: now) ?? .infinity
-        }
-        let rank: (ModeDroid) -> Int = { $0.status == .waiting ? 0 : $0.status == .error ? 1 : 2 }
-        return droids.filter { $0.id != excluding }
-            .sorted { a, b in
-                let ra = rank(a), rb = rank(b)
-                if ra != rb { return ra < rb }
-                // Waiting droids: longest wait first. Everyone else: freshest first.
-                let (x, y) = ra == 0 ? (-age(a), -age(b)) : (age(a), age(b))
-                return x != y ? x < y : a.id < b.id
-            }
-            .prefix(limit).map(\.id)
-    }
     /// Places blip labels so each one starts at its blip and grows outward, away from the hub:
     /// to the right of blips on the right half and to the left of blips on the left half. When
     /// that spot is taken, the label tries a row above or below, then spots further out along
@@ -264,7 +268,8 @@ public enum RadarLayout {
     public static func placeLabels(_ requests: [RadarLabelRequest], reserved: [CGRect], obstacles: [CGPoint],
                                    bounds: CGRect, center: CGPoint, hubRadius: CGFloat,
                                    gap: CGFloat = 7, leaderAfter: CGFloat = 24,
-                                   radialStep: CGFloat = 16, radialSteps: Int = 4) -> [RadarLabelPlacement] {
+                                   radialStep: CGFloat = 16, radialSteps: Int = 4,
+                                   maxDistance: CGFloat = .infinity) -> [RadarLabelPlacement] {
         var taken = reserved
         var out: [RadarLabelPlacement] = []
         let hub = CGRect(x: center.x - hubRadius, y: center.y - hubRadius, width: hubRadius * 2, height: hubRadius * 2)
@@ -276,13 +281,15 @@ public enum RadarLayout {
             var candidates: [CGRect] = []
             for k in 0...max(0, radialSteps) {
                 let q = CGPoint(x: r.anchor.x + dir.x * CGFloat(k) * radialStep, y: r.anchor.y + dir.y * CGFloat(k) * radialStep)
-                for row in [0, -step, step] {
+                for row in [0, -step / 2, step / 2, -step, step] {
                     let x = r.outwardRight ? q.x + gap : q.x - gap - w
                     candidates.append(CGRect(x: x, y: q.y + row - h / 2, width: w, height: h))
                 }
             }
             let outward: (CGRect) -> Bool = { rect in
-                (r.outwardRight ? rect.minX >= center.x : rect.maxX <= center.x) && !rect.intersects(hub)
+                let near = nearestPoint(on: rect, to: r.anchor)
+                return (r.outwardRight ? rect.minX >= center.x : rect.maxX <= center.x) && !rect.intersects(hub)
+                    && hypot(near.x - r.anchor.x, near.y - r.anchor.y) <= maxDistance
             }
             let fits: (CGRect) -> Bool = { rect in
                 bounds.contains(rect) && outward(rect)
