@@ -132,6 +132,7 @@ struct OrbitsView: View {
         let arcPhase = ctx.reduceMotion ? 0.125
             : t.truncatingRemainder(dividingBy: DS.Motion.workingArcPeriod) / DS.Motion.workingArcPeriod
 
+        var labelRects: [CGRect] = []
         func planet(_ e: (body: OrbitsLayout.Body, pt: CGPoint, r: CGFloat, depth: Double)) {
             guard let d = byId[e.body.id] else { return }
             if ellipse.isEdgeOn && e.depth < 0 {
@@ -162,7 +163,12 @@ struct OrbitsView: View {
                 let s = res.measure(in: CGSize(width: 180, height: 12))
                 let leftSide = e.pt.x + e.r + 8 + s.width > ctx.size.width - 8
                 let x = leftSide ? e.pt.x - e.r - 8 - s.width : e.pt.x + e.r + 8
-                g.draw(res, in: CGRect(x: x, y: e.pt.y - s.height / 2, width: s.width, height: s.height))
+                let rect = CGRect(x: x, y: e.pt.y - s.height / 2, width: s.width, height: s.height)
+                // Crowded skies: drop a label rather than overprint another one; hover still names it.
+                if !labelRects.contains(where: { $0.insetBy(dx: -4, dy: -2).intersects(rect) }) {
+                    labelRects.append(rect)
+                    g.draw(res, in: rect)
+                }
             }
         }
         behind.forEach(planet)
@@ -176,11 +182,13 @@ struct OrbitsView: View {
 
     // MARK: Chrome
 
+    private var bodiesLabel: String { "\(ctx.droids.count) \(ctx.droids.count == 1 ? "BODY" : "BODIES")" }
+
     private var header: some View {
         HStack(spacing: 8) {
             Text("Orbits").dsLabel(p.text2)
             Spacer(minLength: 4)
-            Text(ctx.sizeClass == .compact || isColumn ? "\(ctx.droids.count) BODIES" : "RADIUS = AGE · \(ctx.droids.count) BODIES")
+            Text(ctx.sizeClass == .compact || isColumn ? bodiesLabel : "RADIUS = AGE · " + bodiesLabel)
                 .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
         }
         .padding(.horizontal, 12)
