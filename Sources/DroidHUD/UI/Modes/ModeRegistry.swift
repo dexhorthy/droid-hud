@@ -16,6 +16,7 @@ enum ModeRegistry {
         StackMode.descriptor,
         StarMapMode.descriptor,
         StripMode.descriptor,
+        TargetingMode.descriptor,
         TickerMode.descriptor,
         VersusMode.descriptor,
         ZenMode.descriptor,
