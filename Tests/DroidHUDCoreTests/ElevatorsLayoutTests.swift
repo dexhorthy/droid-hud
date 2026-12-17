@@ -24,6 +24,8 @@ final class ElevatorsLayoutTests: XCTestCase {
         let aged = ElevatorInput(id: "a", status: .working, startedAt: now.addingTimeInterval(-ElevatorLayout.fullClimb))
         XCTAssertEqual(ElevatorLayout.floor(aged, floors: f, now: now), 8)
         XCTAssertEqual(ElevatorLayout.floor(.init(id: "a", status: .idle), floors: f, now: now), 1)
+        let oldIdle = ElevatorInput(id: "a", status: .idle, startedAt: now.addingTimeInterval(-10 * ElevatorLayout.fullClimb))
+        XCTAssertEqual(ElevatorLayout.floor(oldIdle, floors: f, now: now), 1)
     }
 
     func testGroupsFoldIntoOtherPastTheLimit() {

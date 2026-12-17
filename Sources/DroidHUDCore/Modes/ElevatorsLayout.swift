@@ -106,7 +106,9 @@ public enum ElevatorLayout {
     }
 
     /// Lobby for droids that need you, top floor for finished ones; everyone else rides
-    /// floors 1 up to the one below the top by progress (or by age when progress is unknown).
+    /// floors 1 up to the one below the top by progress. Without a progress figure, working and
+    /// erroring droids climb by age, while idle ones park on floor 1 so old idle droids don't
+    /// read as nearly done.
     public static func floor(_ c: ElevatorInput, floors: Int, now: Date) -> Int {
         let top = max(0, floors - 1)
         switch c.status {
@@ -114,7 +116,8 @@ public enum ElevatorLayout {
         case .done: return top
         default:
             guard top >= 2 else { return min(1, top) }
-            let p = c.progress ?? c.startedAt.map { now.timeIntervalSince($0) / fullClimb } ?? 0
+            let byAge = c.status == .idle ? nil : c.startedAt.map { now.timeIntervalSince($0) / fullClimb }
+            let p = c.progress ?? byAge ?? 0
             return 1 + Int((max(0, min(1, p)) * Double(top - 2)).rounded())
         }
     }
