@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Pure maths for the Big Numbers view: a scoreboard wall of five figures
 /// (working, needs you, idle, errors, tokens today).
