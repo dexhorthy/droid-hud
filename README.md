@@ -51,6 +51,15 @@ Small, medium and large desktop widgets (who needs you, the droid you're watchin
 
 <img src="design/mockups/widgets-desktop.png" alt="Desktop widget and Control Center mockups" width="100%">
 
+### `droidhud top`, in your terminal
+
+The same fleet as a full-screen terminal dashboard on macOS or Linux: needs you, droids under their workstreams with credit burn sparklines, activity, credits and events. Answer, reply and interrupt from the keyboard. This one is a real screenshot of the CLI in demo mode.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/tui-top-light.png">
+  <img src="docs/images/tui-top-dark.png" alt="droidhud top: needs you, droids, workstreams, activity, credits and events panes on demo data" width="100%">
+</picture>
+
 ### Thirteen themes
 
 Factory Dark (the default) and Factory Light follow factory.ai's look: Geist, warm neutrals, hairlines, and orange only for droids that need you. Also Midnight Glass, Minimal Glass, Phosphor, CRT Holo, Grid, Amber Terminal, Synthwave, Paper, Daylight and two high-contrast themes. Every theme meets WCAG AA contrast, follows Reduce Motion, and can mark states with shapes as well as color.
@@ -143,12 +152,14 @@ droidhud digest                  # what happened today, ready for stand-up
 droidhud prs                     # pull requests your droids opened
 droidhud repos                   # droids, PRs and credits per repository
 droidhud status --json           # machine-readable output for scripts
+droidhud usage                   # plan usage windows and token analytics
+droidhud computers               # computers and their health
 droidhud doctor                  # check the key and API access
 droidhud update                  # is there a newer release?
 droidhud help
 ```
 
-From a checkout, use `swift run droidhud …`.
+From a checkout, use `swift run droidhud …`. Every command, option, filter and exit code is in the [CLI reference](docs/CLI.md).
 
 ### `droidhud top`
 

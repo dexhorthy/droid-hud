@@ -197,6 +197,13 @@ footer { border-top: 1px solid var(--line); padding: 28px clamp(20px, 5vw, 64px)
 footer p { margin: 4px 0; }
 footer a { color: var(--muted); }
 
+/* droidhud top */
+.tui img { width: 100%; height: auto; display: block; }
+[data-theme="dark"] .tui-light, [data-theme="light"] .tui-dark { display: none; }
+.keys { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 11px; }
+.keys li { display: inline-flex; align-items: center; gap: 6px; }
+.keys kbd { font: inherit; color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; background: var(--panel); }
+.keys li kbd:last-of-type { margin-right: 4px; }
 @media (max-width: 980px) {
   .hero, .cli, .pair { grid-template-columns: 1fr; }
   .hero-art { min-height: 640px; max-width: 420px; margin: 0 auto; width: 100%; }

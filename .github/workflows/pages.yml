@@ -9,7 +9,7 @@ on:
     paths:
       - "site/**"
       - "design/mockups/*.png"
-      - "docs/images/hero.png"
+      - "docs/images/**"
       - "Sources/DroidHUD/Resources/Fonts/**"
       - "scripts/build-site.sh"
       - ".github/workflows/pages.yml"
