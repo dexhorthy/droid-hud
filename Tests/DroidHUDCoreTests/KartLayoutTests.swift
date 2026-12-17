@@ -50,7 +50,10 @@ final class KartLayoutTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(abs(a.0 - b.0), 0.03 - 1e-9)
             }
         }
-        XCTAssertEqual(Set(placed.prefix(3).map(\.1)).count, 3)
+        // Leaders are placed in (t desc, id asc) order, so k0, k1 and k10 share the line in three lanes.
+        let leaders = ["k0", "k1", "k10"].compactMap { lanes[$0] }
+        XCTAssertEqual(Set(leaders.map(\.1)).count, 3)
+        XCTAssertEqual(leaders.map(\.0), [0.5, 0.5, 0.5])
     }
 
     func testCircuitIsClosedAndStartsAtBottomMiddle() {
