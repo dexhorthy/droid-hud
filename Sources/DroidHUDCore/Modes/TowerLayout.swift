@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Status as the Tower view understands it. Mirrors the HUD's `ModeStatus` raw values.
 public enum TowerStatus: String, CaseIterable, Sendable {
