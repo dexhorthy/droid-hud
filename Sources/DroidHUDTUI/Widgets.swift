@@ -50,11 +50,11 @@ public enum Widgets {
         guard total > 0, width > 0 else { return counts.map { _ in 0 } }
         var cells = counts.map { $0 > 0 ? max(1, Int((Double($0) / Double(total) * Double(width)).rounded(.down))) : 0 }
         var used = cells.reduce(0, +)
+        let scale = Double(width) / Double(total)
         var i = 0
         while used < width {
-            let idx = (0..<counts.count).max { a, b in
-                (Double(counts[a]) / Double(total) * Double(width) - Double(cells[a])) < (Double(counts[b]) / Double(total) * Double(width) - Double(cells[b]))
-            } ?? 0
+            let shortfall: [Double] = counts.indices.map { Double(counts[$0]) * scale - Double(cells[$0]) }
+            let idx = shortfall.indices.max { shortfall[$0] < shortfall[$1] } ?? 0
             cells[idx] += 1; used += 1; i += 1
             if i > width { break }
         }
