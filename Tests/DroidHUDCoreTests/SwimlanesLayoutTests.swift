@@ -18,18 +18,6 @@ final class SwimlanesLayoutTests: XCTestCase {
         XCTAssertEqual(future.start, now)
     }
 
-    func testWindowPadsBothSidesAndHasAMinimum() {
-        let bars = [SwimBar(id: "a", start: ago(120), end: now, live: true)]
-        let w = SwimlanesLayout.window(bars, now: now)
-        XCTAssertEqual(w.from, now.addingTimeInterval(-7200 * 1.03))
-        XCTAssertEqual(w.to, now.addingTimeInterval(7200 * 0.06))
-        let empty = SwimlanesLayout.window([], now: now)
-        XCTAssertEqual(empty.duration, 3600 * 1.09, accuracy: 0.001)
-        // The now-line sits inside the right edge.
-        XCTAssertLessThan(w.x(now, width: 100), 100)
-        XCTAssertGreaterThan(w.x(now, width: 100), 90)
-    }
-
     func testXClampsAndRoundTrips() {
         let w = SwimWindow(from: ago(60), to: now)
         XCTAssertEqual(w.x(ago(30), width: 200), 100, accuracy: 0.001)
@@ -79,26 +67,118 @@ final class SwimlanesLayoutTests: XCTestCase {
         XCTAssertEqual(SwimlanesLayout.packLimited(later, maxTracks: 0).kept, [])
     }
 
-    func testGroupsKeepOrderAndPutUnassignedLast() {
-        let items: [(String, String?)] = [("1", "web"), ("2", nil), ("3", "billing"), ("4", "web"), ("5", nil)]
-        let g = SwimlanesLayout.groups(items) { $0.1 }
-        XCTAssertEqual(g.map(\.key), ["web", "billing", nil])
-        XCTAssertEqual(g[0].items.map(\.0), ["1", "4"])
-        XCTAssertEqual(g[2].items.map(\.0), ["2", "5"])
-    }
-
-    func testVisibleRowsLeavesRoomForOverflow() {
-        XCTAssertEqual(SwimlanesLayout.visibleRows(total: 5, height: 100, rowHeight: 20), 5)
-        XCTAssertEqual(SwimlanesLayout.visibleRows(total: 60, height: 100, rowHeight: 20), 4)
-        XCTAssertEqual(SwimlanesLayout.visibleRows(total: 0, height: 100, rowHeight: 20), 0)
-        XCTAssertEqual(SwimlanesLayout.visibleRows(total: 3, height: 10, rowHeight: 20), 0)
-    }
-
     func testDurationLabel() {
         XCTAssertEqual(SwimlanesLayout.durationLabel(20), "1m")
         XCTAssertEqual(SwimlanesLayout.durationLabel(45 * 60), "45m")
         XCTAssertEqual(SwimlanesLayout.durationLabel(3 * 3600 + 600), "3h 10m")
         XCTAssertEqual(SwimlanesLayout.durationLabel(7200), "2h")
         XCTAssertEqual(SwimlanesLayout.durationLabel(3 * 86_400), "3d")
+    }
+    // MARK: Lane list
+
+    func d(_ id: String, _ s: ModeStatus, ws: String? = nil, start: Double? = nil, last: Double? = nil) -> ModeDroid {
+        ModeDroid(id: id, title: id, status: s, workstream: ws, startedAt: start.map(ago), lastActivity: last.map(ago))
+    }
+
+    func testRecentWindowEndsAtNow() {
+        let w = SwimlanesLayout.recent(now: now)
+        XCTAssertEqual(w.to, now)
+        XCTAssertEqual(w.duration, 3 * 3600)
+    }
+
+    func testSpanShowsWhereMostLanesBeganAndIgnoresOneOutlier() {
+        XCTAssertEqual(SwimlanesLayout.span([], now: now), 3 * 3600)
+        // The live fleet: eleven droids started 3h26m ago, one reviewer 15h ago.
+        let batch = (0..<11).map { d("w\($0)", .working, start: 206) } + [d("r", .working, start: 945)]
+        XCTAssertEqual(SwimlanesLayout.span(batch, now: now), 6 * 3600)
+        XCTAssertEqual(SwimlanesLayout.span([d("a", .working, start: 20), d("b", .working, start: 50)], now: now), 3600)
+        XCTAssertEqual(SwimlanesLayout.span([d("a", .working, start: 60 * 24 * 5)], now: now), 24 * 3600)
+    }
+
+    func testSectionsPutNeedsYouFirstThenErrorsThenBusiest() {
+        let list = [d("w1", .working, ws: "web", start: 30), d("w2", .working, ws: "web", start: 90),
+                    d("x", .error, ws: "ops", start: 10), d("n", .working, start: 5), d("n2", .working, start: 6),
+                    d("a", .waiting, ws: "web", last: 2), d("b", .waiting, ws: "ops", last: 9),
+                    d("i", .idle, ws: "web"), d("q", .idle, ws: "docs"), d("f", .done, ws: "docs")]
+        let s = SwimlanesLayout.sections(list)
+        XCTAssertEqual(s.map(\.name), ["Needs you", "ops", "web", SwimlanesLayout.noWorkstream])
+        XCTAssertEqual(s[0].droids.map(\.id), ["b", "a"])  // longest wait first
+        XCTAssertEqual(s[2].droids.map(\.id), ["w2", "w1"])  // longest running first
+        XCTAssertEqual(s[2].resting, 1)
+        XCTAssertFalse(s.flatMap(\.droids).contains { $0.status == .idle || $0.status == .done })
+        XCTAssertEqual(SwimlanesLayout.quiet(list), [.init(name: "docs", resting: 2)])
+    }
+
+    func testRowsHideFromTheBottomAndNeverOrphanAHeader() {
+        let sections = SwimlanesLayout.sections((0..<3).map { d("a\($0)", .waiting, last: Double($0)) }
+            + (0..<4).map { d("w\($0)", .working, ws: "hud", start: Double($0)) })
+        // Header 24, lanes 37: the needs-you block (24 + 3 × 37 = 135), then one hud lane needs 61.
+        let rows = SwimlanesLayout.rows(sections, height: 190, header: 24) { _ in 37 }
+        XCTAssertEqual(rows, [.header(0), .lane("a2"), .lane("a1"), .lane("a0")])
+        let more = SwimlanesLayout.rows(sections, height: 200, header: 24) { _ in 37 }
+        XCTAssertEqual(more.suffix(2), [.header(1), .lane("w3")])  // longest running first
+    }
+
+    func testQuietRowsOnlyOnceEveryLaneShows() {
+        let list = [d("w", .working, ws: "hud", start: 5), d("i", .idle, ws: "hud"),
+                    d("q1", .idle, ws: "docs"), d("q2", .idle, ws: "docs"), d("q3", .done, ws: "ops")]
+        let sections = SwimlanesLayout.sections(list), quiet = SwimlanesLayout.quiet(list)
+        let roomy = SwimlanesLayout.fit(sections, quiet: quiet, height: 400, header: 24, quietHeight: 22, footer: 32) { _ in 37 }
+        XCTAssertEqual(roomy.rows, [.header(0), .lane("w"), .quiet(0), .quiet(1)])
+        XCTAssertFalse(roomy.hasFooter)  // every resting droid has its number beside its workstream
+        // 24 + 37 + 22 = 83: one quiet row folds, so the bottom line shows and its 32pt are held back.
+        let tight = SwimlanesLayout.fit(sections, quiet: quiet, height: 100, header: 24, quietHeight: 22, footer: 32) { _ in 37 }
+        XCTAssertEqual(tight.rows, [.header(0), .lane("w")])
+        XCTAssertEqual(tight.resting, 3)
+        XCTAssertEqual(SwimlanesLayout.footerParts(hidden: tight.hidden, resting: tight.resting,
+                                                   labelledElsewhere: tight.labelled).map(\.text), ["3 more resting"])
+    }
+
+    /// No lane is hidden while the room left over would hold it (and its header, when it starts a block).
+    func testNoLaneHiddenWhileItFits() {
+        let all = ModeDroid.demo(count: 60)
+        let sections = SwimlanesLayout.sections(all), quiet = SwimlanesLayout.quiet(all)
+        func cost(_ x: ModeDroid) -> Double { x.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 3 == 0 ? 54 : 37 }
+        for h in stride(from: 80.0, through: 900, by: 11) {
+            let f = SwimlanesLayout.fit(sections, quiet: quiet, height: h, header: 24, quietHeight: 22, footer: 32, lane: cost)
+            guard let next = f.hidden.first else { continue }
+            var used = 0.0
+            for r in f.rows {
+                switch r {
+                case .header: used += 24
+                case .lane(let id): used += cost(all.first { $0.id == id }!)
+                case .quiet: used += 22
+                }
+            }
+            let startsBlock = sections.contains { $0.droids.first?.id == next.id }
+            XCTAssertGreaterThan(used + cost(next) + (startsBlock ? 24 : 0), h - 32, "h=\(h)")
+        }
+    }
+
+    func testFooterCountsByKindAndShortens() {
+        let hidden = [d("x", .error), d("w", .working), d("w2", .working), d("a", .waiting)]
+        let full = SwimlanesLayout.footerParts(hidden: hidden, resting: 14, labelledElsewhere: false)
+        XCTAssertEqual(full.map(\.text), ["1 more need you", "1 more error", "2 more running", "14 resting"])
+        XCTAssertEqual(full.map(\.status), [.waiting, .error, .working, .idle])
+        XCTAssertEqual(SwimlanesLayout.footerParts(hidden: hidden, resting: 14, labelledElsewhere: true, level: 1).map(\.text),
+                       ["+1 need you", "+1 error", "+2 running", "14 resting"])
+        XCTAssertEqual(SwimlanesLayout.footerParts(hidden: [], resting: 0, labelledElsewhere: true, level: 2).count, 0)
+    }
+
+    func testEveryDroidIsShownOrCountedAt0_1_12_60() {
+        for n in [0, 1, 12, 60] {
+            let all = ModeDroid.demo(count: n)
+            let sections = SwimlanesLayout.sections(all), quiet = SwimlanesLayout.quiet(all)
+            for h in [60.0, 240, 520, 900] {
+                let f = SwimlanesLayout.fit(sections, quiet: quiet, height: h, header: 24, quietHeight: 22, footer: 32) { _ in 37 }
+                let lanes = f.rows.filter { if case .lane = $0 { return true }; return false }.count
+                var labelled = 0
+                for r in f.rows {
+                    if case .header(let i) = r { labelled += sections[i].resting }
+                    if case .quiet(let q) = r { labelled += quiet[q].resting }
+                }
+                XCTAssertEqual(lanes + f.hidden.count + labelled + f.resting, n, "n=\(n) h=\(h)")
+            }
+        }
     }
 }

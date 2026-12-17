@@ -56,16 +56,6 @@ public enum SwimlanesLayout {
         return SwimBar(id: id, start: start, end: end, live: live)
     }
 
-    /// Range from the oldest bar to `now`, padded on the left by `pad` and on the right by `lead`
-    /// (fractions of the span) so the now-line sits just inside the right edge. At least `minimum` long.
-    public static func window(_ bars: [SwimBar], now: Date, minimum: TimeInterval = 3600,
-                              pad: Double = 0.03, lead: Double = 0.06) -> SwimWindow {
-        let oldest = bars.map(\.start).min() ?? now
-        let span = max(now.timeIntervalSince(oldest), minimum)
-        let from = now.addingTimeInterval(-span * (1 + pad))
-        return SwimWindow(from: from, to: now.addingTimeInterval(span * lead))
-    }
-
     /// Tick steps the axis picks from, shortest first.
     public static let tickSteps: [TimeInterval] = [300, 600, 900, 1800, 3600, 7200, 10_800, 21_600, 43_200, 86_400]
 
@@ -126,27 +116,6 @@ public enum SwimlanesLayout {
         return (kept, last.tracks, last.count)
     }
 
-    /// Lanes grouped by key, groups in first-seen order with the nil group last. Members keep their order.
-    public static func groups<T>(_ items: [T], key: (T) -> String?) -> [(key: String?, items: [T])] {
-        var order: [String?] = []
-        var buckets: [String?: [T]] = [:]
-        for item in items {
-            let k = key(item)
-            if buckets[k] == nil { order.append(k) }
-            buckets[k, default: []].append(item)
-        }
-        let named = order.filter { $0 != nil }
-        let tail: [String?] = order.contains(where: { $0 == nil }) ? [nil] : []
-        return (named + tail).map { ($0, buckets[$0] ?? []) }
-    }
-
-    /// How many rows of `rowHeight` fit in `height`; when not all `total` fit, one row is kept for "+N more".
-    public static func visibleRows(total: Int, height: CGFloat, rowHeight: CGFloat) -> Int {
-        guard rowHeight > 0, total > 0 else { return 0 }
-        let fit = max(0, Int((height / rowHeight).rounded(.down)))
-        return total <= fit ? total : max(0, fit - 1)
-    }
-
     /// "45m", "3h 10m", "2d".
     public static func durationLabel(_ seconds: TimeInterval) -> String {
         let s = Int(max(0, seconds))
@@ -159,8 +128,19 @@ public enum SwimlanesLayout {
     }
     // MARK: Lanes
 
-    /// How far back the chart looks: the last three hours, with NOW on the right edge.
+    /// How far back the chart looks when nothing says otherwise: the last three hours, NOW on the right edge.
     public static let span: TimeInterval = 3 * 3600
+    /// Windows the chart picks from, so it stays put while bars grow instead of rescaling every refresh.
+    public static let spans: [TimeInterval] = [1, 2, 3, 6, 12, 24].map { $0 * 3600 }
+
+    /// The shortest of `spans` that shows where three in four lanes began, with a little room before the
+    /// start; a lone droid running for days doesn't squash everyone else. Three hours with no lanes.
+    public static func span(_ lanes: [ModeDroid], now: Date) -> TimeInterval {
+        let ages = lanes.compactMap { $0.startedAt ?? $0.lastActivity }.map { max(0, now.timeIntervalSince($0)) }.sorted()
+        guard !ages.isEmpty else { return span }
+        let age = ages[Int((Double(ages.count - 1) * 0.75).rounded(.down))] * 1.1
+        return spans.first { $0 >= age } ?? spans.last!
+    }
     public static let noWorkstream = "No workstream"
 
     /// The last `span` seconds, ending exactly at `now`.
@@ -210,6 +190,7 @@ public enum SwimlanesLayout {
             let ea = a.droids.contains { $0.status == .error }, eb = b.droids.contains { $0.status == .error }
             if ea != eb { return ea }
             if a.droids.count != b.droids.count { return a.droids.count > b.droids.count }
+            if (a.name == noWorkstream) != (b.name == noWorkstream) { return b.name == noWorkstream }
             return a.name < b.name
         }
         return (waiting.isEmpty ? [] : [Section(kind: .needsYou, name: "Needs you", droids: waiting, resting: 0)]) + groups
@@ -224,58 +205,113 @@ public enum SwimlanesLayout {
         }
     }
 
-    /// A row of the lane list: a section's header, a droid's lane, or the count of lanes that didn't fit.
+    /// A row of the lane list: a section's header, a droid's lane, or a quiet workstream (nothing
+    /// running, only resting droids).
     public enum Row: Equatable, Sendable {
         case header(Int)
         case lane(String)
-        case more(Int)
+        case quiet(Int)
+    }
+
+    /// A workstream with nobody running: its name and how many droids rest in it.
+    public struct QuietLane: Equatable, Sendable {
+        public let name: String
+        public let resting: Int
+        public init(name: String, resting: Int) { self.name = name; self.resting = resting }
+    }
+
+    /// Workstreams whose droids are all idle or done (none waiting, working or stuck), most resting first.
+    public static func quiet(_ droids: [ModeDroid]) -> [QuietLane] {
+        let active = Set(droids.filter { $0.status != .idle && $0.status != .done }.map(workstream))
+        return Dictionary(grouping: resting(droids), by: workstream)
+            .filter { !active.contains($0.key) }
+            .map { QuietLane(name: $0.key, resting: $0.value.count) }
+            .sorted { $0.resting != $1.resting ? $0.resting > $1.resting : $0.name < $1.name }
     }
 
     /// Rows that fit in `height`, in section order, so needs-you lanes are the last to be hidden. A
-    /// section header only appears with at least one of its lanes, and a "+N more" row is reserved
-    /// whenever lanes remain.
-    public static func rows(_ sections: [Section], height: Double, header: Double, more: Double,
-                            lane: (ModeDroid) -> Double) -> [Row] {
+    /// section header only appears with at least one of its lanes. Once every lane shows, quiet
+    /// workstreams fill what room is left. Lanes that don't fit are counted by the bottom line.
+    public static func rows(_ sections: [Section], quiet: Int = 0, height: Double, header: Double,
+                            quietHeight: Double = 0, lane: (ModeDroid) -> Double) -> [Row] {
         let total = sections.reduce(0) { $0 + $1.droids.count }
         var out: [Row] = [], used = 0.0, shown = 0
         outer: for (i, s) in sections.enumerated() {
             for (j, d) in s.droids.enumerated() {
                 let h = lane(d) + (j == 0 ? header : 0)
-                let left = total - shown - 1
-                if used + h + (left > 0 ? more : 0) > height { break outer }
+                if used + h > height { break outer }
                 if j == 0 { out.append(.header(i)) }
                 out.append(.lane(d.id))
                 used += h
                 shown += 1
             }
         }
-        if shown < total { out.append(.more(total - shown)) }
-        return out
-    }
-
-    /// Lines a title needs at `width` points, estimated from an average glyph width; one or two.
-    public static func titleLines(_ title: String, width: Double, glyph: Double = 7) -> Int {
-        Double(title.count) * glyph <= width ? 1 : 2
-    }
-
-    /// Each droid's title with a "Group: " prefix dropped when two or more droids share it
-    /// ("Mac views: Radar, RTS" and "Mac views: Subway" become "Radar, RTS" and "Subway").
-    public static func laneTitles(_ droids: [ModeDroid]) -> [String: String] {
-        func split(_ t: String) -> (prefix: String, rest: String)? {
-            guard let r = t.range(of: ": ") else { return nil }
-            let rest = t[r.upperBound...].trimmingCharacters(in: .whitespaces)
-            return rest.isEmpty ? nil : (String(t[..<r.lowerBound]), rest)
-        }
-        var counts: [String: Int] = [:]
-        for d in droids { if let p = split(d.title)?.prefix { counts[p, default: 0] += 1 } }
-        var out: [String: String] = [:]
-        for d in droids {
-            let t = d.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let s = split(t), (counts[s.prefix] ?? 0) >= 2 { out[d.id] = s.rest } else { out[d.id] = t }
+        if shown == total, quietHeight > 0 {
+            for q in 0..<quiet where used + quietHeight <= height {
+                out.append(.quiet(q))
+                used += quietHeight
+            }
         }
         return out
     }
+    /// Resting droids with no number beside them on screen: those in sections whose header isn't shown
+    /// and in quiet workstreams without a row.
+    public static func unlabelled(_ sections: [Section], quiet: [QuietLane], rows: [Row]) -> Int {
+        var n = sections.reduce(0) { $0 + $1.resting } + quiet.reduce(0) { $0 + $1.resting }
+        for r in rows {
+            switch r {
+            case .header(let i): n -= sections[i].resting
+            case .quiet(let q): n -= quiet[q].resting
+            default: break
+            }
+        }
+        return max(0, n)
+    }
 
+    /// What the list shows in `height`: its rows, the lanes that didn't fit, and the resting droids with no
+    /// number on screen. The bottom line's `footer` height is only taken when it has something to say, so
+    /// it never leaves an empty band.
+    public struct Fit: Equatable, Sendable {
+        public let rows: [Row]
+        public let hidden: [ModeDroid]
+        public let resting: Int
+        /// Some resting droids are counted beside a workstream, so the bottom line says "more resting".
+        public let labelled: Bool
+        public var hasFooter: Bool { !hidden.isEmpty || resting > 0 }
+    }
+
+    public static func fit(_ sections: [Section], quiet: [QuietLane], height: Double, header: Double,
+                           quietHeight: Double, footer: Double, lane: (ModeDroid) -> Double) -> Fit {
+        func lay(_ h: Double) -> Fit {
+            let rows = rows(sections, quiet: quiet.count, height: h, header: header, quietHeight: quietHeight, lane: lane)
+            let shown = Set(rows.compactMap { if case .lane(let id) = $0 { return id }; return nil })
+            let labelled = rows.contains { if case .header = $0 { return true }; if case .quiet = $0 { return true }; return false }
+            return Fit(rows: rows, hidden: sections.flatMap(\.droids).filter { !shown.contains($0.id) },
+                       resting: unlabelled(sections, quiet: quiet, rows: rows), labelled: labelled)
+        }
+        let full = lay(height)
+        return full.hasFooter ? lay(height - footer) : full
+    }
+
+    /// The bottom line's parts, e.g. "1 more error", "2 more running", "14 resting" ("14 more resting" when
+    /// other resting droids are already counted beside their workstreams). Each part carries the status
+    /// whose colour it takes. Narrow windows use a shorter `level`: 1 is "+1 error · +2 running · 14 resting",
+    /// 2 also drops "running".
+    public static func footerParts(hidden: [ModeDroid], resting: Int, labelledElsewhere: Bool, level: Int = 0)
+        -> [(text: String, status: ModeStatus)] {
+        let ask = hidden.filter { $0.status == .waiting }.count
+        let stuck = hidden.filter { $0.status == .error }.count
+        let run = hidden.count - ask - stuck
+        func hiddenText(_ n: Int, _ word: String) -> String { level == 0 ? "\(n) more \(word)" : "+\(n) \(word)" }
+        var out: [(text: String, status: ModeStatus)] = []
+        if ask > 0 { out.append((hiddenText(ask, "need you"), .waiting)) }
+        if stuck > 0 { out.append((hiddenText(stuck, stuck == 1 ? "error" : "errors"), .error)) }
+        if run > 0 { out.append((level >= 2 ? "+\(run)" : hiddenText(run, "running"), .working)) }
+        if resting > 0 {
+            out.append((labelledElsewhere && level == 0 ? "\(resting) more resting" : "\(resting) resting", .idle))
+        }
+        return out
+    }
     /// Header counts that aren't zero, in the order they matter.
     public static func headline(_ droids: [ModeDroid]) -> [(count: Int, word: String, status: ModeStatus)] {
         let ask = droids.filter { $0.status == .waiting }.count

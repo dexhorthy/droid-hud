@@ -1,18 +1,22 @@
+import AppKit
 import DroidHUDCore
 import SwiftUI
 
-/// Swimlanes: when things happened over the last three hours, NOW on the right edge.
+/// Swimlanes: when each droid began and what it has done since, NOW on the right edge.
 ///
 /// What each thing means:
-/// - **Row** = one droid that is running, stuck or needs you, with its full title (two lines when
-///   needed). Idle and finished droids get no row; each workstream header counts its resting droids,
-///   and the bottom line counts them all.
-/// - **Position, vertical**: droids that need you are pinned to the top, then one block per workstream
-///   (blocks with an error first, then the busiest). Within a block, stuck droids first, then the
-///   longest running.
+/// - **Lane** = one droid that is running, stuck or needs you, with its title (the prefix its workstream
+///   shares dropped; two lines when it needs them). Idle and finished droids get no lane: each workstream
+///   header says how many of its droids rest, a workstream with nobody running gets one quiet row
+///   ("Docs migration · 2 resting"), and the bottom line counts any that have no number on screen.
+/// - **Position, vertical**: droids that need you are pinned to the top under an orange "Needs you"
+///   header, which is the only attention signal (there is no count header). Then one block per
+///   workstream: blocks with an error first, then the busiest. Within a block, stuck droids first, then
+///   the longest running. Quiet workstreams last.
 /// - **Position, horizontal** = real clock time; the axis shows local hours and NOW is the right edge.
-///   A bar spans the droid's working time. A bar that began before the window starts at its left edge;
-///   the time on the row says how long it has really been running.
+///   The window is the shortest of 1, 2, 3, 6, 12 or 24 hours that shows where three in four lanes
+///   began, so it holds still between refreshes. A bar spans the droid's working time. A bar that began before the window starts at its left edge;
+///   the time on the lane says how long it has really been running.
 /// - **Colour**: orange only for needs-you (from when it started waiting), the error colour for stuck,
 ///   everything else neutral.
 /// - **Size**: bar length is time; nothing else has size.
@@ -20,36 +24,32 @@ import SwiftUI
 enum SwimlanesMode {
     static let descriptor = ModeDescriptor(
         id: "swimlanes", name: "Swimlanes",
-        blurb: "When each droid worked over the last three hours, grouped by workstream, NOW on the right.",
+        blurb: "When each droid began and how long it has run, grouped by workstream, NOW on the right.",
         symbol: "chart.bar.xaxis", category: .data, sizes: Set(HUDSizeClass.allCases),
         make: { AnyView(SwimlanesView(ctx: $0)) })
 }
 
-/// Bars, the time window and titles shared by every size.
+/// Bars, the time window and sections shared by every size.
 struct SwimModel {
     let ctx: ModeContext
     let window: SwimWindow
     let bars: [String: SwimBar]
-    let titles: [String: String]
     let sections: [SwimlanesLayout.Section]
 
     init(_ ctx: ModeContext) {
         self.ctx = ctx
-        window = SwimlanesLayout.recent(now: ctx.now)
+        let sections = SwimlanesLayout.sections(ctx.droids)
+        window = SwimlanesLayout.recent(now: ctx.now, span: SwimlanesLayout.span(sections.flatMap(\.droids), now: ctx.now))
         var bars: [String: SwimBar] = [:]
         for d in ctx.droids {
             bars[d.id] = SwimlanesLayout.bar(id: d.id, startedAt: d.startedAt, lastActivity: d.lastActivity,
                                              live: d.status == .working || d.status == .waiting, now: ctx.now)
         }
         self.bars = bars
-        titles = SwimlanesLayout.laneTitles(ctx.droids)
-        sections = SwimlanesLayout.sections(ctx.droids)
+        self.sections = sections
     }
 
     var lanes: [ModeDroid] { sections.flatMap(\.droids) }
-
-    func title(_ d: ModeDroid) -> String { titles[d.id] ?? d.title }
-
     func ticks(width: CGFloat, minSpacing: CGFloat = 56) -> [Date] {
         let step = SwimlanesLayout.tickStep(window, width: width, minSpacing: minSpacing)
         return SwimlanesLayout.ticks(window, step: step, utcOffset: TimeInterval(TimeZone.current.secondsFromGMT(for: ctx.now)))
@@ -100,62 +100,23 @@ struct SwimlanesView: View {
         if ctx.droids.isEmpty { return "Swimlanes. No droids." }
         let words = SwimlanesLayout.headline(ctx.droids).map { "\($0.count) \($0.word)" }
             + (SwimlanesLayout.footer(ctx.droids).map { [$0] } ?? [])
-        return "Swimlanes, last three hours. " + words.joined(separator: ", ")
+        return "Swimlanes. " + words.joined(separator: ", ")
     }
 
     // MARK: Lane list (column, compact, regular, large)
 
     private func list(_ m: SwimModel) -> some View {
         let pad = ctx.sizeClass == .compact || ctx.sizeClass == .column ? DS.space(3) : DS.space(4)
-        let footer = SwimlanesLayout.footer(ctx.droids)
-        return VStack(alignment: .leading, spacing: DS.space(2)) {
-            header
+        return Group {
             if ctx.droids.isEmpty {
-                quiet("No droids yet")
-            } else if m.lanes.isEmpty {
-                quiet("Nothing running")
+                Text("No droids yet").font(pal.sans(13)).foregroundStyle(pal.text2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 LaneList(model: m, hovered: $hovered)
             }
-            if let footer { footerRow(footer) }
         }
         .padding(pad)
     }
-
-    /// Only counts that aren't zero; the working count goes first when space is tight.
-    private var header: some View {
-        let all = SwimlanesLayout.headline(ctx.droids)
-        return ViewThatFits(in: .horizontal) {
-            headerRow(all)
-            headerRow(all.filter { $0.status != .working })
-        }
-        .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 16, alignment: .leading)
-    }
-
-    private func headerRow(_ items: [(count: Int, word: String, status: ModeStatus)]) -> some View {
-        HStack(spacing: DS.space(3)) {
-            ForEach(items, id: \.word) { item in
-                Text("\(item.count) \(item.word)")
-                    .dsLabel(item.status == .waiting ? pal.accent : item.status == .error ? pal.error : pal.text2, in: pal)
-                    .lineLimit(1).fixedSize()
-            }
-        }
-    }
-
-    private func quiet(_ text: String) -> some View {
-        Text(text).font(pal.sans(13)).foregroundStyle(pal.text2).frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func footerRow(_ text: String) -> some View {
-        let by = Dictionary(grouping: SwimlanesLayout.resting(ctx.droids), by: SwimlanesLayout.workstream)
-            .map { "\($0.value.count) in \($0.key)" }.sorted()
-        return Text(text).dsLabel(pal.faint, in: pal).lineLimit(1)
-            .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
-            .padding(.top, DS.space(2))
-            .overlay(alignment: .top) { Rectangle().fill(pal.line).frame(height: DS.Stroke.line) }
-            .help(by.joined(separator: "\n"))
-    }
-
     // MARK: Strip
 
     private func strip(_ m: SwimModel) -> some View {
@@ -306,72 +267,97 @@ private struct PackedTrack: View {
     }
 }
 
-/// One lane per droid under section headers, with the hour axis on top.
+/// One lane per droid under section headers, with the hour axis on top, then quiet workstreams.
 private struct LaneList: View {
     @Environment(\.modePalette) private var pal
     let model: SwimModel
     @Binding var hovered: String?
 
     static let headerHeight: CGFloat = 24
-    static let moreHeight: CGFloat = 20
+    static let quietHeight: CGFloat = 22
     static let lineHeight: CGFloat = 17
     static let barHeight: CGFloat = 6
+    static let trackHeight: CGFloat = 10
+    static let axisHeight: CGFloat = 18
+    /// The bottom line: 8pt above it, then 24pt including its rule.
+    static let footerHeight: CGFloat = 32
 
-    private func laneHeight(_ lines: Int) -> CGFloat { CGFloat(lines) * Self.lineHeight + Self.barHeight + 10 }
+    private var ctx: ModeContext { model.ctx }
+
+    /// Title lines plus the bar's track, spacing and top and bottom padding.
+    private func laneHeight(_ lines: Int) -> CGFloat { CGFloat(lines) * Self.lineHeight + Self.trackHeight + 10 }
 
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             let ticks = model.ticks(width: width, minSpacing: max(56, width / 7))
-            let bodyH = max(0, geo.size.height - 18)
-            // Room for the note on the right ("2h 40m", "waiting 12m").
-            let titleW = Double(width) - 92
-            let lines = Dictionary(uniqueKeysWithValues: model.lanes.map {
-                ($0.id, SwimlanesLayout.titleLines(model.title($0), width: titleW))
-            })
-            let rows = SwimlanesLayout.rows(model.sections, height: Double(bodyH), header: Double(Self.headerHeight),
-                                            more: Double(Self.moreHeight)) { Double(laneHeight(lines[$0.id] ?? 1)) }
+            let running = !model.lanes.isEmpty
+            let quiet = SwimlanesLayout.quiet(ctx.droids)
+            let lines = Dictionary(uniqueKeysWithValues: model.lanes.map { ($0.id, titleLines($0, width: width)) })
+            let fit = SwimlanesLayout.fit(model.sections, quiet: quiet, height: Double(geo.size.height - Self.axisHeight),
+                                          header: Double(Self.headerHeight),
+                                          quietHeight: Double(Self.quietHeight), footer: Double(Self.footerHeight)) {
+                Double(laneHeight(lines[$0.id] ?? 1))
+            }
             let byId = Dictionary(uniqueKeysWithValues: model.lanes.map { ($0.id, $0) })
-            VStack(alignment: .leading, spacing: 4) {
-                SwimAxis(model: model, ticks: ticks).frame(width: width)
-                ZStack(alignment: .topLeading) {
-                    SwimGrid(model: model, ticks: ticks).frame(width: width, height: bodyH)
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                            switch row {
-                            case .header(let i): header(model.sections[i], width: width)
-                            case .lane(let id):
-                                if let d = byId[id] { lane(d, lines: lines[id] ?? 1, width: width) }
-                            case .more(let n):
-                                Text("+\(n) more").dsLabel(pal.text2, in: pal)
-                                    .frame(height: Self.moreHeight, alignment: .leading)
-                            }
-                        }
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    if running {
+                        SwimAxis(model: model, ticks: ticks).frame(width: width)
+                    } else {
+                        Text("Nothing running").font(pal.sans(13)).foregroundStyle(pal.text2).lineLimit(1)
                     }
                 }
+                .frame(width: width, height: Self.axisHeight, alignment: .topLeading)
+                ForEach(Array(fit.rows.enumerated()), id: \.offset) { _, row in
+                    switch row {
+                    case .header(let i): header(model.sections[i], width: width)
+                    case .lane(let id):
+                        if let d = byId[id] { lane(d, lines: lines[id] ?? 1, ticks: ticks, width: width) }
+                    case .quiet(let q): quietRow(quiet[q], width: width)
+                    }
+                }
+                Spacer(minLength: 0)
+                if fit.hasFooter { footerRow(fit, width: width) }
             }
         }
     }
 
+    /// One line or two: the title is measured in the face it is drawn in, beside the note on the right.
+    private func titleLines(_ d: ModeDroid, width: CGFloat) -> Int {
+        func measure(_ s: String, _ font: NSFont, tracking: CGFloat = 0) -> CGFloat {
+            (s as NSString).size(withAttributes: [.font: font]).width + tracking * CGFloat(s.count)
+        }
+        let sans = pal.sansFamily.flatMap { family in
+            NSFont(name: family.replacingOccurrences(of: " ", with: "") + "-Medium", size: 13)
+                ?? NSFontManager.shared.font(withFamily: family, traits: [], weight: 6, size: 13)
+        } ?? .systemFont(ofSize: 13, weight: .medium)
+        let mono = pal.monoFamily.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 10) }
+            ?? .monospacedSystemFont(ofSize: 10, weight: .regular)
+        let note = model.note(d)
+        let noteW = d.status == .error ? measure(note.uppercased(), mono, tracking: 1.4) : measure(note, mono)
+        // 4pt padding each side and 8pt between the title and the note.
+        let room = width - 8 - DS.space(2) - noteW
+        return measure(ctx.title(d), sans) <= room ? 1 : 2
+    }
+
     private func header(_ s: SwimlanesLayout.Section, width: CGFloat) -> some View {
         let ask = s.kind == .needsYou
-        return HStack(spacing: DS.space(1)) {
-            Text(s.name).dsLabel(ask ? pal.accent : pal.text2, in: pal).lineLimit(1).truncationMode(.tail)
-            Text("\(s.droids.count)").dsLabel(ask ? pal.accent : pal.faint, in: pal)
+        return HStack(spacing: DS.space(2)) {
+            Text(s.name).dsLabel(ask ? pal.accent : pal.text2, in: pal).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: DS.space(2))
             if s.resting > 0 { Text("\(s.resting) resting").dsLabel(pal.faint, in: pal).lineLimit(1).fixedSize() }
         }
         .padding(.bottom, 3)
         .frame(width: width, height: Self.headerHeight, alignment: .bottomLeading)
-        .background(pal.bg)
+        .overlay(alignment: .bottom) { Rectangle().fill(ask ? pal.accent : pal.line).frame(height: DS.Stroke.line) }
     }
 
-    private func lane(_ d: ModeDroid, lines: Int, width: CGFloat) -> some View {
+    private func lane(_ d: ModeDroid, lines: Int, ticks: [Date], width: CGFloat) -> some View {
         let noteInk = d.status == .waiting ? pal.accent : d.status == .error ? pal.error : pal.text2
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: DS.space(2)) {
-                Text(model.title(d)).font(pal.sans(13)).foregroundStyle(pal.text)
-                    .lineLimit(lines).truncationMode(.tail)
+                DroidTitle(d, ctx: ctx, lineLimit: lines)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Group {
                     if d.status == .error {
@@ -383,10 +369,14 @@ private struct LaneList: View {
                 .lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 4)
-            if let bar = model.bars[d.id] {
-                SwimBarView(droid: d, bar: bar, window: model.window, height: Self.barHeight)
-                    .frame(width: width, height: Self.barHeight)
+            .frame(height: CGFloat(lines) * Self.lineHeight, alignment: .topLeading)
+            ZStack {
+                SwimGrid(model: model, ticks: ticks)
+                if let bar = model.bars[d.id] {
+                    SwimBarView(droid: d, bar: bar, window: model.window, height: Self.barHeight)
+                }
             }
+            .frame(width: width, height: Self.trackHeight)
         }
         .padding(.top, 4)
         .frame(width: width, height: laneHeight(lines), alignment: .topLeading)
@@ -395,11 +385,43 @@ private struct LaneList: View {
         .onHover { inside in
             if inside { hovered = d.id } else if hovered == d.id { hovered = nil }
         }
-        .onTapGesture { model.ctx.open(d.id) }
+        .onTapGesture { ctx.open(d.id) }
         .help(model.help(d))
     }
-}
 
+    private func quietRow(_ q: SwimlanesLayout.QuietLane, width: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.space(2)) {
+            Text(q.name).font(pal.sans(13)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: DS.space(2))
+            Text("\(q.resting) resting").dsLabel(pal.faint, in: pal).lineLimit(1).fixedSize()
+        }
+        .frame(width: width, height: Self.quietHeight, alignment: .bottomLeading)
+        .help(SwimlanesLayout.resting(ctx.droids).filter { SwimlanesLayout.workstream($0) == q.name }
+            .map { ctx.title($0) }.joined(separator: "\n"))
+    }
+
+    private func footerRow(_ fit: SwimlanesLayout.Fit, width: CGFloat) -> some View {
+        func line(_ level: Int) -> some View {
+            let parts = SwimlanesLayout.footerParts(hidden: fit.hidden, resting: fit.resting,
+                                                    labelledElsewhere: fit.labelled, level: level)
+            return HStack(spacing: DS.space(2)) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { k, p in
+                    if k > 0 { Text("·").dsLabel(pal.faint, in: pal) }
+                    Text(p.text).dsLabel(p.status == .waiting ? pal.accent : p.status == .error ? pal.error : pal.faint, in: pal)
+                }
+            }
+            .lineLimit(1).fixedSize()
+        }
+        let names = (fit.hidden + SwimlanesLayout.resting(ctx.droids)).map { ctx.title($0) }
+        return ViewThatFits(in: .horizontal) { line(0); line(1); line(2) }
+            .frame(width: width, height: 16, alignment: .leading)
+            .clipped()
+            .padding(.top, DS.space(2))
+            .overlay(alignment: .top) { Rectangle().fill(pal.line).frame(height: DS.Stroke.line) }
+            .padding(.top, DS.space(2))
+            .help(names.prefix(20).joined(separator: "\n") + (names.count > 20 ? "\n+\(names.count - 20) more" : ""))
+    }
+}
 private func swimPreview(_ size: HUDSizeClass, count: Int = 12, palette: DS.Palette = .dark) -> some View {
     let ctx = ModeContext.demo(size, droids: ModeDroid.demo(count: count), palette: palette)
     return SwimlanesView(ctx: ctx).frame(width: ctx.size.width, height: ctx.size.height)
