@@ -48,8 +48,9 @@ public enum InvadersLayout {
     public static let unassigned = "unassigned"
     /// The formation walks `steps` steps right, then back.
     public static let steps = 4
-    /// Seconds per step: half the working arc's period, so the two never drift apart.
-    public static let stepPeriod = 1.4
+    /// Seconds per step. Mirrors `DS.Motion.workingArcPeriod` (UI-only): the design language
+    /// allows no loop faster than the working arc.
+    public static let stepPeriod = 2.8
     /// Finished droids shown per row before the rest fold into "+N".
     public static let shownDone = 3
     /// A droid that has waited this long sits right above the cannon.

@@ -85,6 +85,12 @@ final class InvadersLayoutTests: XCTestCase {
         XCTAssertFalse(l.slots.contains { abs($0.center.x - l.more[0]!.x) < 0.001 && abs($0.center.y - l.more[0]!.y) < 0.001 })
     }
 
+    func testStepIsNoFasterThanTheWorkingArc() {
+        XCTAssertGreaterThanOrEqual(InvadersLayout.stepPeriod, 2.8)
+        XCTAssertEqual(InvadersLayout.step(at: 2.7), 0)
+        XCTAssertEqual(InvadersLayout.step(at: 2.9), 1)
+    }
+
     func testStepWalksRightThenBack() {
         let seq = (0..<10).map { InvadersLayout.step(at: Double($0) * InvadersLayout.stepPeriod + 0.1) }
         XCTAssertEqual(seq, [0, 1, 2, 3, 4, 3, 2, 1, 0, 1])
