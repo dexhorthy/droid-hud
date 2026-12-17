@@ -6,7 +6,11 @@
 #   scripts/render-tui-images.sh      (needs tmux, python3, Chrome and ImageMagick)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v convert >/dev/null || { echo "ImageMagick (convert) is required" >&2; exit 2; }
+for tool in convert identify tmux python3; do
+  command -v "$tool" >/dev/null || { echo "$tool is required (ImageMagick provides convert and identify)" >&2; exit 2; }
+done
+command -v google-chrome >/dev/null || command -v chromium >/dev/null || command -v chromium-browser >/dev/null \
+  || { echo "Chrome or Chromium is required" >&2; exit 2; }
 
 shots="$(mktemp -d)"
 trap 'rm -rf "$shots"' EXIT
