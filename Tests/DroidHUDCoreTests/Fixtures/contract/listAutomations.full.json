@@ -1,0 +1,110 @@
+{
+ "automations": [
+  {
+   "canWrite": true,
+   "ciPrNumber": 3,
+   "ciPrUrl": "https://example.com/ciPrUrl",
+   "ciSetupStatus": "pending_removal",
+   "ciWorkflowFilePath": "ciWorkflowFilePath-1",
+   "computerId": "computerId-1",
+   "computerName": "computerName-1",
+   "createdAt": 1797477576337,
+   "createdBy": {
+    "avatarUrl": "https://example.com/avatarUrl",
+    "email": "email-1",
+    "name": "name-1"
+   },
+   "creationSessionId": "creationSessionId-1",
+   "creationSource": "fork",
+   "creationWorkstreamId": "creationWorkstreamId-1",
+   "description": "description-1",
+   "executionTemplateId": "executionTemplateId-1",
+   "executionTemplateName": "executionTemplateName-1",
+   "forkedFrom": "forkedFrom-1",
+   "hostId": "hostId-1",
+   "id": "id-1",
+   "lastRunAt": "lastRunAt-1",
+   "lastRunSessionId": "lastRunSessionId-1",
+   "lastRunStatus": "lastRunStatus-1",
+   "machineId": "machineId-1",
+   "model": "model-1",
+   "name": "name-1",
+   "nextAutomationIds": [
+    "nextAutomationIds-1"
+   ],
+   "ownerId": "ownerId-1",
+   "passUpstreamContext": true,
+   "pausedReason": "target_session_unavailable",
+   "privacyLevel": "organization",
+   "prompt": "prompt-1",
+   "reasoningEffort": "reasoningEffort-1",
+   "runConfig": "org_default",
+   "runCount": 3,
+   "schedule": "schedule-1",
+   "setupSessionId": "setupSessionId-1",
+   "setupState": "failed",
+   "status": "degraded",
+   "tags": [
+    "tags-1"
+   ],
+   "targetSessionId": "targetSessionId-1",
+   "templateId": "docs-refresh",
+   "triggerChannelIds": [
+    "triggerChannelIds-1"
+   ],
+   "triggerChannelPatterns": [
+    "triggerChannelPatterns-1"
+   ],
+   "triggerConfig": {
+    "autoRun": true,
+    "automaticReview": true,
+    "automaticSecurityReview": true,
+    "channelPatterns": [
+     "channelPatterns-1"
+    ],
+    "channels": [
+     {
+      "channelId": "channelId-1",
+      "channelName": "channelName-1",
+      "isPrivate": true
+     }
+    ],
+    "customPrompt": "customPrompt-1",
+    "events": [
+     "events-1"
+    ],
+    "excludedAuthors": [
+     "excludedAuthors-1"
+    ],
+    "excludedKeywords": [
+     "excludedKeywords-1"
+    ],
+    "keywords": [
+     "keywords-1"
+    ],
+    "maxRunsPerHour": 3,
+    "messageSource": "bots",
+    "model": "model-1",
+    "payloadRegex": "payloadRegex-1",
+    "reactionEmojis": [
+     "reactionEmojis-1"
+    ],
+    "repo": "repo-1",
+    "securityModel": "securityModel-1",
+    "serviceAccountId": "serviceAccountId-1",
+    "sessionPrivacy": "team",
+    "triggerOn": [
+     "emoji_reactions"
+    ],
+    "webhookId": "webhookId-1",
+    "workflowFilePath": "workflowFilePath-1",
+    "workflowFileSha": "workflowFileSha-1",
+    "workflowParams": "workflowParams-1"
+   },
+   "triggerType": "automation",
+   "updatedAt": 1797477576337,
+   "workingDirectory": "workingDirectory-1",
+   "workstreamId": "workstreamId-1"
+  }
+ ]
+}

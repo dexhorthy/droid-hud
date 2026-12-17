@@ -1,0 +1,241 @@
+{
+ "sessions": [
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "name-1",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000002",
+   "createdAt": 1797478020996,
+   "sessionId": "00000000-0000-4000-8000-000000000001",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "spaceId": "00000000-0000-4000-8000-000000000003"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-1",
+   "updatedAt": 1797484688295,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 12240002,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  },
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000029",
+    "name": "name-2",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000029",
+   "createdAt": 1797483274553,
+   "sessionId": "00000000-0000-4000-8000-000000000028",
+   "status": "idle",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-12",
+   "updatedAt": 1797484638005,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 2591737,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  },
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "name": "name-3",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000013",
+   "createdAt": 1797483286111,
+   "sessionId": "00000000-0000-4000-8000-000000000012",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-13",
+   "updatedAt": 1797484494613,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 2392377,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  },
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000031",
+    "name": "name-4",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000031",
+   "createdAt": 1797484169743,
+   "sessionId": "00000000-0000-4000-8000-000000000030",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-14",
+   "updatedAt": 1797484664858,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 741688,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  },
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000016",
+    "name": "name-5",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000016",
+   "createdAt": 1797484181546,
+   "sessionId": "00000000-0000-4000-8000-000000000015",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-5",
+   "updatedAt": 1797484726047,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 965398,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  },
+  {
+   "attention": null,
+   "computer": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "name": "name-6",
+    "providerStatus": "running",
+    "status": "active",
+    "templateId": "00000000-0000-4000-8000-000000000007"
+   },
+   "computerId": "00000000-0000-4000-8000-000000000006",
+   "createdAt": 1797484192333,
+   "sessionId": "00000000-0000-4000-8000-000000000005",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-2",
+   "updatedAt": 1797484725023,
+   "usage": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 0,
+    "factoryCredits": 906877,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "tokenCountsScope": "tokenCountsScope-1"
+   }
+  }
+ ]
+}

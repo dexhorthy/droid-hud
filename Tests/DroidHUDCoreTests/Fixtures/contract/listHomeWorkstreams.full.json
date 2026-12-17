@@ -1,0 +1,25 @@
+{
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ },
+ "workstreams": [
+  {
+   "access": "member",
+   "attention": {
+    "kind": "ask-user",
+    "since": 3
+   },
+   "createdAt": 1797477576337,
+   "needsActionCount": 3,
+   "preview": {
+    "at": 3,
+    "text": "text-1"
+   },
+   "sessionId": "sessionId-1",
+   "status": "running",
+   "title": "title-1",
+   "updatedAt": 1797477576337
+  }
+ ]
+}

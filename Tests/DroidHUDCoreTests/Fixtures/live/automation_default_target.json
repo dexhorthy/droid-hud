@@ -1,0 +1,8 @@
+{
+ "available": true,
+ "environmentName": "environmentName-1",
+ "machineType": "dynamic",
+ "needsSetup": false,
+ "serviceAccountName": "serviceAccountName-1",
+ "serviceAccountRequired": true
+}

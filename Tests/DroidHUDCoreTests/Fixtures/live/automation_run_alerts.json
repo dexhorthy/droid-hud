@@ -1,0 +1,9 @@
+{
+ "alerts": [],
+ "events": [],
+ "outages": [],
+ "pagination": {
+  "hasMore": false,
+  "nextCursor": null
+ }
+}

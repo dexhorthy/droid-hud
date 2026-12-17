@@ -1,0 +1,58 @@
+{
+ "data": [
+  {
+   "cache_read_tokens": 3,
+   "cache_write_tokens": 3,
+   "date": "date-1",
+   "input_tokens": 3,
+   "output_tokens": 3
+  },
+  {
+   "billable_tokens": 3,
+   "by_model": [
+    {
+     "billable_tokens": 3,
+     "input_tokens": 3,
+     "model_id": "model_id-1",
+     "model_tier": "model_tier-1",
+     "output_tokens": 3
+    }
+   ],
+   "by_user": [
+    {
+     "billable_tokens": 3,
+     "by_model": [
+      {
+       "billable_tokens": 3,
+       "input_tokens": 3,
+       "model_id": "model_id-1",
+       "model_tier": "model_tier-1",
+       "output_tokens": 3
+      }
+     ],
+     "by_source": [
+      {
+       "billable_tokens": 3,
+       "source": "source-1"
+      }
+     ],
+     "input_tokens": 3,
+     "output_tokens": 3,
+     "user_email": "user_email-1",
+     "user_id": "user_id-1"
+    }
+   ],
+   "cache_read_tokens": 3,
+   "cache_write_tokens": 3,
+   "date": "date-1",
+   "input_tokens": 3,
+   "output_tokens": 3
+  }
+ ],
+ "meta": {
+  "end_date": "end_date-1",
+  "org_id": "org_id-1",
+  "other_user_usage_restricted": true,
+  "start_date": "start_date-1"
+ }
+}

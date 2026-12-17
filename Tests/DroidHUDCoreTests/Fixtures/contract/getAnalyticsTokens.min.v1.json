@@ -1,0 +1,18 @@
+{
+ "data": [
+  {
+   "date": "date-1"
+  },
+  {
+   "billable_tokens": 3,
+   "by_model": null,
+   "by_user": null,
+   "date": "date-1"
+  }
+ ],
+ "meta": {
+  "end_date": "end_date-1",
+  "org_id": "org_id-1",
+  "start_date": "start_date-1"
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "archived": true,
+ "artifacts": [
+  {
+   "action": "merge",
+   "connector": "connector-1",
+   "createdAt": "createdAt-1",
+   "externalId": "externalId-1",
+   "fileRole": "spec",
+   "id": "id-1",
+   "kind": "link",
+   "provider": "connector",
+   "source": "user_message",
+   "title": "title-1",
+   "toolCallId": "toolCallId-1",
+   "url": "https://example.com/url"
+  }
+ ],
+ "completedAt": 1797477576337,
+ "computerId": "computerId-1",
+ "createdAt": 1797477576337,
+ "factoryCredits": 3,
+ "messageCount": 3,
+ "parent_session_id": "parent_session_id-1",
+ "pinned": true,
+ "sessionId": "sessionId-1",
+ "sessionSettings": {
+  "allowSubagentsInScripts": true,
+  "apiProviderLock": "databricks",
+  "archivedAt": "archivedAt-1",
+  "autonomyLevel": "high",
+  "autonomyMode": "auto-high",
+  "compactionModel": "compactionModel-1",
+  "compactionThresholdCheckEnabled": true,
+  "disabledToolIds": [
+   "disabledToolIds-1"
+  ],
+  "enabledToolIds": [
+   "enabledToolIds-1"
+  ],
+  "interactionMode": "mission",
+  "model": "model-1",
+  "providerLock": "bedrock-converse",
+  "providerLockTimestamp": "providerLockTimestamp-1",
+  "reasoningEffort": "max",
+  "restrictToolIds": [
+   "restrictToolIds-1"
+  ],
+  "specModeModel": "specModeModel-1",
+  "specModeReasoningEffort": "max",
+  "tags": [
+   {
+    "metadata": {},
+    "name": "name-1"
+   }
+  ],
+  "toolExecutionMode": "script_only",
+  "worktree": {
+   "branch": "branch-1",
+   "lifecycle": "persistent",
+   "parentWorktreePath": "parentWorktreePath-1",
+   "path": "path-1",
+   "removedAt": "removedAt-1",
+   "repoRoot": "repoRoot-1",
+   "setupProfileId": "setupProfileId-1"
+  }
+ },
+ "status": "running",
+ "tags": [
+  {
+   "metadata": {},
+   "name": "name-1"
+  }
+ ],
+ "title": "title-1",
+ "updatedAt": 1797477576337
+}

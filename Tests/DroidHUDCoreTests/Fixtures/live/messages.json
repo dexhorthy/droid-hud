@@ -1,0 +1,62 @@
+{
+ "messages": [
+  {
+   "apiProvider": "azure_anthropic",
+   "content": [
+    {
+     "text": "text-1",
+     "type": "text"
+    }
+   ],
+   "createdAt": 1797484685317,
+   "id": "00000000-0000-4000-8000-000000000032",
+   "modelId": "claude-opus-5-5",
+   "parentId": "00000000-0000-4000-8000-000000000033",
+   "reasoningEffort": "medium",
+   "role": "assistant",
+   "seq": 553,
+   "updatedAt": 1797484685317
+  },
+  {
+   "content": [
+    {
+     "content": [
+      {
+       "text": "text-2",
+       "type": "text"
+      }
+     ],
+     "isError": false,
+     "toolUseId": "id-fixture-0034",
+     "type": "tool_result"
+    }
+   ],
+   "createdAt": 1797484682279,
+   "id": "00000000-0000-4000-8000-000000000033",
+   "parentId": "id-fixture-0035",
+   "role": "tool",
+   "seq": 552,
+   "updatedAt": 1797484682279
+  },
+  {
+   "content": [
+    {
+     "content": "content-1",
+     "toolUseId": "id-fixture-0036",
+     "type": "tool_result"
+    }
+   ],
+   "createdAt": 1797484682254,
+   "id": "id-fixture-0035",
+   "parentId": "id-fixture-0037",
+   "role": "tool",
+   "seq": 551,
+   "updatedAt": 1797484682254,
+   "visibility": "visibility-1"
+  }
+ ],
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ }
+}

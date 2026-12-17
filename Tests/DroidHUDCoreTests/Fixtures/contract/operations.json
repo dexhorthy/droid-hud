@@ -1,0 +1,3230 @@
+{
+ "info": "0.1.0",
+ "operations": [
+  {
+   "method": "GET",
+   "operationId": "getBillingTokenLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/billing/limits"
+  },
+  {
+   "method": "GET",
+   "operationId": "listUserOrganizations",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/cli/org"
+  },
+  {
+   "method": "GET",
+   "operationId": "getWhoami",
+   "parameters": [
+    {
+     "enum": [
+      "true"
+     ],
+     "in": "header",
+     "name": "X-Factory-Whoami-Extended",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Session-Attribution",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/cli/whoami"
+  },
+  {
+   "method": "GET",
+   "operationId": "getHealth",
+   "parameters": [],
+   "path": "/api/health"
+  },
+  {
+   "method": "POST",
+   "operationId": "recordRemoteDelegationEvent",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/remote-delegations/events"
+  },
+  {
+   "method": "POST",
+   "operationId": "verifyActAsGrant",
+   "parameters": [],
+   "path": "/api/v0/act-as-grants/verify"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAgentProfiles",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles"
+  },
+  {
+   "method": "POST",
+   "operationId": "createAgentProfile",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteAgentProfile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "profileId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles/{profileId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAgentProfile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "profileId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles/{profileId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateAgentProfile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "profileId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles/{profileId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "duplicateAgentProfile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "profileId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/agent-profiles/{profileId}/duplicate"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomations",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "workstreamId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeWebhookTriggers",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeAutomationTriggers",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations"
+  },
+  {
+   "method": "POST",
+   "operationId": "createAutomation",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations"
+  },
+  {
+   "method": "POST",
+   "operationId": "openCiWorkflowPullRequest",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/edit"
+  },
+  {
+   "method": "GET",
+   "operationId": "listCiAutomationJobs",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/jobs"
+  },
+  {
+   "method": "GET",
+   "operationId": "listCiEligibleRepositories",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "owner",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/repositories"
+  },
+  {
+   "method": "GET",
+   "operationId": "listCiRepositoryOwners",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/repository-owners"
+  },
+  {
+   "method": "GET",
+   "operationId": "listCiAutomationRuns",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "repo",
+     "required": false,
+     "type": "array"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/runs"
+  },
+  {
+   "method": "GET",
+   "operationId": "scanCiRepositories",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "forceRefresh",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/ci/scan"
+  },
+  {
+   "method": "POST",
+   "operationId": "getAutomationHealth",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/health"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAutomationOrgDefaultTarget",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/org-default-target"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAutomationRunStats",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "windowDays",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/run-stats"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteAutomation",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAutomation",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeWebhookTriggers",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeAutomationTriggers",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateAutomation",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "startAutomationEditSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/edit-session"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationMemory",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/memory"
+  },
+  {
+   "method": "POST",
+   "operationId": "editAutomationMemory",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/memory/edit"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAutomationMemoryFile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/memory/file"
+  },
+  {
+   "method": "POST",
+   "operationId": "runAutomation",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "repoId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/run"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationRunAlerts",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/run-alerts"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationRuns",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeFactoryStandardCredits",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/runs"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateAutomationRunOutcome",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "runId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/runs/{runId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "startAutomationSetupSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/setup-session"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationSkills",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/skills"
+  },
+  {
+   "method": "POST",
+   "operationId": "editAutomationSkill",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/skills/edit"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAutomationSkillFile",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/skills/file"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationSlackDeliveries",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/slack/deliveries"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAutomationWebhookDeliveries",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/webhook/deliveries"
+  },
+  {
+   "method": "POST",
+   "operationId": "rotateAutomationWebhook",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "automationId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/automations/{automationId}/webhook/rotate"
+  },
+  {
+   "method": "GET",
+   "operationId": "listComputers",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "hostId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "serviceAccountId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeProvisioningSteps",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeUnlisted",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers"
+  },
+  {
+   "method": "POST",
+   "operationId": "createComputer",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers"
+  },
+  {
+   "method": "POST",
+   "operationId": "bulkCreateComputers",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/bulk"
+  },
+  {
+   "method": "POST",
+   "operationId": "bulkDeleteComputers",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/bulk/delete"
+  },
+  {
+   "method": "GET",
+   "operationId": "getComputerByName",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "name",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "serviceAccountId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeProvisioningSteps",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/name/{name}"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAvailableComputerProviders",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/providers"
+  },
+  {
+   "method": "GET",
+   "operationId": "listComputerSecrets",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/secrets"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateComputerSecrets",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/secrets"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteComputer",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getComputer",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "format": "uuid",
+     "in": "query",
+     "name": "sharedSessionId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeProvisioningSteps",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateComputer",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "recordComputerActivity",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "format": "uuid",
+     "in": "query",
+     "name": "sharedSessionId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/activity"
+  },
+  {
+   "method": "POST",
+   "operationId": "completeComputerFileUpload",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "fileName",
+     "pattern": "^(?=.*\\S)(?!.*[\\\\/])(?!.*\\.\\.)(?!.*[\\x00-\\x1F\\x7F]).+$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/files/{fileName}/complete-upload"
+  },
+  {
+   "method": "POST",
+   "operationId": "createComputerFileDownload",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "fileName",
+     "pattern": "^(?=.*\\S)(?!.*[\\\\/])(?!.*\\.\\.)(?!.*[\\x00-\\x1F\\x7F]).+$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/files/{fileName}/create-download"
+  },
+  {
+   "method": "POST",
+   "operationId": "createComputerFileUpload",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "fileName",
+     "pattern": "^(?=.*\\S)(?!.*[\\\\/])(?!.*\\.\\.)(?!.*[\\x00-\\x1F\\x7F]).+$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/files/{fileName}/create-upload"
+  },
+  {
+   "method": "POST",
+   "operationId": "retryInstallDeps",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/install-deps"
+  },
+  {
+   "method": "GET",
+   "operationId": "getComputerMetrics",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "format": "date-time",
+     "in": "query",
+     "name": "start",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/metrics"
+  },
+  {
+   "method": "POST",
+   "operationId": "refreshComputer",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/refresh"
+  },
+  {
+   "method": "POST",
+   "operationId": "restartComputer",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "computerId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/computers/{computerId}/restart"
+  },
+  {
+   "method": "POST",
+   "operationId": "executeDroidTurn",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/droid/execute"
+  },
+  {
+   "method": "GET",
+   "operationId": "listEnvironments",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "serviceAccountId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments"
+  },
+  {
+   "method": "POST",
+   "operationId": "createEnvironment",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments"
+  },
+  {
+   "method": "GET",
+   "operationId": "listEnvironmentBuildStatuses",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "environmentIds",
+     "required": true,
+     "type": "array"
+    },
+    {
+     "in": "query",
+     "name": "serviceAccountId",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/build-statuses"
+  },
+  {
+   "method": "POST",
+   "operationId": "ensureDefaultEnvironment",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/default"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setDefaultEnvironment",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/default"
+  },
+  {
+   "method": "GET",
+   "operationId": "listEnvironmentSources",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/source-options"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteEnvironment",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getEnvironment",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateEnvironment",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getEnvironmentBuildDiagnostics",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}/build-diagnostics"
+  },
+  {
+   "method": "POST",
+   "operationId": "retryEnvironmentBuild",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}/builds"
+  },
+  {
+   "method": "POST",
+   "operationId": "cancelEnvironmentBuild",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "buildId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}/builds/{buildId}/cancel"
+  },
+  {
+   "method": "GET",
+   "operationId": "getEnvironmentBuildAttemptDiagnostics",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "environmentId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "buildId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/environments/{environmentId}/builds/{buildId}/diagnostics"
+  },
+  {
+   "method": "GET",
+   "operationId": "listMachineTemplates",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/machines/templates"
+  },
+  {
+   "method": "POST",
+   "operationId": "createMachineTemplate",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/machines/templates"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteMachineTemplate",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "templateId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/machines/templates/{templateId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getMachineTemplate",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "templateId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/machines/templates/{templateId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateMachineTemplate",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "templateId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/machines/templates/{templateId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "listOrganizationApiKeys",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/api-keys"
+  },
+  {
+   "method": "GET",
+   "operationId": "listOrganizationAuditEvents",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "enum": [
+      "user_lifecycle_change",
+      "user_limit_change",
+      "membership_change",
+      "api_key_lifecycle_change",
+      "service_account_change",
+      "integration_change",
+      "organization_lifecycle_change",
+      "managed_settings_change",
+      "compliance_settings_change",
+      "organization_security_settings_change",
+      "analytics_settings_change",
+      "connector_availability_change",
+      "connector_tool_invoked",
+      "mcp_tool_invoked",
+      "user_mcp_server_change",
+      "compute_deployment_change",
+      "computer_secrets_change",
+      "computer_provisioning_change",
+      "organization_monthly_usage_settings_change",
+      "delegation_activity",
+      "remote_delegation_config_change",
+      "agent_readiness_report_change",
+      "agent_readiness_criterion_change",
+      "sandbox_environment_change",
+      "context_space_member_change",
+      "context_space_delete",
+      "context_document_change",
+      "workstream_ownership_transfer",
+      "computer_owner_transfer",
+      "computer_created",
+      "automation_owner_transfer",
+      "automation_run_requested",
+      "automation_qa_files_updated",
+      "workstream_member_invite",
+      "workstream_member_start",
+      "workstream_member_remove",
+      "workstream_member_leave",
+      "session_member_invite_create",
+      "session_member_invite_accept",
+      "session_member_invite_decline",
+      "session_member_invite_cancel",
+      "session_member_invite_role_change",
+      "session_member_invite_resend",
+      "session_member_invite_void",
+      "session_member_invite_expire",
+      "session_member_role_change",
+      "session_link_role_change",
+      "session_member_link_join",
+      "session_member_thread_join",
+      "provider_credential_change",
+      "session_created",
+      "session_surface_sync_change",
+      "prem_licensing_key_rotated",
+      "session_placement_change",
+      "directory_group_change",
+      "workstream_limit_change",
+      "workstream_limit_request_create",
+      "workstream_limit_request_decide",
+      "workstream_limit_request_cancel",
+      "dataset_change",
+      "purpose_bound_api_key_read",
+      "org_key_role_command",
+      "mcp_oauth_connection_change",
+      "mcp_oauth_client_change",
+      "mcp_vault_credential_device_send",
+      "hosted_plugin_marketplace_change",
+      "user_preferences_change",
+      "org_appearance_change"
+     ],
+     "in": "query",
+     "name": "eventType",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "enum": [
+      "user_lifecycle_change",
+      "user_limit_change",
+      "membership_change",
+      "api_key_lifecycle_change",
+      "service_account_change",
+      "integration_change",
+      "organization_lifecycle_change",
+      "managed_settings_change",
+      "compliance_settings_change",
+      "organization_security_settings_change",
+      "analytics_settings_change",
+      "connector_availability_change",
+      "connector_tool_invoked",
+      "mcp_tool_invoked",
+      "user_mcp_server_change",
+      "compute_deployment_change",
+      "computer_secrets_change",
+      "computer_provisioning_change",
+      "organization_monthly_usage_settings_change",
+      "delegation_activity",
+      "remote_delegation_config_change",
+      "agent_readiness_report_change",
+      "agent_readiness_criterion_change",
+      "sandbox_environment_change",
+      "context_space_member_change",
+      "context_space_delete",
+      "context_document_change",
+      "workstream_ownership_transfer",
+      "computer_owner_transfer",
+      "computer_created",
+      "automation_owner_transfer",
+      "automation_run_requested",
+      "automation_qa_files_updated",
+      "workstream_member_invite",
+      "workstream_member_start",
+      "workstream_member_remove",
+      "workstream_member_leave",
+      "session_member_invite_create",
+      "session_member_invite_accept",
+      "session_member_invite_decline",
+      "session_member_invite_cancel",
+      "session_member_invite_role_change",
+      "session_member_invite_resend",
+      "session_member_invite_void",
+      "session_member_invite_expire",
+      "session_member_role_change",
+      "session_link_role_change",
+      "session_member_link_join",
+      "session_member_thread_join",
+      "provider_credential_change",
+      "session_created",
+      "session_surface_sync_change",
+      "prem_licensing_key_rotated",
+      "session_placement_change",
+      "directory_group_change",
+      "workstream_limit_change",
+      "workstream_limit_request_create",
+      "workstream_limit_request_decide",
+      "workstream_limit_request_cancel",
+      "dataset_change",
+      "purpose_bound_api_key_read",
+      "org_key_role_command",
+      "mcp_oauth_connection_change",
+      "mcp_oauth_client_change",
+      "mcp_vault_credential_device_send",
+      "hosted_plugin_marketplace_change",
+      "user_preferences_change",
+      "org_appearance_change"
+     ],
+     "in": "query",
+     "name": "excludeEventType",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "enum": [
+      "organization",
+      "user"
+     ],
+     "in": "query",
+     "name": "scope",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "actorId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "connectorUserId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "format": "date-time",
+     "in": "query",
+     "name": "startDate",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "format": "date-time",
+     "in": "query",
+     "name": "endDate",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "organization",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/audit"
+  },
+  {
+   "method": "GET",
+   "operationId": "getComputerAccess",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/computer-access"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateComputerAccess",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/computer-access"
+  },
+  {
+   "method": "GET",
+   "operationId": "listOrganizationComputerSecrets",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/computer-secrets"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateOrganizationComputerSecrets",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/computer-secrets"
+  },
+  {
+   "method": "GET",
+   "operationId": "getEnterpriseControls",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/enterprise-controls"
+  },
+  {
+   "method": "GET",
+   "operationId": "listEnterpriseControlChangeHistory",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/enterprise-controls/history"
+  },
+  {
+   "method": "GET",
+   "operationId": "listOrganizationGroups",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/groups"
+  },
+  {
+   "method": "GET",
+   "operationId": "getGlobalLimit",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/global"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setGlobalLimit",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/global"
+  },
+  {
+   "method": "GET",
+   "operationId": "getGroupLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/groups"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setGroupLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/groups"
+  },
+  {
+   "method": "GET",
+   "operationId": "getSharedUserLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/shared"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setSharedUserLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/shared"
+  },
+  {
+   "method": "GET",
+   "operationId": "getUserLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/users"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setUserLimits",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/usage/limits/users"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "removeUser",
+   "parameters": [
+    {
+     "format": "email",
+     "in": "query",
+     "name": "email",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/users"
+  },
+  {
+   "method": "GET",
+   "operationId": "listOrganizationUsers",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeRole",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeStatus",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeGroups",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/users"
+  },
+  {
+   "method": "POST",
+   "operationId": "inviteUser",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/organization/users/invite"
+  },
+  {
+   "method": "GET",
+   "operationId": "listReadinessReports",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "repoUrl",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "createdAfter",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/readiness-reports"
+  },
+  {
+   "method": "GET",
+   "operationId": "getReadinessReport",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "reportId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/readiness-reports/{reportId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "listServiceAccounts",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts"
+  },
+  {
+   "method": "POST",
+   "operationId": "createServiceAccount",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts"
+  },
+  {
+   "method": "GET",
+   "operationId": "listServiceAccountRunAsOptions",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/run-as"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteServiceAccount",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getServiceAccount",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateServiceAccount",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setServiceAccountAccess",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/access"
+  },
+  {
+   "method": "GET",
+   "operationId": "listServiceAccountApiKeys",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/api-keys"
+  },
+  {
+   "method": "POST",
+   "operationId": "createServiceAccountApiKey",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/api-keys"
+  },
+  {
+   "method": "POST",
+   "operationId": "revokeServiceAccountApiKey",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "keyId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/api-keys/{keyId}/revoke"
+  },
+  {
+   "method": "POST",
+   "operationId": "rotateServiceAccountApiKey",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "keyId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/api-keys/{keyId}/rotate"
+  },
+  {
+   "method": "GET",
+   "operationId": "listServiceAccountConnectors",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/connectors"
+  },
+  {
+   "method": "POST",
+   "operationId": "disconnectServiceAccountConnector",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "connector",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/connectors/{connector}/disconnect"
+  },
+  {
+   "method": "POST",
+   "operationId": "createServiceAccountConnectorLink",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "connector",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/connectors/{connector}/link"
+  },
+  {
+   "method": "GET",
+   "operationId": "listServiceAccountGitCredentials",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/git-credentials"
+  },
+  {
+   "method": "POST",
+   "operationId": "setServiceAccountGitCredential",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/git-credentials"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteServiceAccountGitCredential",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "integration",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/git-credentials/{integration}"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setServiceAccountLock",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/lock"
+  },
+  {
+   "method": "PUT",
+   "operationId": "setServiceAccountOwners",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "serviceAccountId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/service-accounts/{serviceAccountId}/owners"
+  },
+  {
+   "method": "GET",
+   "operationId": "listSessions",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "computerId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "sessionIds",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "excludeSubagents",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "updatedAfter",
+     "pattern": "^(0|[1-9]\\d{0,15})$",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "updatedBefore",
+     "pattern": "^(0|[1-9]\\d{0,15})$",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions"
+  },
+  {
+   "method": "POST",
+   "operationId": "createSession",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions"
+  },
+  {
+   "method": "POST",
+   "operationId": "searchSessions",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/search"
+  },
+  {
+   "method": "GET",
+   "operationId": "listWorkstreams",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/workstreams"
+  },
+  {
+   "method": "POST",
+   "operationId": "createWorkstream",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/workstreams"
+  },
+  {
+   "method": "GET",
+   "operationId": "listHomeWorkstreams",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/workstreams/home"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "computerId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "computerId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includePinned",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}"
+  },
+  {
+   "method": "PATCH",
+   "operationId": "updateSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "listChildSessions",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "includeArtifacts",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeAttention",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeUsage",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeArchived",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includeComputerRemovedReason",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "query",
+     "name": "includePresence",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/children"
+  },
+  {
+   "method": "GET",
+   "operationId": "listSessionElicitations",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/elicitations"
+  },
+  {
+   "method": "POST",
+   "operationId": "answerSessionElicitation",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "requestId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "Idempotency-Key",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "Factory-Agent-Hub-User",
+     "pattern": "^[\\x20-\\x7E]{1,256}$",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/elicitations/{requestId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "interruptSession",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/interrupt"
+  },
+  {
+   "method": "GET",
+   "operationId": "getMessages",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "computerId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "enum": [
+      "user",
+      "assistant",
+      "tool"
+     ],
+     "in": "query",
+     "name": "role",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/messages"
+  },
+  {
+   "method": "POST",
+   "operationId": "postMessage",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "Idempotency-Key",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "Factory-Agent-Hub-User",
+     "pattern": "^[\\x20-\\x7E]{1,256}$",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/messages"
+  },
+  {
+   "method": "GET",
+   "operationId": "getMessage",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "sessionId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "messageId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "computerId",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/sessions/{sessionId}/messages/{messageId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "listWikiRuns",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki"
+  },
+  {
+   "method": "POST",
+   "operationId": "createWikiRun",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki"
+  },
+  {
+   "method": "GET",
+   "operationId": "listWikiRunHistory",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "repoUrl",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/history/{repoUrl}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getWikiUploadAccess",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "repoUrl",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/upload-access"
+  },
+  {
+   "method": "POST",
+   "operationId": "createWikiVideoUploadUrl",
+   "parameters": [
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/video-upload-url"
+  },
+  {
+   "method": "DELETE",
+   "operationId": "deleteWikiRun",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "getWikiRun",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}"
+  },
+  {
+   "method": "GET",
+   "operationId": "exportWikiRun",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}/export"
+  },
+  {
+   "method": "GET",
+   "operationId": "getWikiPage",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "path",
+     "name": "pageId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}/pages/{pageId}"
+  },
+  {
+   "method": "POST",
+   "operationId": "updateWikiRunPrivacy",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}/privacy"
+  },
+  {
+   "method": "GET",
+   "operationId": "searchWikiRun",
+   "parameters": [
+    {
+     "in": "path",
+     "name": "wikiRunId",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "q",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v0/wiki/{wikiRunId}/search"
+  },
+  {
+   "method": "GET",
+   "operationId": "getAnalyticsTokens",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "startDate",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "endDate",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "enum": [
+      "model",
+      "reasoning_effort"
+     ],
+     "in": "query",
+     "name": "group_by",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v1/analytics/tokens"
+  },
+  {
+   "method": "GET",
+   "operationId": "listAnalyticsUsers",
+   "parameters": [
+    {
+     "in": "query",
+     "name": "startDate",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "endDate",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "limit",
+     "required": false
+    },
+    {
+     "in": "query",
+     "name": "cursor",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "query",
+     "name": "search",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "in": "header",
+     "name": "X-Factory-Org-Id",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "path": "/api/v1/analytics/users"
+  }
+ ]
+}

@@ -1,0 +1,293 @@
+{
+ "defaultEnvironmentId": "00000000-0000-4000-8000-000000000007",
+ "environments": [
+  {
+   "activeRepositories": [],
+   "activeRepositoryCheckouts": [],
+   "activeSource": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "computerSizes": [
+    {
+     "cpuMillis": 4000,
+     "isDefault": true,
+     "label": "label-1",
+     "memoryMiB": 8192,
+     "preset": "medium"
+    }
+   ],
+   "createdAt": 1795549319247,
+   "id": "00000000-0000-4000-8000-000000000043",
+   "lastSuccessfulBuildAt": 1797453685621,
+   "latestBuild": {
+    "createdAt": 1797453638586,
+    "excerpt": "excerpt-1",
+    "finishedAt": 1797453685621,
+    "id": "00000000-0000-4000-8000-000000000044",
+    "promotedAt": 1797453685621,
+    "repositories": [],
+    "startedAt": 1797453639973,
+    "status": "succeeded",
+    "trigger": "scheduled",
+    "truncated": true,
+    "withheld": false
+   },
+   "name": "name-9",
+   "repositories": [],
+   "scope": "user",
+   "setupScript": "setupScript-1",
+   "source": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "status": "ready",
+   "updatedAt": 1797453685621
+  },
+  {
+   "activeRepositories": [
+    {
+     "script": "",
+     "url": "https://example.com/url/5"
+    },
+    {
+     "script": "",
+     "url": "https://example.com/url/6"
+    }
+   ],
+   "activeRepositoryCheckouts": [
+    {
+     "path": "path-1",
+     "repoUrl": "https://example.com/repoUrl/1"
+    },
+    {
+     "path": "path-2",
+     "repoUrl": "https://example.com/repoUrl/2"
+    }
+   ],
+   "activeSource": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "computerSizes": [
+    {
+     "cpuMillis": 4000,
+     "isDefault": true,
+     "label": "label-1",
+     "memoryMiB": 8192,
+     "preset": "medium"
+    }
+   ],
+   "createdAt": 1797477037140,
+   "id": "00000000-0000-4000-8000-000000000045",
+   "lastSuccessfulBuildAt": 1797477089885,
+   "latestBuild": {
+    "createdAt": 1797477037140,
+    "excerpt": "excerpt-2",
+    "finishedAt": 1797477089885,
+    "id": "00000000-0000-4000-8000-000000000046",
+    "promotedAt": 1797477089885,
+    "repositories": [
+     {
+      "commitSha": "commitSha-1",
+      "defaultBranch": "main",
+      "name": "name-12",
+      "url": "https://example.com/url/6"
+     },
+     {
+      "commitSha": "commitSha-2",
+      "defaultBranch": "main",
+      "name": "name-13",
+      "url": "https://example.com/url/5"
+     }
+    ],
+    "startedAt": 1797477038399,
+    "status": "succeeded",
+    "trigger": "create",
+    "truncated": true,
+    "withheld": false
+   },
+   "name": "name-12",
+   "repositories": [
+    {
+     "script": "",
+     "url": "https://example.com/url/5"
+    },
+    {
+     "script": "",
+     "url": "https://example.com/url/6"
+    }
+   ],
+   "scope": "organization",
+   "source": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "status": "ready",
+   "updatedAt": 1797477089885
+  },
+  {
+   "activeRepositories": [],
+   "activeRepositoryCheckouts": [],
+   "activeSource": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "computerSizes": [
+    {
+     "cpuMillis": 4000,
+     "isDefault": true,
+     "label": "label-1",
+     "memoryMiB": 8192,
+     "preset": "medium"
+    }
+   ],
+   "createdAt": 1795393633819,
+   "id": "00000000-0000-4000-8000-000000000007",
+   "isDefault": true,
+   "lastSuccessfulBuildAt": 1797467845436,
+   "latestBuild": {
+    "createdAt": 1797467800032,
+    "excerpt": "excerpt-3",
+    "finishedAt": 1797467845436,
+    "id": "00000000-0000-4000-8000-000000000047",
+    "promotedAt": 1797467845436,
+    "repositories": [],
+    "startedAt": 1797467801020,
+    "status": "succeeded",
+    "trigger": "scheduled",
+    "truncated": true,
+    "withheld": false
+   },
+   "name": "name-14",
+   "repositories": [],
+   "scope": "organization",
+   "source": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "status": "ready",
+   "updatedAt": 1797467845436
+  },
+  {
+   "activeRepositories": [
+    {
+     "script": "",
+     "url": "https://example.com/url/7"
+    }
+   ],
+   "activeRepositoryCheckouts": [
+    {
+     "path": "path-3",
+     "repoUrl": "https://example.com/repoUrl/3"
+    }
+   ],
+   "activeSource": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "computerSizes": [
+    {
+     "cpuMillis": 4000,
+     "isDefault": true,
+     "label": "label-1",
+     "memoryMiB": 8192,
+     "preset": "medium"
+    }
+   ],
+   "createdAt": 1796525040349,
+   "id": "00000000-0000-4000-8000-000000000048",
+   "lastSuccessfulBuildAt": 1797460082215,
+   "latestBuild": {
+    "createdAt": 1797460025724,
+    "excerpt": "excerpt-4",
+    "finishedAt": 1797460082215,
+    "id": "00000000-0000-4000-8000-000000000049",
+    "promotedAt": 1797460082215,
+    "repositories": [
+     {
+      "commitSha": "commitSha-3",
+      "defaultBranch": "main",
+      "name": "name-16",
+      "url": "https://example.com/url/7"
+     }
+    ],
+    "startedAt": 1797460029088,
+    "status": "succeeded",
+    "trigger": "scheduled",
+    "truncated": true,
+    "withheld": false
+   },
+   "name": "name-15",
+   "repositories": [
+    {
+     "script": "",
+     "url": "https://example.com/url/7"
+    }
+   ],
+   "scope": "organization",
+   "source": {
+    "id": "factory-default",
+    "name": "name-11",
+    "provider": {
+     "id": "factory-managed",
+     "name": "name-10"
+    },
+    "providerType": "e2b",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true
+   },
+   "status": "ready",
+   "updatedAt": 1797460082215
+  }
+ ]
+}

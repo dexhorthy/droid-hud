@@ -1,0 +1,18 @@
+{
+ "data": [
+  {
+   "billable_tokens": 3,
+   "date": "date-1",
+   "group_key": "group_key-1",
+   "input_tokens": 3,
+   "output_tokens": 3
+  }
+ ],
+ "meta": {
+  "end_date": "end_date-1",
+  "group_by": "group_by-1",
+  "org_id": "org_id-1",
+  "other_user_usage_restricted": true,
+  "start_date": "start_date-1"
+ }
+}

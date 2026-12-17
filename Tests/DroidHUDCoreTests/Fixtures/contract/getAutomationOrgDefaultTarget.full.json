@@ -1,0 +1,8 @@
+{
+ "available": true,
+ "environmentName": "environmentName-1",
+ "machineType": "persistent",
+ "needsSetup": true,
+ "serviceAccountName": "serviceAccountName-1",
+ "serviceAccountRequired": true
+}

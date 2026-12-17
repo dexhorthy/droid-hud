@@ -1,0 +1,74 @@
+{
+ "elicitations": [
+  {
+   "associatedSessionIds": [
+    "associatedSessionIds-1"
+   ],
+   "options": [
+    {
+     "label": "label-1",
+     "value": "cancel"
+    }
+   ],
+   "requestId": "requestId-1",
+   "toolUses": [
+    {
+     "confirmationType": "script",
+     "details": {
+      "fileName": "fileName-1",
+      "filePath": "filePath-1",
+      "impactLevel": "impactLevel-1",
+      "newContent": "newContent-1",
+      "oldContent": "oldContent-1",
+      "riskLevelReason": "riskLevelReason-1",
+      "type": "edit"
+     },
+     "toolUse": {
+      "id": "id-1",
+      "input": {},
+      "name": "name-1",
+      "namespace": "namespace-1",
+      "scriptExecution": {
+       "outerToolUseId": "outerToolUseId-1",
+       "runId": "runId-1",
+       "seen": 3,
+       "site": 3,
+       "step": {
+        "offset": 3,
+        "text": "text-1"
+       }
+      },
+      "scriptOracle": {
+       "callCount": 3,
+       "rows": []
+      },
+      "thoughtSignature": "thoughtSignature-1",
+      "type": "tool_use"
+     }
+    }
+   ],
+   "type": "permission"
+  },
+  {
+   "blocking": true,
+   "questions": [
+    {
+     "context": "context-1",
+     "index": 3,
+     "multiSelect": true,
+     "optionDescriptions": [
+      "optionDescriptions-1"
+     ],
+     "options": [
+      "options-1"
+     ],
+     "question": "question-1",
+     "topic": "topic-1"
+    }
+   ],
+   "requestId": "requestId-1",
+   "toolCallId": "toolCallId-1",
+   "type": "ask-user"
+  }
+ ]
+}

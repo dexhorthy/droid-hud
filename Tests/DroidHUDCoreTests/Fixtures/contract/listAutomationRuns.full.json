@@ -1,0 +1,40 @@
+{
+ "factoryStandardCreditsVisibility": "unavailable",
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ },
+ "runs": [
+  {
+   "completedAt": 1797477576337,
+   "delivery": {
+    "reason": "reason-1",
+    "status": "failed"
+   },
+   "errorMessage": "errorMessage-1",
+   "factoryStandardCredits": 3,
+   "failureReason": "failureReason-1",
+   "hostId": "hostId-1",
+   "modelFallback": {
+    "reason": "model_not_available_for_org",
+    "requestedModel": "requestedModel-1"
+   },
+   "outcome": "failure",
+   "outcomeOverride": {
+    "changedBy": "changedBy-1",
+    "note": "note-1",
+    "originalStatus": "originalStatus-1"
+   },
+   "outcomeOverrideRevision": 3,
+   "runId": "runId-1",
+   "sessionId": "sessionId-1",
+   "sourceAutomationId": "sourceAutomationId-1",
+   "sourceRunId": "sourceRunId-1",
+   "startedAt": 1797477576337,
+   "status": "running",
+   "title": "title-1",
+   "triggerSource": "automation",
+   "type": "run"
+  }
+ ]
+}

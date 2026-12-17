@@ -1,0 +1,12 @@
+{
+ "completedRuns": 3,
+ "daily": [
+  {
+   "completed": 3,
+   "date": "date-1",
+   "total": 3
+  }
+ ],
+ "totalRuns": 3,
+ "windowDays": 3
+}

@@ -1,0 +1,7 @@
+{
+ "code": "insufficient_role",
+ "detail": "This API key has no recorded creator, so it cannot access this resource.",
+ "requestId": "pdx1::fixture",
+ "status": 403,
+ "title": "Forbidden"
+}

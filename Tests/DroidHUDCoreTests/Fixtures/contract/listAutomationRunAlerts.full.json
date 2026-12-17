@@ -1,0 +1,42 @@
+{
+ "alerts": [
+  {
+   "errorMessage": "errorMessage-1",
+   "executionLocation": "remote",
+   "failureReason": "cancelled",
+   "runId": "runId-1",
+   "sourceAutomationId": "sourceAutomationId-1",
+   "sourceRunId": "sourceRunId-1",
+   "startedAt": 1797477576337,
+   "triggerSource": "automation"
+  }
+ ],
+ "events": [
+  {
+   "consecutiveFailureCount": 3,
+   "eventId": "eventId-1",
+   "eventType": "skipped",
+   "executionLocation": "remote",
+   "occurredAt": 1797477576337,
+   "reason": "reason-1",
+   "sourceAutomationId": "sourceAutomationId-1",
+   "sourceRunId": "sourceRunId-1"
+  }
+ ],
+ "outages": [
+  {
+   "closedReason": "schedule_changed",
+   "detectedBy": "watchdog",
+   "eventId": "eventId-1",
+   "executionLocation": "remote",
+   "firstMissedSlot": 3,
+   "missedSlotCount": 3,
+   "recoveredAt": 1797477576337,
+   "schedule": "schedule-1"
+  }
+ ],
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ }
+}

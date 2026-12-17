@@ -1,0 +1,11 @@
+[
+ {
+  "cpuCount": 3,
+  "cpuUsedPct": 3,
+  "diskTotal": 3,
+  "diskUsed": 3,
+  "memTotal": 3,
+  "memUsed": 3,
+  "timestamp": "timestamp-1"
+ }
+]

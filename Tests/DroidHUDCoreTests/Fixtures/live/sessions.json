@@ -1,0 +1,31 @@
+{
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "00000000-0000-4000-8000-000000000001"
+ },
+ "sessions": [
+  {
+   "computerId": "00000000-0000-4000-8000-000000000002",
+   "createdAt": 1797478020996,
+   "factoryCredits": 12240002,
+   "messageCount": 2117,
+   "sessionId": "00000000-0000-4000-8000-000000000001",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "spaceId": "00000000-0000-4000-8000-000000000003"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-1",
+   "updatedAt": 1797484688295
+  }
+ ]
+}

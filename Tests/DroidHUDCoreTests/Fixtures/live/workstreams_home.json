@@ -1,0 +1,30 @@
+{
+ "pagination": {
+  "hasMore": false,
+  "nextCursor": null
+ },
+ "workstreams": [
+  {
+   "access": "owner",
+   "attention": null,
+   "createdAt": 1797477576337,
+   "needsActionCount": null,
+   "preview": null,
+   "sessionId": "00000000-0000-4000-8000-000000000004",
+   "status": "idle",
+   "title": "title-6",
+   "updatedAt": 1797484685638
+  },
+  {
+   "access": "owner",
+   "attention": null,
+   "createdAt": 1795548940207,
+   "needsActionCount": null,
+   "preview": null,
+   "sessionId": "00000000-0000-4000-8000-000000000017",
+   "status": "idle",
+   "title": "title-7",
+   "updatedAt": 1795551588363
+  }
+ ]
+}

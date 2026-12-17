@@ -1,0 +1,6 @@
+{
+ "canManageOverage": false,
+ "hasActiveSubscription": true,
+ "overagePreference": "droidCore",
+ "usesTokenRateLimitsBilling": false
+}

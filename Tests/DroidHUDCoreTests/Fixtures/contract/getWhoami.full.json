@@ -1,0 +1,17 @@
+{
+ "attribution": {
+  "name": "name-1",
+  "receipt": "receipt-1",
+  "sessionId": "sessionId-1",
+  "sharedSessionMember": true,
+  "source": "ios",
+  "userId": "userId-1"
+ },
+ "inferenceRegion": "in",
+ "isEnterprise": true,
+ "orgId": "orgId-1",
+ "premBaseHostV2": "premBaseHostV2-1",
+ "principalKind": "service",
+ "region": "eu",
+ "userId": "userId-1"
+}

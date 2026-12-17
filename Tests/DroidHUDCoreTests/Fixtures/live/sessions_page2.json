@@ -1,0 +1,62 @@
+{
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "00000000-0000-4000-8000-000000000015"
+ },
+ "sessions": [
+  {
+   "computerId": "00000000-0000-4000-8000-000000000013",
+   "createdAt": 1797484155314,
+   "factoryCredits": 944761,
+   "messageCount": 129,
+   "parent_session_id": "00000000-0000-4000-8000-000000000012",
+   "sessionId": "00000000-0000-4000-8000-000000000011",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "missionId": "00000000-0000-4000-8000-000000000004"
+     },
+     "name": "mission-v2-subagent"
+    },
+    {
+     "metadata": {
+      "callingSessionId": "00000000-0000-4000-8000-000000000012",
+      "callingToolUseId": "id-fixture-0014",
+      "rootTurnId": "00000000-0000-4000-8000-000000000012"
+     },
+     "name": "subagent"
+    }
+   ],
+   "title": "title-4",
+   "updatedAt": 1797484720142
+  },
+  {
+   "computerId": "00000000-0000-4000-8000-000000000016",
+   "createdAt": 1797484181546,
+   "factoryCredits": 922541,
+   "messageCount": 219,
+   "parent_session_id": "00000000-0000-4000-8000-000000000004",
+   "sessionId": "00000000-0000-4000-8000-000000000015",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "evidence": "true",
+      "kind": "agent",
+      "machineLabel": "machineLabel-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorComputerId": "00000000-0000-4000-8000-000000000002",
+      "replyRoute": "replyRoute-1",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "templateId": "00000000-0000-4000-8000-000000000007"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-5",
+   "updatedAt": 1797484712373
+  }
+ ]
+}

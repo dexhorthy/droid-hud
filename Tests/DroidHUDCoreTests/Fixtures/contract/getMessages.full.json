@@ -1,0 +1,229 @@
+{
+ "messages": [
+  {
+   "apiProvider": "databricks",
+   "author": {
+    "name": "name-1",
+    "receipt": "receipt-1",
+    "sharedSessionMember": true,
+    "source": "ios",
+    "userId": "userId-1"
+   },
+   "catalogOwners": {},
+   "chatCompletionReasoningContent": "chatCompletionReasoningContent-1",
+   "chatCompletionReasoningField": "reasoning_content",
+   "content": [
+    {
+     "id": "id-1",
+     "text": "text-1",
+     "type": "text"
+    },
+    {
+     "elided": {
+      "bytes": 3,
+      "height": 3,
+      "lines": 3,
+      "preview": "preview-1",
+      "width": 3
+     },
+     "generated": true,
+     "id": "id-1",
+     "source": {
+      "data": "data-1",
+      "mediaType": "image/webp",
+      "type": "base64"
+     },
+     "type": "image"
+    },
+    {
+     "durationMs": 3,
+     "id": "id-1",
+     "progressUpdate": true,
+     "signature": "signature-1",
+     "signatureProvider": "bedrock-converse",
+     "thinking": "thinking-1",
+     "type": "thinking"
+    },
+    {
+     "data": "data-1",
+     "id": "id-1",
+     "type": "redacted_thinking"
+    },
+    {
+     "id": "id-1",
+     "input": {},
+     "name": "name-1",
+     "namespace": "namespace-1",
+     "scriptExecution": {
+      "outerToolUseId": "outerToolUseId-1",
+      "runId": "runId-1",
+      "seen": 3,
+      "site": 3,
+      "step": {
+       "offset": 3,
+       "text": "text-1"
+      }
+     },
+     "scriptOracle": {
+      "callCount": 3,
+      "rows": [
+       {
+        "count": 3,
+        "id": "id-1",
+        "input": {},
+        "path": [],
+        "site": 3,
+        "toolName": "toolName-1"
+       }
+      ]
+     },
+     "thoughtSignature": "thoughtSignature-1",
+     "type": "tool_use"
+    },
+    {
+     "content": "content-1",
+     "displayContent": "displayContent-1",
+     "elided": {
+      "bytes": 3,
+      "height": 3,
+      "lines": 3,
+      "preview": "preview-1",
+      "width": 3
+     },
+     "id": "id-1",
+     "isError": true,
+     "modelContent": "modelContent-1",
+     "modelOnly": true,
+     "respondedBy": {
+      "name": "name-1",
+      "receipt": "receipt-1",
+      "sharedSessionMember": true,
+      "source": "ios",
+      "userId": "userId-1"
+     },
+     "toolUseId": "toolUseId-1",
+     "type": "tool_result"
+    },
+    {
+     "elided": {
+      "bytes": 3,
+      "height": 3,
+      "lines": 3,
+      "preview": "preview-1",
+      "width": 3
+     },
+     "id": "id-1",
+     "source": {
+      "data": "data-1",
+      "mediaType": "application/pdf",
+      "name": "name-1",
+      "parsedData": "parsedData-1",
+      "path": "path-1",
+      "type": "base64"
+     },
+     "type": "document"
+    }
+   ],
+   "createdAt": 1797477576337,
+   "docCommentThread": {
+    "doc": {
+     "documentId": "documentId-1",
+     "kind": "space",
+     "spaceId": "spaceId-1"
+    },
+    "documentPath": "documentPath-1",
+    "threadId": "threadId-1"
+   },
+   "endedEarly": true,
+   "geminiNativeContent": "geminiNativeContent-1",
+   "geminiThoughtSignature": "geminiThoughtSignature-1",
+   "hiddenFromUserViews": true,
+   "hookCommands": [
+    {
+     "command": "command-1",
+     "timeout": 3
+    }
+   ],
+   "hookEndTime": 3,
+   "hookEventName": "hookEventName-1",
+   "hookMatcher": "hookMatcher-1",
+   "hookOrder": 3,
+   "hookParentId": "hookParentId-1",
+   "hookPreventedAction": true,
+   "hookResults": [
+    {
+     "cancelled": true,
+     "error": "error-1",
+     "exitCode": 3,
+     "stderr": "stderr-1",
+     "stdout": "stdout-1",
+     "suppressOutput": true
+    }
+   ],
+   "hookRowId": "hookRowId-1",
+   "hookStartTime": 3,
+   "hookStatus": "error",
+   "hookToolCallId": "hookToolCallId-1",
+   "id": "id-1",
+   "interactionMode": "mission",
+   "isError": true,
+   "isParallelExecution": true,
+   "isUserVisible": true,
+   "literalText": true,
+   "mentions": [
+    {
+     "name": "name-1",
+     "userId": "userId-1"
+    }
+   ],
+   "modelId": "modelId-1",
+   "noticeKind": "hybrid_client_refused",
+   "openaiEncryptedContent": "openaiEncryptedContent-1",
+   "openaiMessageId": "openaiMessageId-1",
+   "openaiPhase": "final_answer",
+   "openaiReasoningId": "openaiReasoningId-1",
+   "openaiReasoningSummary": "openaiReasoningSummary-1",
+   "parallelGroupId": "parallelGroupId-1",
+   "parentId": "parentId-1",
+   "quote": {
+    "authorName": "authorName-1",
+    "authorRole": "user",
+    "authorUserId": "authorUserId-1",
+    "excerpt": "excerpt-1",
+    "isPartial": true,
+    "messageId": "messageId-1",
+    "range": {
+     "end": 3,
+     "start": 3
+    }
+   },
+   "reasoningEffort": "max",
+   "reasoningEffortStepDown": {
+    "modelId": "modelId-1",
+    "requested": "max",
+    "used": "max"
+   },
+   "replyTo": [
+    "replyTo-1"
+   ],
+   "role": "system",
+   "routerId": "routerId-1",
+   "sender": {
+    "kind": "orchestrator",
+    "sessionId": "sessionId-1"
+   },
+   "seq": 3,
+   "sessionRename": {
+    "title": "title-1"
+   },
+   "systemNotice": true,
+   "updatedAt": 1797477576337,
+   "userMessageSource": "ios",
+   "visibility": "user_only"
+  }
+ ],
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ }
+}

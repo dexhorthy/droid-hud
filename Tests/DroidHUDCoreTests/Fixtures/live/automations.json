@@ -1,0 +1,54 @@
+{
+ "automations": [
+  {
+   "activationEpoch": null,
+   "canWrite": true,
+   "computerId": "00000000-0000-4000-8000-000000000002",
+   "computerName": "computerName-1",
+   "createdAt": 1797478030574,
+   "createdBy": {
+    "name": "name-8"
+   },
+   "creationSessionId": "00000000-0000-4000-8000-000000000004",
+   "creationSource": "cli",
+   "creationWorkstreamId": "00000000-0000-4000-8000-000000000004",
+   "description": "",
+   "id": "00000000-0000-4000-8000-000000000038",
+   "inFlightRunWorkflows": {},
+   "lastRunAt": "2026-12-17T04:00:14.199Z",
+   "lastRunSessionId": "00000000-0000-4000-8000-000000000004",
+   "lastSuccessOutcomeAt": 1797480014199,
+   "lastSyncedAt": 1797478030501,
+   "machineId": "00000000-0000-4000-8000-000000000002",
+   "model": "",
+   "name": "name-7",
+   "nextAutomationIds": [],
+   "nextExpectedRunAt": 1797487200000,
+   "ownerId": "sa_fixture0039",
+   "ownerPrincipalKind": "service",
+   "privacyLevel": "private",
+   "prompt": "prompt-1",
+   "runCount": 0,
+   "schedule": "0 */2 * * *",
+   "scheduler": {
+    "factoryMonoVersion": "factoryMonoVersion-1",
+    "replaceOperationId": "id-fixture-0040",
+    "startedAt": 1797478031380,
+    "state": "active",
+    "updatedAt": 1797478031380,
+    "vercelWorkflowRunId": "id-fixture-0041"
+   },
+   "status": "active",
+   "tags": [],
+   "targetSessionId": "00000000-0000-4000-8000-000000000004",
+   "triggerChannelIds": [],
+   "triggerChannelPatterns": [],
+   "triggerConfig": {
+    "sessionPrivacy": "private"
+   },
+   "triggerType": "schedule",
+   "updatedAt": 1797480014817,
+   "watchdogDueAt": 1797488100000
+  }
+ ]
+}

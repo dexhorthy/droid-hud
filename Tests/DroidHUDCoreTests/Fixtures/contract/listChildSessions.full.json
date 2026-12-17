@@ -1,0 +1,58 @@
+{
+ "archivedIncluded": true,
+ "sessions": [
+  {
+   "archivedAt": 1797477576337,
+   "artifacts": [
+    {
+     "action": "merge",
+     "connector": "connector-1",
+     "createdAt": "2026-12-17T05:10:32.427Z",
+     "externalId": "externalId-1",
+     "fileRole": "spec",
+     "id": "id-1",
+     "kind": "link",
+     "provider": "connector",
+     "source": "user_message",
+     "title": "title-1",
+     "toolCallId": "toolCallId-1",
+     "url": "https://example.com/url"
+    }
+   ],
+   "attention": {
+    "kind": "ask-user",
+    "since": 3
+   },
+   "computer": {
+    "id": "id-1",
+    "isOnline": true,
+    "name": "name-1",
+    "providerStatus": "failed",
+    "status": "error",
+    "templateId": "templateId-1"
+   },
+   "computerDeleted": true,
+   "computerId": "computerId-1",
+   "computerRemovedReason": "computer_lifetime_expired",
+   "createdAt": 1797477576337,
+   "sessionId": "sessionId-1",
+   "status": "running",
+   "tags": [
+    {
+     "metadata": {},
+     "name": "name-1"
+    }
+   ],
+   "title": "title-1",
+   "updatedAt": 1797477576337,
+   "usage": {
+    "cacheCreationTokens": 3,
+    "cacheReadTokens": 3,
+    "factoryCredits": 3,
+    "inputTokens": 3,
+    "outputTokens": 3,
+    "tokenCountsScope": "byok_only"
+   }
+  }
+ ]
+}

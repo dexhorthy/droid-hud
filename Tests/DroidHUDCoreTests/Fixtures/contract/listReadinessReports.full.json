@@ -1,0 +1,27 @@
+{
+ "pagination": {
+  "hasMore": true,
+  "nextCursor": "nextCursor-1"
+ },
+ "reports": [
+  {
+   "apps": {},
+   "branch": "branch-1",
+   "commitHash": "commitHash-1",
+   "createdAt": 1797477576337,
+   "droidVersion": "droidVersion-1",
+   "hasLocalChanges": true,
+   "hasNonRemoteCommits": true,
+   "modelUsed": {
+    "id": "id-1",
+    "reasoningEffort": "reasoningEffort-1"
+   },
+   "ownerUserId": "ownerUserId-1",
+   "privacyLevel": "privacyLevel-1",
+   "repoUrl": "https://example.com/repoUrl",
+   "report": {},
+   "reportId": "reportId-1",
+   "sourceSessionId": "sourceSessionId-1"
+  }
+ ]
+}

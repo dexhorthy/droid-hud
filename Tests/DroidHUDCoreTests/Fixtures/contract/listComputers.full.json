@@ -1,0 +1,58 @@
+{
+ "computers": [
+  {
+   "clonedRepoDirectories": [
+    "clonedRepoDirectories-1"
+   ],
+   "computerIdentity": {
+    "algorithm": "X25519",
+    "keyId": "keyId-1",
+    "publicKey": "publicKey-1",
+    "updatedAt": 1797477576337
+   },
+   "computerSource": {
+    "kind": "template",
+    "templateId": "templateId-1"
+   },
+   "createdAt": 1797477576337,
+   "disk": {
+    "availBytes": 3,
+    "availInodes": 3,
+    "band": "full",
+    "sampledAt": 1797477576337,
+    "totalBytes": 3,
+    "totalInodes": 3
+   },
+   "effectiveResources": {
+    "cpuMillis": 3,
+    "diskGiB": 3,
+    "memoryMiB": 3
+   },
+   "hostId": "hostId-1",
+   "id": "id-1",
+   "isListed": true,
+   "lastSeenAt": 1797477576337,
+   "name": "name-1",
+   "ownerId": "ownerId-1",
+   "ownerPrincipalKind": "ownerPrincipalKind-1",
+   "providerStatus": "failed",
+   "providerType": "providerType-1",
+   "provisioningSteps": [
+    {
+     "completedAt": 1797477576337,
+     "error": "error-1",
+     "id": "id-1",
+     "installSessionId": "installSessionId-1",
+     "name": "name-1",
+     "startedAt": 1797477576337,
+     "status": "status-1"
+    }
+   ],
+   "relayAgentUrl": "https://example.com/relayAgentUrl",
+   "relayClientUrl": "https://example.com/relayClientUrl",
+   "remoteUser": "remoteUser-1",
+   "status": "error",
+   "viewerCanRestart": true
+  }
+ ]
+}

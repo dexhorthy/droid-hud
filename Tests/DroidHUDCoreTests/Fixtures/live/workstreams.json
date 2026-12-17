@@ -1,0 +1,110 @@
+{
+ "pagination": {
+  "hasMore": false,
+  "nextCursor": null
+ },
+ "sessions": [
+  {
+   "artifacts": [
+    {
+     "action": "view",
+     "createdAt": "2026-12-17T03:20:05.247Z",
+     "id": "id-fixture-0018",
+     "kind": "link",
+     "provider": "web",
+     "source": "tool",
+     "title": "https://example.com/title/8",
+     "toolCallId": "id-fixture-0019",
+     "url": "https://example.com/url/1"
+    },
+    {
+     "action": "view",
+     "createdAt": "2026-12-17T05:03:09.881Z",
+     "id": "id-fixture-0020",
+     "kind": "link",
+     "provider": "web",
+     "source": "tool",
+     "title": "https://example.com/title/9",
+     "toolCallId": "id-fixture-0021",
+     "url": "https://example.com/url/2"
+    },
+    {
+     "action": "view",
+     "createdAt": "2026-12-17T05:03:10.364Z",
+     "id": "id-fixture-0022",
+     "kind": "link",
+     "provider": "web",
+     "source": "tool",
+     "title": "https://example.com/title/10",
+     "toolCallId": "id-fixture-0023",
+     "url": "https://example.com/url/3"
+    },
+    {
+     "action": "view",
+     "createdAt": "2026-12-17T05:03:14.804Z",
+     "id": "id-fixture-0024",
+     "kind": "link",
+     "provider": "web",
+     "source": "tool",
+     "title": "https://example.com/title/11",
+     "toolCallId": "id-fixture-0025",
+     "url": "https://example.com/url/4"
+    }
+   ],
+   "computerId": "00000000-0000-4000-8000-000000000002",
+   "createdAt": 1797477576337,
+   "factoryCredits": 1700469,
+   "messageCount": 554,
+   "sessionId": "00000000-0000-4000-8000-000000000004",
+   "status": "idle",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "defaultMachineLabel": "defaultMachineLabel-1",
+      "evidence": "true",
+      "kind": "orchestrator",
+      "machines": "machines-1",
+      "missionId": "00000000-0000-4000-8000-000000000004",
+      "orchestratorMachineName": "orchestratorMachineName-1",
+      "persona": "engineering",
+      "showsPosts": "true",
+      "spaceId": "00000000-0000-4000-8000-000000000003",
+      "startedFromModal": "true",
+      "symbol": "symbol-1",
+      "userMessaging": "post"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-6",
+   "updatedAt": 1797484685638
+  },
+  {
+   "computerId": "00000000-0000-4000-8000-000000000026",
+   "createdAt": 1795548940207,
+   "factoryCredits": 398642,
+   "messageCount": 111,
+   "sessionId": "00000000-0000-4000-8000-000000000017",
+   "status": "idle",
+   "tags": [
+    {
+     "metadata": {
+      "cloudSync": "on",
+      "defaultMachineLabel": "defaultMachineLabel-1",
+      "kind": "orchestrator",
+      "machines": "machines-1",
+      "missionId": "00000000-0000-4000-8000-000000000017",
+      "orchestratorMachineName": "orchestratorMachineName-1",
+      "setup": "setup-1",
+      "spaceId": "00000000-0000-4000-8000-000000000027",
+      "symbol": "symbol-2"
+     },
+     "name": "mission-v2"
+    }
+   ],
+   "title": "title-7",
+   "updatedAt": 1795551588363
+  }
+ ]
+}

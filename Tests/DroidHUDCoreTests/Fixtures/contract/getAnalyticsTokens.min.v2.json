@@ -1,0 +1,14 @@
+{
+ "data": [
+  {
+   "date": "date-1",
+   "group_key": null
+  }
+ ],
+ "meta": {
+  "end_date": "end_date-1",
+  "group_by": "group_by-1",
+  "org_id": "org_id-1",
+  "start_date": "start_date-1"
+ }
+}

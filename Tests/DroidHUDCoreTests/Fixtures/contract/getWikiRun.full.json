@@ -1,0 +1,53 @@
+{
+ "branch": "branch-1",
+ "canUpdatePrivacy": true,
+ "commitHash": "commitHash-1",
+ "createdAt": 1797477576337,
+ "droidVersion": "droidVersion-1",
+ "hasLocalChanges": true,
+ "hasNonRemoteCommits": true,
+ "isRepoCoveredByOrgIntegration": true,
+ "modelUsed": {
+  "id": "id-1",
+  "reasoningEffort": "max"
+ },
+ "ownerUserId": "ownerUserId-1",
+ "pageCount": 3,
+ "pageTree": [
+  {
+   "children": [
+    null
+   ],
+   "order": 3,
+   "pageId": "pageId-1",
+   "path": "path-1",
+   "title": "title-1"
+  }
+ ],
+ "privacyLevel": "organization",
+ "repoUrl": "https://example.com/repoUrl",
+ "sourceSessionId": "sourceSessionId-1",
+ "videoOverview": {
+  "captionTracks": [
+   {
+    "contentType": "text/vtt",
+    "label": "label-1",
+    "language": "language-1",
+    "playbackUrl": "https://example.com/playbackUrl",
+    "s3Key": "s3Key-1",
+    "sizeBytes": 3
+   }
+  ],
+  "contentType": "video/mp4",
+  "durationSeconds": 3,
+  "generatedAt": "generatedAt-1",
+  "playbackUrl": "https://example.com/playbackUrl",
+  "s3Key": "s3Key-1",
+  "sizeBytes": 3,
+  "status": "ready",
+  "warnings": [
+   "warnings-1"
+  ]
+ },
+ "wikiRunId": "wikiRunId-1"
+}

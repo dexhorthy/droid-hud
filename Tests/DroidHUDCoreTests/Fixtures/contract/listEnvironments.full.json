@@ -1,0 +1,98 @@
+{
+ "defaultEnvironmentId": "defaultEnvironmentId-1",
+ "environments": [
+  {
+   "activeRepositories": [
+    {
+     "check": "check-1",
+     "script": "script-1",
+     "url": "https://example.com/url"
+    }
+   ],
+   "activeRepositoryCheckouts": [
+    {
+     "path": "path-1",
+     "repoUrl": "https://example.com/repoUrl"
+    }
+   ],
+   "activeSource": {
+    "id": "id-1",
+    "name": "name-1",
+    "provider": {
+     "id": "id-1",
+     "name": "name-1"
+    },
+    "providerType": "providerType-1",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true,
+    "unavailable": true
+   },
+   "computerSizes": [
+    {
+     "cpuMillis": 3,
+     "isDefault": true,
+     "label": "label-1",
+     "memoryMiB": 3,
+     "preset": "preset-1"
+    }
+   ],
+   "createdAt": 1797477576337,
+   "defaultComputerResources": {
+    "cpuMillis": 3,
+    "diskGiB": 3,
+    "memoryMiB": 3
+   },
+   "failureReason": "failureReason-1",
+   "id": "id-1",
+   "isDefault": true,
+   "lastSuccessfulBuildAt": 1797477576337,
+   "latestBuild": {
+    "createdAt": 1797477576337,
+    "excerpt": "excerpt-1",
+    "failureCategory": "unknown",
+    "failureReason": "failureReason-1",
+    "finishedAt": 1797477576337,
+    "id": "id-1",
+    "promotedAt": 1797477576337,
+    "repositories": [
+     {
+      "commitSha": "commitSha-1",
+      "defaultBranch": "defaultBranch-1",
+      "name": "name-1",
+      "url": "https://example.com/url"
+     }
+    ],
+    "startedAt": 1797477576337,
+    "status": "superseded",
+    "trigger": "base-update",
+    "truncated": true,
+    "withheld": true
+   },
+   "name": "name-1",
+   "repositories": [
+    {
+     "check": "check-1",
+     "script": "script-1",
+     "url": "https://example.com/url"
+    }
+   ],
+   "scope": "organization",
+   "setupScript": "setupScript-1",
+   "source": {
+    "id": "id-1",
+    "name": "name-1",
+    "provider": {
+     "id": "id-1",
+     "name": "name-1"
+    },
+    "providerType": "providerType-1",
+    "supportsRepositories": true,
+    "supportsSetupScripts": true,
+    "unavailable": true
+   },
+   "status": "failed",
+   "updatedAt": 1797477576337
+  }
+ ],
+ "hiddenOrganizationEnvironmentCount": 3
+}

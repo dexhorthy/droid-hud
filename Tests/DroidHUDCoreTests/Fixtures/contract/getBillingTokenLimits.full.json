@@ -1,0 +1,50 @@
+{
+ "canManageOverage": true,
+ "extraUsageAllowed": true,
+ "extraUsageBalanceCents": 3,
+ "hasActiveSubscription": true,
+ "limits": {
+  "core": {
+   "fiveHour": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   },
+   "monthly": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   },
+   "weekly": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   }
+  },
+  "standard": {
+   "fiveHour": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   },
+   "monthly": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   },
+   "weekly": {
+    "secondsRemaining": 3,
+    "unlimited": true,
+    "usedPercent": 3,
+    "windowEnd": "2026-12-17T05:10:32.427Z"
+   }
+  }
+ },
+ "overagePreference": "droidCore",
+ "usesTokenRateLimitsBilling": true
+}
