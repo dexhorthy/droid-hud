@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public enum APIError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum APIError: Error, Hashable, Sendable, CustomStringConvertible {
     case missingAPIKey
     case unauthorized
     case forbidden(String)
