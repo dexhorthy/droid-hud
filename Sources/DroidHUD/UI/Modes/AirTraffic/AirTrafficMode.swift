@@ -9,6 +9,7 @@ enum AirTrafficMode {
 }
 
 struct AirTrafficView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -27,8 +28,8 @@ struct AirTrafficView: View {
             case .strip:
                 HStack(spacing: DS.space(3)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Approach").dsLabel(DS.textDim)
-                        Text(AirTrafficLayout.atis(still, now: ctx.now)).font(DS.Typeface.micro).foregroundStyle(DS.textFaint).lineLimit(1)
+                        Text("Approach").dsLabel(pal.text2, in: pal)
+                        Text(AirTrafficLayout.atis(still, now: ctx.now)).font(pal.mono(9)).foregroundStyle(pal.faint).lineLimit(1)
                     }
                     .frame(width: 170, alignment: .leading)
                     vline
@@ -79,16 +80,16 @@ struct AirTrafficView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     private func droid(_ id: String) -> ModeDroid? { ctx.droids.first { $0.id == id } }
     private func focus(_ tracks: [AirTrafficLayout.Track]) -> AirTrafficLayout.Track? {
         hovered.flatMap { h in tracks.first { $0.id == h } } ?? tracks.first
     }
-    private var hline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hline: some View { Rectangle().fill(pal.line).frame(height: DS.hairline) }
     private var vline: some View {
-        Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
+        Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0)
     }
 }
 
@@ -101,8 +102,8 @@ extension AirTrafficLayout.Status {
 enum ATCGlyph {
     /// ATC-style targets: working is a filled dot, needs-you a dot in a ring, idle a hollow circle,
     /// error an outlined square, landed a small filled square.
-    static func draw(_ s: AirTrafficLayout.Status, at p: CGPoint, r: CGFloat, in g: GraphicsContext) {
-        let c = DS.status(s.mode)
+    static func draw(_ s: AirTrafficLayout.Status, at p: CGPoint, r: CGFloat, in g: GraphicsContext, palette pal: DS.Palette) {
+        let c = pal.status(s.mode)
         let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
         switch s {
         case .working: g.fill(Path(ellipseIn: box), with: .color(c))
@@ -119,6 +120,7 @@ enum ATCGlyph {
 // MARK: - Scope
 
 struct ATCScope: View {
+    @Environment(\.modePalette) private var pal
     enum Detail { case minimal, tags, full }
     let ctx: ModeContext
     let flights: [AirTrafficLayout.Flight]
@@ -142,7 +144,7 @@ struct ATCScope: View {
                         Canvas { g, size in drawTraffic(g, center: center, radius: radius, size: size, t: time(tl.date)) }
                     }
                 }
-                if flights.isEmpty { Text("No traffic").dsLabel(DS.textDim).offset(y: radius * 0.4) }
+                if flights.isEmpty { Text("No traffic").dsLabel(pal.text2, in: pal).offset(y: radius * 0.4) }
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
@@ -166,14 +168,14 @@ struct ATCScope: View {
     }
 
     private func drawFloor(_ g: GraphicsContext, center c: CGPoint, radius r: CGFloat, size: CGSize) {
-        g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(DS.sunken))
+        g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(pal.sunken))
         // Range rings every 10 NM (the scope edge is 40 NM).
         for k in 1...4 {
             let rr = r * CGFloat(k) / 4
             g.stroke(Path(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)),
-                     with: .color(DS.line), lineWidth: k == 4 ? DS.Stroke.line : DS.Stroke.hairline)
+                     with: .color(pal.line), lineWidth: k == 4 ? DS.Stroke.line : DS.Stroke.hairline)
             if detail != .minimal && k < 4 {
-                g.draw(Text("\(k * 10)").font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                g.draw(Text("\(k * 10)").font(pal.mono(9)).foregroundColor(pal.faint),
                        at: CGPoint(x: c.x - rr * 0.707 - 2, y: c.y + rr * 0.707 + 2), anchor: .topTrailing)
             }
         }
@@ -185,25 +187,25 @@ struct ATCScope: View {
             ticks.move(to: screen(AirTrafficLayout.point(bearing: a, range: 1), c, r))
             ticks.addLine(to: screen(AirTrafficLayout.point(bearing: a, range: 1 + len / r), c, r))
             if detail == .full && d % 30 == 0 {
-                g.draw(Text(AirTrafficLayout.degrees(a)).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                g.draw(Text(AirTrafficLayout.degrees(a)).font(pal.mono(9)).foregroundColor(pal.faint),
                        at: screen(AirTrafficLayout.point(bearing: a, range: 1 + 15 / r), c, r), anchor: .center)
             }
         }
-        g.stroke(ticks, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+        g.stroke(ticks, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         // Extended centreline of runway 27: a dashed planned path from the east edge to the threshold.
         var course = Path()
         course.move(to: screen(CGPoint(x: AirTrafficLayout.runwayHalfLength, y: 0), c, r))
         course.addLine(to: screen(CGPoint(x: 1, y: 0), c, r))
-        g.stroke(course, with: .color(DS.lineStrong), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
+        g.stroke(course, with: .color(pal.lineStrong), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
         // Runway and apron.
         let hl = CGFloat(AirTrafficLayout.runwayHalfLength) * r
         var runway = Path()
         runway.move(to: CGPoint(x: c.x - hl, y: c.y)); runway.addLine(to: CGPoint(x: c.x + hl, y: c.y))
-        g.stroke(runway, with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+        g.stroke(runway, with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
         let apron = CGRect(x: c.x - hl - 4, y: c.y + 0.045 * r - 5, width: 0.02 * r * 8 + 4, height: 10)
-        g.stroke(Path(roundedRect: apron, cornerRadius: DS.Radius.xs), with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+        g.stroke(Path(roundedRect: apron, cornerRadius: DS.Radius.xs), with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         if detail != .minimal {
-            g.draw(Text("27").font(DS.Typeface.micro).foregroundColor(DS.textDim), at: CGPoint(x: c.x + hl + 3, y: c.y - 3), anchor: .bottomLeading)
+            g.draw(Text("27").font(pal.mono(9)).foregroundColor(pal.text2), at: CGPoint(x: c.x + hl + 3, y: c.y - 3), anchor: .bottomLeading)
         }
     }
 
@@ -217,7 +219,7 @@ struct ATCScope: View {
             for (i, h) in tk.history.enumerated() {
                 let q = screen(h, c, r)
                 g.fill(Path(ellipseIn: CGRect(x: q.x - 1, y: q.y - 1, width: 2, height: 2)),
-                       with: .color(DS.status(tk.status.mode).opacity(i < 2 ? 0.5 : 0.25)))
+                       with: .color(pal.status(tk.status.mode).opacity(i < 2 ? 0.5 : 0.25)))
             }
             // Velocity leader along the heading, longer when faster.
             if tk.groundSpeed > 0 {
@@ -225,11 +227,11 @@ struct ATCScope: View {
                 var v = Path()
                 v.move(to: p)
                 v.addLine(to: CGPoint(x: p.x + CGFloat(sin(tk.heading)) * len, y: p.y - CGFloat(cos(tk.heading)) * len))
-                g.stroke(v, with: .color(DS.status(tk.status.mode)), lineWidth: DS.Stroke.line)
+                g.stroke(v, with: .color(pal.status(tk.status.mode)), lineWidth: DS.Stroke.line)
             }
-            ATCGlyph.draw(tk.status, at: p, r: tr, in: g)
+            ATCGlyph.draw(tk.status, at: p, r: tr, in: g, palette: pal)
             if tk.id == hovered {
-                g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         // Most important tags claim space first; a tag that can't find a clear slot is hidden.
@@ -245,9 +247,9 @@ struct ATCScope: View {
             return AirTrafficLayout.priority(a.status) < AirTrafficLayout.priority(b.status)
         }
         let texts = tagged.map { tk -> GraphicsContext.ResolvedText in
-            let colour: Color = tk.status == .waiting ? DS.accent : (tk.status == .error ? DS.status(.error) : DS.textDim)
+            let colour: Color = tk.status == .waiting ? pal.accent : (tk.status == .error ? pal.status(.error) : pal.text2)
             let lines = detail == .minimal ? [tk.callsign] : AirTrafficLayout.dataBlock(tk)
-            return g.resolve(Text(lines.joined(separator: "\n")).font(DS.Typeface.micro).foregroundColor(colour))
+            return g.resolve(Text(lines.joined(separator: "\n")).font(pal.mono(9)).foregroundColor(colour))
         }
         let sizes = texts.map { $0.measure(in: CGSize(width: 200, height: 40)) }
         let anchors = tagged.map { screen($0.position, c, r) }
@@ -260,7 +262,7 @@ struct ATCScope: View {
             let a = anchors[i]
             let near = CGPoint(x: min(max(a.x, rect.minX), rect.maxX), y: min(max(a.y, rect.minY), rect.maxY))
             var leader = Path(); leader.move(to: a); leader.addLine(to: near)
-            g.stroke(leader, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            g.stroke(leader, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
             g.draw(texts[i], in: rect)
         }
     }
@@ -269,6 +271,7 @@ struct ATCScope: View {
 // MARK: - Header
 
 struct ATCHeader: View {
+    @Environment(\.modePalette) private var pal
     let tracks: [AirTrafficLayout.Track]
     let now: Date
     let compact: Bool
@@ -276,12 +279,12 @@ struct ATCHeader: View {
     var body: some View {
         let hold = tracks.filter { $0.status == .waiting }.count
         HStack(spacing: DS.space(3)) {
-            if !compact { Text("Approach").dsLabel(DS.textDim) }
-            Text(AirTrafficLayout.atis(tracks, now: now)).font(DS.Typeface.micro).foregroundStyle(DS.textDim)
+            if !compact { Text("Approach").dsLabel(pal.text2, in: pal) }
+            Text(AirTrafficLayout.atis(tracks, now: now)).font(pal.mono(9)).foregroundStyle(pal.text2)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
-            if hold > 0 && !compact { Text("\(hold) holding").dsLabel(DS.accent, size: 9).fixedSize() }
-            Text(AirTrafficLayout.zulu(now)).font(DS.Typeface.micro).monospacedDigit().foregroundStyle(DS.textFaint).fixedSize()
+            if hold > 0 && !compact { Text("\(hold) holding").dsLabel(pal.accent, size: 9, in: pal).fixedSize() }
+            Text(AirTrafficLayout.zulu(now)).font(pal.mono(9)).monospacedDigit().foregroundStyle(pal.faint).fixedSize()
         }
     }
 }
@@ -289,34 +292,35 @@ struct ATCHeader: View {
 // MARK: - Flight strips
 
 struct ATCStripRow: View {
+    @Environment(\.modePalette) private var pal
     let track: AirTrafficLayout.Track
     let droid: ModeDroid?
     let ctx: ModeContext
     @Binding var hovered: String?
 
     var body: some View {
-        let colour = DS.status(track.status.mode)
+        let colour = pal.status(track.status.mode)
         Button { ctx.open(track.id) } label: {
             HStack(spacing: 0) {
                 Rectangle().fill(colour).frame(width: 2)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: DS.space(2)) {
-                        Text(track.callsign).font(DS.mono(10)).foregroundStyle(track.status == .waiting ? DS.accent : DS.text).lineLimit(1)
+                        Text(track.callsign).font(pal.mono(10)).foregroundStyle(track.status == .waiting ? pal.accent : pal.text).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(track.squawk).font(DS.Typeface.micro).monospacedDigit()
-                            .foregroundStyle(track.status == .waiting ? DS.accent : (track.status == .error ? DS.status(.error) : DS.textFaint))
+                        Text(track.squawk).font(pal.mono(9)).monospacedDigit()
+                            .foregroundStyle(track.status == .waiting ? pal.accent : (track.status == .error ? pal.status(.error) : pal.faint))
                     }
                     HStack(spacing: DS.space(2)) {
-                        Text(droid?.title ?? "").font(DS.Typeface.caption).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                        Text(droid?.title ?? "").font(pal.sans(11)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: 0)
-                        Text(phaseLabel).dsLabel(DS.textFaint, size: 9).fixedSize()
+                        Text(phaseLabel).dsLabel(pal.faint, size: 9, in: pal).fixedSize()
                     }
                 }
                 .padding(.horizontal, DS.space(2))
                 .padding(.vertical, DS.space(1))
             }
-            .background(hovered == track.id ? DS.surface2 : DS.surface, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+            .background(hovered == track.id ? pal.hover : pal.surface, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(pal.line, lineWidth: DS.Stroke.line))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
             .contentShape(Rectangle())
         }
@@ -338,15 +342,16 @@ struct ATCStripRow: View {
 }
 
 struct ATCStripBay: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let tracks: [AirTrafficLayout.Track]
     @Binding var hovered: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Flight strips · \(tracks.count)").dsLabel(DS.textFaint, size: 9).padding(.horizontal, DS.space(3)).padding(.top, DS.space(2))
+            Text("Flight strips · \(tracks.count)").dsLabel(pal.faint, size: 9, in: pal).padding(.horizontal, DS.space(3)).padding(.top, DS.space(2))
             if tracks.isEmpty {
-                Text("No traffic").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("No traffic").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: DS.space(1)) {
@@ -364,6 +369,7 @@ struct ATCStripBay: View {
 // MARK: - Strip: approach profile (side view)
 
 struct ATCProfile: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let tracks: [AirTrafficLayout.Track]
     @Binding var hovered: String?
@@ -378,25 +384,25 @@ struct ATCProfile: View {
             let screenPts = pts.map(toScreen)
             Canvas { g, _ in
                 var ground = Path(); ground.move(to: CGPoint(x: 0, y: h - 7)); ground.addLine(to: CGPoint(x: w, y: h - 7))
-                g.stroke(ground, with: .color(DS.line), lineWidth: DS.Stroke.line)
+                g.stroke(ground, with: .color(pal.line), lineWidth: DS.Stroke.line)
                 let threshold = CGFloat(1 / 1.12) * (w - 8) + 4
                 var slope = Path()
                 slope.move(to: CGPoint(x: CGFloat(0.12 / 1.12) * (w - 8) + 4, y: (h - 8) - 0.88 * (h - 14)))
                 slope.addLine(to: CGPoint(x: threshold, y: h - 8))
-                g.stroke(slope, with: .color(DS.lineStrong), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
+                g.stroke(slope, with: .color(pal.lineStrong), style: StrokeStyle(lineWidth: DS.Stroke.line, dash: [2, 3]))
                 var rwy = Path(); rwy.move(to: CGPoint(x: threshold, y: h - 7)); rwy.addLine(to: CGPoint(x: w, y: h - 7))
-                g.stroke(rwy, with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                g.stroke(rwy, with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
                 for (i, t) in tracks.enumerated() {
-                    ATCGlyph.draw(t.status, at: screenPts[i], r: 2.5, in: g)
+                    ATCGlyph.draw(t.status, at: screenPts[i], r: 2.5, in: g, palette: pal)
                     if t.id == hovered {
                         let p = screenPts[i]
-                        g.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                        g.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
                     }
                 }
-                g.draw(Text("HOLD").font(DS.Typeface.micro).foregroundColor(DS.textFaint), at: CGPoint(x: 2, y: h - 9), anchor: .bottomLeading)
-                g.draw(Text("RWY 27").font(DS.Typeface.micro).foregroundColor(DS.textFaint), at: CGPoint(x: w - 2, y: h - 9), anchor: .bottomTrailing)
+                g.draw(Text("HOLD").font(pal.mono(9)).foregroundColor(pal.faint), at: CGPoint(x: 2, y: h - 9), anchor: .bottomLeading)
+                g.draw(Text("RWY 27").font(pal.mono(9)).foregroundColor(pal.faint), at: CGPoint(x: w - 2, y: h - 9), anchor: .bottomTrailing)
                 if tracks.isEmpty {
-                    g.draw(Text("NO TRAFFIC").font(DS.Typeface.micro).foregroundColor(DS.textDim), at: CGPoint(x: w / 2, y: h / 2), anchor: .center)
+                    g.draw(Text("NO TRAFFIC").font(pal.mono(9)).foregroundColor(pal.text2), at: CGPoint(x: w / 2, y: h / 2), anchor: .center)
                 }
             }
             .contentShape(Rectangle())
