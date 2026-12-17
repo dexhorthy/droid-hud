@@ -102,34 +102,6 @@ public enum MissionControlLayout {
         }
     }
 
-    /// Titles to show, by droid id: a "Prefix: rest" title loses its prefix when another droid in the same
-    /// station shares it, so "Mac views: Radar, RTS" reads "Radar, RTS" under its station.
-    public static func titles(_ stations: [Station]) -> [String: String] {
-        var out: [String: String] = [:]
-        for st in stations {
-            let prefixes = st.droids.map { prefix($0.title) }
-            var counts: [String: Int] = [:]
-            for p in prefixes.compactMap({ $0 }) { counts[p, default: 0] += 1 }
-            for (d, p) in zip(st.droids, prefixes) {
-                if let p, counts[p, default: 0] > 1 {
-                    let rest = d.title.dropFirst(p.count).drop { $0 == " " }
-                    out[d.id] = rest.isEmpty ? d.title : String(rest)
-                } else {
-                    out[d.id] = d.title
-                }
-            }
-        }
-        return out
-    }
-
-    /// "Mac views:" in "Mac views: Radar"; nil when the title has no short label before a colon.
-    static func prefix(_ title: String) -> String? {
-        guard let i = title.firstIndex(of: ":") else { return nil }
-        let head = title[..<i]
-        guard !head.isEmpty, head.count <= 24, title.index(after: i) < title.endIndex else { return nil }
-        return String(title[...i])
-    }
-
     /// Rows (0...3) for each station that fit `height` with stations dealt into `columns` columns. NO-GO
     /// droids get theirs first, even past `height`; then rows go one per station per round, in station order.
     public static func rows(_ stations: [Station], columns: Int, height: Double,

@@ -31,19 +31,6 @@ final class MissionControlLayoutTests: XCTestCase {
         XCTAssertEqual(L.Poll.hold.word, "HOLD"); XCTAssertEqual(L.Poll.noGo.word, "NO-GO")
     }
 
-    func testSharedPrefixIsDroppedOnlyWhenSharedInTheStation() {
-        let ds = [d("a", .working, ws: "w", title: "Mac views: Radar, RTS"), d("b", .working, ws: "w", title: "Mac views: Subway"),
-                  d("c", .idle, ws: "w", title: "Mac: minimal restyle"), d("e", .idle, ws: "other", title: "Mac views: Kanban"),
-                  d("f", .idle, ws: "w", title: "Fix: login"), d("g", .idle, ws: "w", title: "Ratio 3:2 tests")]
-        let t = L.titles(L.stations(ds))
-        XCTAssertEqual(t["a"], "Radar, RTS")
-        XCTAssertEqual(t["b"], "Subway")
-        XCTAssertEqual(t["c"], "Mac: minimal restyle")
-        XCTAssertEqual(t["e"], "Mac views: Kanban", "alone in its station, so the prefix stays")
-        XCTAssertEqual(t["f"], "Fix: login")
-        XCTAssertEqual(t["g"], "Ratio 3:2 tests")
-    }
-
     func testRowsAreSharedOutTopFirstAndFoldedStationsCostOneLine() {
         let st = L.stations((0..<6).flatMap { w in (0..<4).map { d("\(w)-\($0)", .working, ws: "w\(w)") } })
         func rows(_ h: Double, cols: Int = 1, _ s: [L.Station]? = nil) -> [Int] {

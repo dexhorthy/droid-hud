@@ -27,15 +27,14 @@ struct MissionControlView: View {
 
     var body: some View {
         let stations = MCLayout.stations(ctx.droids)
-        let titles = MCLayout.titles(stations)
         let events = (loop ?? MCLayout.Loop(seed: ctx.droids)).events
         Group {
             if ctx.droids.isEmpty {
                 Text("No droids on the loop").dsLabel(pal.faint, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if ctx.sizeClass == .strip {
-                strip(stations, titles: titles, events: events)
+                strip(stations, events: events)
             } else {
-                board(stations, titles: titles, events: events)
+                board(stations, events: events)
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
@@ -53,7 +52,7 @@ struct MissionControlView: View {
 
     // MARK: Board (column, compact, regular, large)
 
-    private func board(_ stations: [MCLayout.Station], titles: [String: String], events: [MCLayout.LoopEvent]) -> some View {
+    private func board(_ stations: [MCLayout.Station], events: [MCLayout.LoopEvent]) -> some View {
         let pad = ctx.sizeClass == .large ? DS.space(4) : DS.space(3)
         let holds = stations.flatMap(\.droids).filter { $0.status == .waiting }
         let shownHolds = Array(holds.prefix(ctx.sizeClass == .large ? 3 : 2))
@@ -80,8 +79,7 @@ struct MissionControlView: View {
                     ForEach(shownHolds, id: \.id) { d in
                         HStack(spacing: DS.space(2)) {
                             MCPollWord(poll: .hold, pal: pal)
-                            Text(titles[d.id] ?? d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
-                                .lineLimit(1).truncationMode(.middle)
+                            DroidTitle(d, ctx: ctx)
                             Spacer(minLength: DS.space(2))
                             if ctx.size.width >= 380 {
                                 Text(d.workstream ?? MCLayout.unassigned).font(pal.sans(12)).foregroundStyle(pal.faint)
@@ -104,7 +102,7 @@ struct MissionControlView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.space(4), alignment: .top), count: cols),
                               alignment: .leading, spacing: Self.stationGap) {
                         ForEach(Array(zip(active, rows)), id: \.0.id) { st, n in
-                            MCStation(station: st, titles: titles, rows: n, ctx: ctx, hovered: $hovered)
+                            MCStation(station: st, rows: n, ctx: ctx, hovered: $hovered)
                         }
                     }
                     // Stations with nothing going on fold to one quiet line each.
@@ -127,7 +125,7 @@ struct MissionControlView: View {
             GeometryReader { geo in
                 let fit = max(0, Int((geo.size.height - MCLoopView.headerHeight) / Self.loopRow))
                 if !events.isEmpty && fit > 0 {
-                    MCLoopView(events: Array(events.prefix(fit)), droids: ctx.droids, titles: titles, ctx: ctx)
+                    MCLoopView(events: Array(events.prefix(fit)), droids: ctx.droids, ctx: ctx)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                 }
             }
@@ -137,14 +135,14 @@ struct MissionControlView: View {
 
     // MARK: Strip
 
-    private func strip(_ stations: [MCLayout.Station], titles: [String: String], events: [MCLayout.LoopEvent]) -> some View {
+    private func strip(_ stations: [MCLayout.Station], events: [MCLayout.LoopEvent]) -> some View {
         let hold = stations.flatMap(\.droids).first { $0.status == .waiting }
         let latest = events.first
         return HStack(spacing: DS.space(4)) {
             if let hold {
                 HStack(spacing: DS.space(2)) {
                     MCPollWord(poll: .hold, pal: pal)
-                    Text(titles[hold.id] ?? hold.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
+                    Text(ctx.title(hold)).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .frame(maxWidth: 260, alignment: .leading)
@@ -165,7 +163,7 @@ struct MissionControlView: View {
                 HStack(spacing: DS.space(2)) {
                     Text(MCLayout.clock(latest.at, now: ctx.now)).font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.faint)
                     Text(latest.poll.word).font(pal.mono(10)).foregroundStyle(callColour(latest.poll, pal))
-                    Text(titles[d.id] ?? d.title).font(pal.sans(12)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.middle)
+                    Text(ctx.title(d)).font(pal.sans(12)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.middle)
                 }
                 .frame(maxWidth: 320, alignment: .trailing)
             }
@@ -202,7 +200,6 @@ struct MCPollWord: View {
 
 struct MCStation: View {
     let station: MCLayout.Station
-    let titles: [String: String]
     let rows: Int
     let ctx: ModeContext
     @Binding var hovered: String?
@@ -235,7 +232,7 @@ struct MCStation: View {
         }
         .frame(height: 22)
         .padding(.bottom, 4)
-        .help((st.pinned + st.droids).map { titles[$0.id] ?? $0.title }.joined(separator: "\n"))
+        .help((st.pinned + st.droids).map { ctx.title($0) }.joined(separator: "\n"))
     }
 
     private func listed(_ st: MCLayout.Station, shown: [ModeDroid], hidden: Int) -> some View {
@@ -254,9 +251,8 @@ struct MCStation: View {
                 Button { ctx.open(d.id) } label: {
                     HStack(spacing: DS.space(2)) {
                         Rectangle().fill(callColour(p, pal)).frame(width: 5, height: 5)
-                        Text(titles[d.id] ?? d.title).font(pal.sans(12))
-                            .foregroundStyle(hovered == d.id || p == .go || p == .hold || p == .noGo ? pal.text : pal.text2)
-                            .lineLimit(1).truncationMode(.middle)
+                        DroidTitle(d, ctx: ctx, size: 12, weight: .regular,
+                                   color: hovered == d.id || p == .go || p == .hold || p == .noGo ? pal.text : pal.text2)
                         Spacer(minLength: 0)
                         if p == .hold || p == .noGo || p == .safed {
                             Text(p.word).font(pal.mono(10)).foregroundStyle(callColour(p, pal)).fixedSize()
@@ -272,7 +268,7 @@ struct MCStation: View {
             if hidden > 0 {
                 Text(more(st, shown: shown, hidden: hidden)).font(pal.mono(10)).foregroundStyle(pal.faint).lineLimit(1)
                     .frame(height: 19)
-                    .help(st.droids.dropFirst(shown.count).map { titles[$0.id] ?? $0.title }.joined(separator: "\n"))
+                    .help(st.droids.dropFirst(shown.count).map { ctx.title($0) }.joined(separator: "\n"))
             }
         }
     }
@@ -294,7 +290,6 @@ struct MCLoopView: View {
     static let timeWidth: CGFloat = 31, callWidth: CGFloat = 31, headerHeight: CGFloat = 22
     let events: [MCLayout.LoopEvent]
     let droids: [ModeDroid]
-    let titles: [String: String]
     let ctx: ModeContext
 
     private var pal: DS.Palette { ctx.palette }
@@ -313,7 +308,7 @@ struct MCLoopView: View {
                     Text(e.poll.word).font(pal.mono(10)).foregroundStyle(callColour(e.poll, pal))
                         .frame(width: Self.callWidth, alignment: .leading)
                     // Titles are often comma lists, so a cut keeps the head rather than the middle.
-                    Text(d.map { titles[$0.id] ?? $0.title } ?? "Closed session").font(pal.sans(12))
+                    Text(d.map { ctx.title($0) } ?? "Closed session").font(pal.sans(12))
                         .foregroundStyle(d == nil || e.seeded ? pal.faint : pal.text2)
                         .lineLimit(1).truncationMode(.tail)
                 }
