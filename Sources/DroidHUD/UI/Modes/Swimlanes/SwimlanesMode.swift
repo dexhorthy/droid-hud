@@ -114,7 +114,7 @@ struct SwimlanesView: View {
             header(m)
             PackedTrack(model: m, hovered: $hovered, maxBar: 6, tickLabels: true)
             HStack {
-                Text(hoverTitle(m) ?? "\(ctx.droids.count) droids · \(SwimlanesLayout.durationLabel(m.window.duration))")
+                Text(hoverTitle(m) ?? "\(ctx.droids.count) \(ctx.droids.count == 1 ? "droid" : "droids") · \(SwimlanesLayout.durationLabel(m.window.duration))")
                     .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
             }
         }
@@ -309,6 +309,7 @@ private struct PackedTrack: View {
                 }
                 if all.isEmpty {
                     Text("No droids").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
+                        .padding(.horizontal, 4).background(DS.bg)
                         .frame(width: geo.size.width, height: h).offset(y: top)
                 }
             }
