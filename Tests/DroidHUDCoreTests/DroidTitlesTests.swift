@@ -1,0 +1,92 @@
+import XCTest
+@testable import DroidHUDCore
+
+final class DroidTitlesTests: XCTestCase {
+    func testStripsTheSharedWorkstreamPrefix() {
+        let fleet = ModeDroid.realFleet()
+        let titles = DroidTitles(fleet)
+        func short(_ full: String) -> String? { fleet.first { $0.title == full }.map(titles.short) }
+        XCTAssertEqual(short("Mac views: Radar, RTS skirmish and Fog of War"), "Radar, RTS skirmish and Fog of War")
+        XCTAssertEqual(short("Payments v3: ledger backfill for EU accounts"), "ledger backfill for EU accounts")
+        XCTAssertEqual(short("Search relevance: build the offline eval set"), "build the offline eval set",
+                       "a lone droid loses its workstream's name too")
+        XCTAssertEqual(short("Droid HUD: Mac views"), "Droid HUD: Mac views", "orchestrators share nothing, so they keep their titles")
+        let macViews = fleet.filter { $0.workstream == "Droid HUD: Mac views" }.map(titles.short)
+        XCTAssertEqual(Set(macViews).count, macViews.count, "every row reads differently")
+        XCTAssertTrue(macViews.allSatisfy { !$0.hasPrefix("Mac views") })
+        XCTAssertEqual(DroidTitles.strip("Ops: ", from: "Ops: iOS build"), "iOS build", "keeps the case it was written in")
+    }
+
+    func testOnlyCutsAtASeparator() {
+        XCTAssertNil(DroidTitles.sharedPrefix(["Fix flaky login test", "Fix flaky checkout test"]), "a shared word is not a prefix")
+        XCTAssertNil(DroidTitles.sharedPrefix(["Review PR #4821: rate limiter", "Review PR #4822: cache"]))
+        XCTAssertEqual(DroidTitles.sharedPrefix(["Docs — guides", "Docs — redirects"]), "Docs — ")
+        XCTAssertEqual(DroidTitles.sharedPrefix(["a/b: x: one", "a/b: x: two"]), "a/b: x: ", "the longest shared prefix wins")
+        XCTAssertNil(DroidTitles.sharedPrefix(["Mac views: Radar"]), "one title alone shares nothing")
+        XCTAssertNil(DroidTitles.sharedPrefix(["Mac views: Radar", "Mac views: "]), "never leaves a title empty")
+        XCTAssertNil(DroidTitles.sharedPrefix(["Mac views: Radar", "Other: thing"]))
+    }
+
+    func testStandaloneDroidsSharingAPrefixAreStrippedToo() {
+        let droids = [ModeDroid(id: "1", title: "Triage: Sentry alerts", status: .working),
+                      ModeDroid(id: "2", title: "Triage: flaky tests", status: .idle)]
+        let titles = DroidTitles(droids)
+        XCTAssertEqual(droids.map(titles.short), ["Sentry alerts", "flaky tests"])
+    }
+
+    func testMiddleTruncationKeepsBothEnds() {
+        XCTAssertEqual(DroidTitles.middleTruncate("Radar, RTS skirmish and Fog of War", maxCharacters: 15), "Radar,…of War",
+                       "no space next to the ellipsis")
+        XCTAssertEqual(DroidTitles.middleTruncate("Subway, Departures and the stock Ticker", maxCharacters: 20), "Subway, De…ck Ticker")
+        for n in 1...40 { XCTAssertLessThanOrEqual(DroidTitles.middleTruncate("Subway, Departures and the stock Ticker", maxCharacters: n).count, n) }
+        XCTAssertEqual(DroidTitles.middleTruncate("Short", maxCharacters: 15), "Short")
+        XCTAssertEqual(DroidTitles.middleTruncate("Radar", maxCharacters: 2), "Ra")
+        XCTAssertEqual(DroidTitles.middleTruncate("Radar", maxCharacters: 0), "")
+    }
+
+    func testDemoProfileArguments() {
+        XCTAssertEqual(DemoProfile.fromArguments(["app", "--demo-profile=real"]), .real)
+        XCTAssertEqual(DemoProfile.fromArguments(["app", "--demo-profile", "real-waiting"]), .realWaiting)
+        XCTAssertNil(DemoProfile.fromArguments(["app", "--demo"]))
+        XCTAssertNil(DemoProfile.fromArguments(["app", "--demo-profile=nope"]))
+    }
+
+    func testRealFleetHasTheRealShape() {
+        let fleet = ModeDroid.realFleet()
+        XCTAssertEqual(fleet.count, 26)
+        XCTAssertEqual(fleet.filter { $0.status == .working }.count, 12)
+        XCTAssertEqual(fleet.filter { $0.status == .idle }.count, 14)
+        XCTAssertEqual(fleet.filter { $0.status == .waiting }.count, 0)
+        XCTAssertEqual(Set(fleet.compactMap(\.workstream)).count, 6)
+        XCTAssertEqual(ModeDroid.realFleet(waiting: true).filter { $0.status == .waiting }.count, 1)
+        XCTAssertEqual(ModeDroid.realFleet(), fleet, "identical on every run")
+    }
+
+    func testRealDemoWorldStaysCalm() async throws {
+        let world = DemoWorld(seed: 7, profile: .real)
+        let loader = SnapshotLoader(client: DemoTransport.client(world: world))
+        var snap = try await loader.load(includeFleet: false, previous: nil)
+        XCTAssertEqual(snap.sessions.count, 26)
+        XCTAssertEqual(snap.workstreams.count, 6)
+        XCTAssertEqual(snap.sessions.filter { $0.state == .running }.count, 12)
+        XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
+        var running: [Int] = []
+        for _ in 0..<150 {
+            snap = try await loader.load(includeFleet: false, previous: snap)
+            XCTAssertEqual(snap.sessions.count, 26, "no droids are added")
+            XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 0)
+            running.append(snap.sessions.filter(\.isActive).count)
+        }
+        let mean = Double(running.reduce(0, +)) / Double(running.count)
+        XCTAssertEqual(mean, 12, accuracy: 4, "about 12 stay working")
+    }
+
+    func testRealWaitingDemoWorldHasOneDroidWaiting() async throws {
+        let world = DemoWorld(seed: 7, profile: .realWaiting)
+        let loader = SnapshotLoader(client: DemoTransport.client(world: world))
+        var snap = try await loader.load(includeFleet: false, previous: nil)
+        XCTAssertEqual(snap.sessions.filter(\.needsInput).map(\.title), [RealFleet.waitingTitle])
+        for _ in 0..<40 { snap = try await loader.load(includeFleet: false, previous: snap) }
+        XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 1)
+    }
+}
