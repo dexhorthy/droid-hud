@@ -23,6 +23,7 @@ enum ModeRegistry {
         InvadersMode.descriptor,
         IsometricColonyMode.descriptor,
         KanbanMode.descriptor,
+        KitchenMode.descriptor,
         ListMode.descriptor,
         MazeMode.descriptor,
         MissionControlMode.descriptor,
