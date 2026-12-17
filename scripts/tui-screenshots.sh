@@ -3,13 +3,15 @@
 # Runs the binary inside tmux, sends keys, captures the screen with its colors, renders it as a
 # terminal window in headless Chrome, and writes PNGs to the output directory.
 #   scripts/tui-screenshots.sh [out-dir]      (needs tmux, python3, google-chrome or chromium)
+# On macOS, Google Chrome in /Applications is used when no chrome is on PATH; CHROME overrides both.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 out="${1:-dist/tui-screenshots}"
 mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'tmux -L droidhud-shots kill-server 2>/dev/null || true; rm -rf "$work"' EXIT
-chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+chrome="${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")}"
+[[ -x "$chrome" ]] || { echo "Chrome or Chromium is required (set CHROME to its path)" >&2; exit 2; }
 swift build --product droidhud >/dev/null
 bin="$PWD/.build/debug/droidhud"
 tm() { tmux -L droidhud-shots -f /dev/null "$@"; }

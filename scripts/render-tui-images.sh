@@ -9,8 +9,9 @@ cd "$(dirname "$0")/.."
 for tool in convert identify tmux python3; do
   command -v "$tool" >/dev/null || { echo "$tool is required (ImageMagick provides convert and identify)" >&2; exit 2; }
 done
-command -v google-chrome >/dev/null || command -v chromium >/dev/null || command -v chromium-browser >/dev/null \
-  || { echo "Chrome or Chromium is required" >&2; exit 2; }
+chrome="${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")}"
+[[ -x "$chrome" ]] || { echo "Chrome or Chromium is required (set CHROME to its path)" >&2; exit 2; }
+export CHROME="$chrome"
 
 shots="$(mktemp -d)"
 trap 'rm -rf "$shots"' EXIT

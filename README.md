@@ -17,7 +17,7 @@ Droid HUD is a native macOS menu bar app and floating heads-up display for your 
 
 It comes with a terminal twin, `droidhud`, that runs anywhere Swift runs (including Linux) on the same engine.
 
-> **Status:** the core library and CLI are tested on Linux and against the live Factory API. The macOS app is code-complete but hasn't been compiled on a Mac yet, so the pictures below are **mockups** rendered from demo data with the app's real theme colors, not screenshots. See [Status](#status).
+> **Status:** the core library and CLI are tested on Linux, on macOS and against the live Factory API. The macOS app has been built and run on a real Mac (macOS 26, Xcode 26.2). The app pictures below are still **mockups** rendered from demo data with the app's real theme colors, not screenshots. See [Status](#status).
 
 ## Feature tour
 
@@ -205,7 +205,7 @@ CI runs a secret scan, Linux tests, a macOS build with app bundle, and lint (act
 
 ## Status
 
-The core library and CLI are tested on Linux and against the live Factory API (read-only). The macOS app was written on Linux and hasn't been compiled or run on a Mac yet; the macOS CI job is the first check, so expect some fixes. The write actions (allow, answer, reply, interrupt) are tested in demo mode and against the OpenAPI spec, not yet against live sessions.
+The core library and CLI are tested on Linux and macOS and against the live Factory API (read-only). The macOS app has been built, tested (`scripts/mac-check.sh`) and run on a real Mac with macOS 26 and Xcode 26.2, in demo mode and read-only against a live account. Widgets need a build signed with a team ID (`TEAM_ID=… scripts/bundle-app.sh`): ad-hoc builds leave widget data off. The write actions (allow, answer, reply, interrupt) are tested in demo mode and against the OpenAPI spec, not yet against live sessions.
 
 ## License
 

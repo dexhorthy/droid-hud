@@ -35,7 +35,7 @@ The macOS app's Keychain key is not read by the CLI. Run `droidhud doctor` to ch
 | Command | What it shows |
 | --- | --- |
 | `status [filter…]` | A snapshot: who needs you (with each prompt's gist), then droids grouped under their workstreams, then other sessions. The default command. |
-| `top [filter…]` | A full-screen live dashboard. Answer, reply and interrupt from the keyboard. See [below](#droidhud-top). Needs an interactive terminal. |
+| `top [filter…]` | A full-screen live dashboard. Answer, reply and interrupt from the keyboard. See [below](#droidhud-top). Needs an interactive terminal, except with `--once`, which prints one frame and exits. |
 | `watch [filter…]` | A live, auto-refreshing status view with a 10-minute activity sparkline and an event feed (finished, needs you, stalled, budget reached, PR opened…). Ctrl-C quits. |
 | `needs` | Droids waiting on you, longest wait first, with the full prompt: the commands a permission prompt wants to run and the options it accepts, or a question and its choices. |
 | `workstreams` | Each workstream with its preview and its agents. |
