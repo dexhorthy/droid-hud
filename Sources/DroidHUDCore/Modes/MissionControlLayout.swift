@@ -1,14 +1,21 @@
 import Foundation
 
-/// Pure logic for the Mission Control view: workstreams are console stations with flight-controller
-/// callsigns, each polled GO / NO-GO; a droid that needs you puts its station on HOLD.
+/// Pure logic for the Mission Control view.
+///
+/// What everything on screen means:
+/// - A station is a workstream, named in full; droids without one share an "Unassigned" station.
+///   Stations are ordered by their call (HOLD, NO-GO, GO, STBY, SAFED), then by name.
+/// - A call is a state: HOLD is a droid waiting on you (the only orange), NO-GO an error, GO working,
+///   STBY idle, SAFED done. A station's call is its most urgent droid's.
+/// - Busy stations (any HOLD, NO-GO or GO droid) show their name, "+N" for droids not named, and the call; named
+///   rows under them are their droids, most urgent first, then most recently active. A NO-GO droid is always
+///   named. Rows go out breadth-first: every busy station gets one before any gets two, up to three.
+/// - Quiet stations (only STBY or SAFED droids) fold to one line each: the name and how many hold each call./// - The flight loop is a log of status changes, newest first, each stamped with the clock time it
+///   happened. Changes seen between two snapshots are stamped when they were seen. Before any change is
+///   seen, the loop is seeded from the droids' own timestamps: when a working droid started, and when any
+///   other droid was last active.
+/// - Nothing moves on a timer. A new loop line fades in when a change arrives.
 public enum MissionControlLayout {
-    /// Flight-controller callsigns handed to workstreams in name order.
-    public static let callsigns = ["FIDO", "GUIDO", "EECOM", "GNC", "INCO", "RETRO", "BOOSTER", "SURGEON",
-                                   "EGIL", "FAO", "PROCEDURES", "NETWORK", "RECOVERY", "PAO", "CAPCOM"]
-    /// The station for droids that aren't in a workstream.
-    public static let unassignedCallsign = "OPS"
-
     public enum Poll: String, CaseIterable, Sendable {
         case hold, noGo, go, standby, safed
 
@@ -45,144 +52,157 @@ public enum MissionControlLayout {
         }
     }
 
+    public static let unassigned = "Unassigned"
+
     public struct Station: Equatable, Sendable {
-        public let callsign: String
-        /// Workstream name, nil for the unassigned station.
+        /// The workstream, or nil for the unassigned station.
         public let workstream: String?
         public let poll: Poll
         /// Members, most urgent first, then most recently active.
         public let droids: [ModeDroid]
+        /// Members listed elsewhere (the attention slot); counted, not listed.
+        public var pinned: [ModeDroid] = []
 
-        public func count(_ p: Poll) -> Int { droids.filter { Poll($0.status) == p }.count }
+        public var name: String { workstream ?? MissionControlLayout.unassigned }
+
+        /// The same station listing only droids not in `ids`; its call still counts every droid.
+        public func listing(without ids: Set<String>) -> Station {
+            Station(workstream: workstream, poll: poll, droids: droids.filter { !ids.contains($0.id) },
+                    pinned: pinned + droids.filter { ids.contains($0.id) })
+        }
+        public var id: String { workstream.map { "ws:" + $0 } ?? "unassigned" }
+        public func count(_ p: Poll) -> Int { (pinned + droids).filter { Poll($0.status) == p }.count }
+        /// Every member counted by call, most urgent call first; calls nobody holds are left out.
+        public var tally: [(poll: Poll, count: Int)] {
+            Poll.allCases.compactMap { p in let n = count(p); return n > 0 ? (p, n) : nil }
+        }
     }
 
-    /// The overall call from a poll of every station: HOLD beats NO-GO beats GO.
+    /// The overall call: HOLD beats NO-GO beats GO beats STBY beats SAFED.
     public static func overall(_ stations: [Station]) -> Poll {
         stations.map(\.poll).min { $0.status.urgency < $1.status.urgency } ?? .standby
     }
 
-    /// One station per workstream (named ones first, alphabetically), then OPS for the rest.
+    /// One station per workstream plus one for droids without a workstream, most urgent call first.
     public static func stations(_ droids: [ModeDroid]) -> [Station] {
         let groups = Dictionary(grouping: droids) { $0.workstream }
-        let names = groups.keys.compactMap { $0 }.sorted { $0.lowercased() < $1.lowercased() }
-        var out: [Station] = []
-        for (i, name) in names.enumerated() {
-            let sign = i < callsigns.count ? callsigns[i] : String(format: "STN-%02d", i + 1)
-            out.append(station(sign, name, groups[name] ?? []))
+        let out = groups.map { name, members -> Station in
+            let sorted = members.sorted {
+                if $0.status.urgency != $1.status.urgency { return $0.status.urgency < $1.status.urgency }
+                let a = $0.lastActivity ?? .distantPast, b = $1.lastActivity ?? .distantPast
+                return a == b ? $0.id < $1.id : a > b
+            }
+            return Station(workstream: name, poll: sorted.first.map { Poll($0.status) } ?? .standby, droids: sorted)
         }
-        if let loose = groups[nil], !loose.isEmpty { out.append(station(unassignedCallsign, nil, loose)) }
-        return out
-    }
-
-    static func station(_ sign: String, _ name: String?, _ members: [ModeDroid]) -> Station {
-        let sorted = members.sorted {
-            if $0.status.urgency != $1.status.urgency { return $0.status.urgency < $1.status.urgency }
-            let a = $0.lastActivity ?? .distantPast, b = $1.lastActivity ?? .distantPast
-            return a == b ? $0.id < $1.id : a > b
+        return out.sorted { a, b in
+            if a.poll.status.urgency != b.poll.status.urgency { return a.poll.status.urgency < b.poll.status.urgency }
+            if (a.workstream == nil) != (b.workstream == nil) { return b.workstream == nil }
+            return a.name.lowercased() < b.name.lowercased()
         }
-        let poll = sorted.first.map { Poll($0.status) } ?? .standby
-        return Station(callsign: sign, workstream: name, poll: poll, droids: sorted)
     }
 
-    // MARK: Clocks
-
-    /// Mission elapsed time: since the earliest start of a droid that isn't done.
-    public static func missionElapsed(_ droids: [ModeDroid], now: Date) -> TimeInterval? {
-        let starts = droids.filter { $0.status != .done }.compactMap(\.startedAt)
-        return starts.min().map { max(0, now.timeIntervalSince($0)) }
-    }
-
-    /// "HHH:MM:SS".
-    public static func clock(_ seconds: TimeInterval) -> String {
-        let s = Int(max(0, seconds))
-        return String(format: "%03d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-    }
-
-    /// Seconds until the soonest working droid is expected to finish, from its progress so far.
-    /// nil when no working droid has both a start and some progress.
-    public static func countdown(_ droids: [ModeDroid], now: Date) -> TimeInterval? {
-        droids.compactMap { d -> TimeInterval? in
-            guard d.status == .working, let p = d.progress, p > 0.02, let s = d.startedAt else { return nil }
-            let elapsed = max(0, now.timeIntervalSince(s))
-            return elapsed * (1 - min(p, 1)) / p
-        }.min()
-    }
-
-    // MARK: Loop
-
-    public struct LoopLine: Equatable, Sendable {
-        public let id: String
-        public let callsign: String
-        public let poll: Poll
-        /// Seconds after mission start the call was made, if known.
-        public let met: TimeInterval?
-        public let text: String
-    }
-
-    /// The flight loop: one call per droid, newest first.
-    public static func loop(_ stations: [Station], droids: [ModeDroid], now: Date, limit: Int = 40) -> [LoopLine] {
-        let start = droids.filter { $0.status != .done }.compactMap(\.startedAt).min()
-        var lines: [(Date, LoopLine)] = []
-        for st in stations {
-            for d in st.droids {
-                let when = d.lastActivity ?? d.startedAt ?? .distantPast
-                let poll = Poll(d.status)
-                let text: String
-                switch poll {
-                case .hold: text = "Hold for Flight. Need you on \(d.title)."
-                case .noGo: text = "No-go. \(d.title)."
-                case .go: text = "Go. \(d.title)\(d.progress.map { ", \(Int(($0 * 100).rounded()))%" } ?? "")."
-                case .standby: text = "Standing by. \(d.title)."
-                case .safed: text = "Safed. \(d.title)."
+    /// Named rows (0...3) for each station, with stations dealt into `columns` columns.
+    ///
+    /// Listed NO-GO droids come first, whatever the height. Then rows go out one round at a time, every station
+    /// getting its first row before any gets a second, most urgent call first and then the biggest station. A
+    /// round stops at the first station that doesn't fit, so a smaller station never shows more names than a
+    /// bigger one with the same call. First rows must fit `firstHeight`; later rows must fit `height`.
+    public static func rows(_ stations: [Station], columns: Int, height: Double, firstHeight: Double? = nil,
+                            header: Double, row: Double, gap: Double) -> [Int] {
+        var rows = stations.map { st in st.droids.prefix(3).filter { $0.status == .error }.count }
+        let order = stations.indices.sorted { a, b in
+            let ua = stations[a].poll.status.urgency, ub = stations[b].poll.status.urgency
+            if ua != ub { return ua < ub }
+            let na = stations[a].droids.count + stations[a].pinned.count, nb = stations[b].droids.count + stations[b].pinned.count
+            return na != nb ? na > nb : a < b
+        }
+        for round in 1...3 {
+            let limit = round == 1 ? max(height, firstHeight ?? height) : height
+            for i in order where rows[i] < min(round, stations[i].droids.count) {
+                var next = rows
+                next[i] += 1
+                guard stationsHeight(stations, rows: next, columns: columns, header: header, row: row, gap: gap) <= limit else {
+                    return rows
                 }
-                let met = start.map { when.timeIntervalSince($0) }
-                lines.append((when, LoopLine(id: d.id, callsign: st.callsign, poll: poll, met: met, text: text)))
+                rows = next
             }
         }
-        // Newest first (holds first on a tie), then dealt round-robin across stations so one busy
-        // station doesn't monopolise the loop.
-        let sorted = lines.sorted { a, b in
-            if a.0 != b.0 { return a.0 > b.0 }
-            if a.1.poll.status.urgency != b.1.poll.status.urgency { return a.1.poll.status.urgency < b.1.poll.status.urgency }
-            return a.1.id < b.1.id
-        }.map(\.1)
-        var queues: [String: [LoopLine]] = [:]
-        var order: [String] = []
-        for l in sorted {
-            if queues[l.callsign] == nil { order.append(l.callsign) }
-            queues[l.callsign, default: []].append(l)
+        return rows
+    }
+
+    /// Height of the tallest column when stations showing `rows[i]` droids each are dealt row by row: a
+    /// `header` and a `gap` per station and a `row` per named droid.
+    public static func stationsHeight(_ stations: [Station], rows: [Int], columns: Int,
+                                      header: Double, row: Double, gap: Double) -> Double {
+        let cols = max(1, columns)
+        var heights = Array(repeating: 0.0, count: cols)
+        for (i, st) in stations.enumerated() {
+            let shown = min(i < rows.count ? rows[i] : 0, st.droids.count)
+            heights[i % cols] += header + Double(shown) * row + gap
         }
-        var out: [LoopLine] = []
-        var round = 0
-        while out.count < max(limit, 0) {
-            var took = false
-            for sign in order {
-                if let q = queues[sign], round < q.count, out.count < limit { out.append(q[round]); took = true }
+        return heights.max() ?? 0
+    }
+
+    /// True when the station has a droid holding, failed or working.
+    public static func isBusy(_ st: Station) -> Bool { st.poll == .hold || st.poll == .noGo || st.poll == .go }
+
+    // MARK: Flight loop
+
+    public struct LoopEvent: Equatable, Sendable {
+        public let droidId: String
+        public let poll: Poll
+        public let at: Date
+        /// Made from a droid's own timestamps before any change was seen, rather than observed.
+        public var seeded = false
+        public var id: String { "\(droidId)|\(poll.rawValue)|\(Int(at.timeIntervalSinceReferenceDate))" }
+    }
+
+    /// The flight loop's memory: the last status seen per droid and the changes logged so far.
+    public struct Loop: Equatable, Sendable {
+        public private(set) var events: [LoopEvent]
+        private var last: [String: ModeStatus]
+        private var observedAt: Date?
+        public let limit: Int
+
+        /// A loop seeded from the droids' own timestamps; droids with none are left out.
+        public init(seed droids: [ModeDroid], limit: Int = 40) {
+            self.limit = limit
+            last = Dictionary(droids.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+            events = droids.compactMap { d in
+                let when = d.status == .working ? (d.startedAt ?? d.lastActivity) : (d.lastActivity ?? d.startedAt)
+                return when.map { LoopEvent(droidId: d.id, poll: Poll(d.status), at: $0, seeded: true) }
             }
-            if !took { break }
-            round += 1
+            trim()
         }
-        return out
+
+        /// Logs every droid whose status differs from the last snapshot, stamped `now`. A droid that started
+        /// since the last snapshot is logged at its start time instead.
+        public mutating func observe(_ droids: [ModeDroid], now: Date) {
+            for d in droids where last[d.id] != d.status {
+                var when = now
+                if last[d.id] == nil, let s = d.startedAt, s <= now, s > (observedAt ?? .distantPast) { when = s }
+                events.append(LoopEvent(droidId: d.id, poll: Poll(d.status), at: when))
+            }
+            last = Dictionary(droids.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+            observedAt = now
+            trim()
+        }
+
+        private mutating func trim() {
+            var seen = Set<String>()
+            events = events.filter { seen.insert($0.id).inserted }
+                .sorted { $0.at != $1.at ? $0.at > $1.at : $0.poll.status.urgency < $1.poll.status.urgency }
+            if events.count > limit { events.removeLast(events.count - limit) }
+        }
     }
 
-    /// Countdown as "HH:MM:SS" (hours cap at 99).
-    public static func countdownClock(_ seconds: TimeInterval) -> String {
-        let s = min(Int(max(0, seconds)), 99 * 3600 + 59 * 60 + 59)
-        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-    }
-
-    /// Horizontal crawl offset for a ticker of `width` points scrolling past a window `viewport` wide.
-    public static func crawlOffset(t: Double, width: Double, viewport: Double, speed: Double = 30) -> Double {
-        let span = width + viewport
-        guard span > 0 else { return 0 }
-        let x = (t * speed).truncatingRemainder(dividingBy: span)
-        return viewport - (x < 0 ? x + span : x)
-    }
-
-    /// Grid columns for `count` stations in a space `width` wide, each at least `minWidth`.
-    public static func columns(count: Int, width: Double, minWidth: Double) -> Int {
-        guard count > 0 else { return 1 }
-        let fit = max(1, Int(width / max(minWidth, 1)))
-        return min(count, fit)
+    /// "HH:mm" for a loop line from today, otherwise its age in days ("2d").
+    public static func clock(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) {
+            let c = calendar.dateComponents([.hour, .minute], from: date)
+            return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        return "\(max(1, days))d"
     }
 }
