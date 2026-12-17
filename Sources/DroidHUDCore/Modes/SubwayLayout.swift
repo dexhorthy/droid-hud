@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGPoint/CGSize Equatable conformances live here on Apple platforms
+#endif
 
 /// The four stations every subway line runs through, in travel order.
 public enum SubwayStage: Int, CaseIterable, Sendable, Comparable {

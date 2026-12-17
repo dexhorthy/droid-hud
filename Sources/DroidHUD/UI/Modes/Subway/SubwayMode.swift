@@ -1,0 +1,447 @@
+import DroidHUDCore
+import SwiftUI
+
+/// A transit map. Every workstream is a line, the four stations are the stages a droid passes
+/// (queued, working, review, done), and each droid is a train. A droid waiting on you holds at REVIEW.
+enum SubwayMode {
+    static let descriptor = ModeDescriptor(
+        id: "subway", name: "Subway",
+        blurb: "One line per workstream; droids ride from QUEUED to DONE.",
+        symbol: "tram", category: .game,
+        sizes: Set(HUDSizeClass.allCases),
+        make: { AnyView(SubwayView(ctx: $0)) })
+
+    static func stage(_ s: ModeStatus) -> SubwayStage {
+        switch s {
+        case .idle: return .queued
+        case .working, .error: return .working
+        case .waiting: return .review
+        case .done: return .done
+        }
+    }
+
+    /// Trains in priority order (what needs you first) so overflowing platforms keep them visible.
+    static func trains(_ droids: [ModeDroid], now: Date) -> [SubwayTrainInput] {
+        var indexed = Array(droids.enumerated())
+        indexed.sort { a, b in
+            let ua = a.element.status.urgency, ub = b.element.status.urgency
+            return ua != ub ? ua < ub : a.offset < b.offset
+        }
+        return indexed.map { pair in
+            let d = pair.element
+            return SubwayTrainInput(id: d.id, line: d.workstream, stage: stage(d.status), progress: d.progress,
+                                    stalled: d.status == .error,
+                                    cars: SubwayLayout.cars(startedAt: d.startedAt, now: now))
+        }
+    }
+}
+
+struct SubwayView: View {
+    let ctx: ModeContext
+    @State private var hoverID: String?
+
+    private var isStrip: Bool { ctx.sizeClass == .strip }
+    private var droidsByID: [String: ModeDroid] {
+        Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    var body: some View {
+        Group {
+            if isStrip { strip } else { board }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DS.bg)
+    }
+
+    // MARK: Strip: one line carrying every train, with a counts panel
+
+    private var strip: some View {
+        let showPanel = ctx.size.width >= 560
+        let panelWidth: CGFloat = showPanel ? 150 : 0
+        return HStack(spacing: 0) {
+            if showPanel {
+                SubwayStripPanel(droids: ctx.droids, hovered: hoverID.flatMap { droidsByID[$0] })
+                    .frame(width: panelWidth)
+                Rectangle().fill(DS.line).frame(width: DS.hairline)
+            }
+            GeometryReader { geo in
+                let h = geo.size.height
+                let metrics = SubwayMetrics(axis: .horizontal, alongStart: 12, alongEnd: 12,
+                                            crossStart: h * 0.62, crossEnd: h * 0.38, overhang: 14,
+                                            carLength: h >= 90 ? 6 : 5, maxCars: 3)
+                let map = SubwayLayout.map(trains: SubwayMode.trains(ctx.droids, now: ctx.now), size: geo.size,
+                                           metrics: metrics, singleLine: "ALL LINES")
+                canvas(map, style: .strip)
+            }
+        }
+    }
+
+    // MARK: Board: the full map
+
+    private var board: some View {
+        GeometryReader { geo in
+            let style = SubwayStyle.for(ctx.sizeClass, size: geo.size)
+            let map = SubwayLayout.map(trains: SubwayMode.trains(ctx.droids, now: ctx.now), size: geo.size,
+                                       metrics: style.metrics)
+            ZStack(alignment: .bottom) {
+                DSDotGrid(color: DS.textFaint, pitch: 16)
+                canvas(map, style: style)
+                if style.footer > 0 {
+                    SubwayFooter(hovered: hoverID.flatMap { droidsByID[$0] }, map: map,
+                                 compact: ctx.sizeClass == .compact || ctx.sizeClass == .column)
+                        .frame(height: style.footer)
+                }
+            }
+        }
+    }
+
+    private func canvas(_ map: SubwayMap, style: SubwayStyle) -> some View {
+        let byID = droidsByID
+        return Canvas { gc, size in
+            SubwayDrawing(map: map, style: style, droids: byID, hoverID: hoverID, now: ctx.now).draw(in: &gc)
+        }
+        .overlay {
+            if ctx.droids.isEmpty {
+                Text("NO SERVICE · NO DROIDS").dsLabel(DS.textFaint, size: 9)
+                    .padding(.horizontal, DS.space(2)).background(DS.bg)
+            }
+        }
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let p): hoverID = map.hitTest(p, tolerance: 7)
+            case .ended: hoverID = nil
+            }
+        }
+        .onTapGesture(coordinateSpace: .local) { p in
+            if let id = map.hitTest(p, tolerance: 7) { ctx.open(id) }
+        }
+        .help(hoverID.flatMap { byID[$0] }.map { "\($0.title) · \($0.status.label)" } ?? "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary(map))
+    }
+
+    private func accessibilitySummary(_ map: SubwayMap) -> String {
+        if ctx.droids.isEmpty { return "Subway map, no droids" }
+        return map.lines.map { line in
+            "Line \(line.bullet) \(line.name): \(line.trainIDs.count) droids"
+        }.joined(separator: "; ")
+    }
+}
+
+// MARK: - Style per size class
+
+struct SubwayStyle {
+    enum Kind { case strip, compact, column, regular, large }
+    let kind: Kind
+    let metrics: SubwayMetrics
+    /// Height of the info/legend bar under the map (0 = none).
+    let footer: CGFloat
+    /// Room for line names next to the bullets.
+    let nameWidth: CGFloat
+    let labelSize: CGFloat
+
+    static let strip = SubwayStyle(kind: .strip, metrics: SubwayMetrics(), footer: 0, nameWidth: 0, labelSize: 9)
+
+    static func `for`(_ size: HUDSizeClass, size s: CGSize) -> SubwayStyle {
+        switch size {
+        case .column:
+            return SubwayStyle(kind: .column,
+                               metrics: SubwayMetrics(axis: .vertical, alongStart: 44, alongEnd: 48,
+                                                      crossStart: 62, crossEnd: 14, minLineSpacing: 18,
+                                                      maxLineSpacing: 40, overhang: 18),
+                               footer: 40, nameWidth: 0, labelSize: 9)
+        case .compact:
+            return SubwayStyle(kind: .compact,
+                               metrics: SubwayMetrics(axis: .horizontal, alongStart: 30, alongEnd: 12,
+                                                      crossStart: 34, crossEnd: 44, minLineSpacing: 16,
+                                                      maxLineSpacing: 34, overhang: 10, carLength: 4, maxCars: 2),
+                               footer: 30, nameWidth: 0, labelSize: 8)
+        case .large:
+            return SubwayStyle(kind: .large,
+                               metrics: SubwayMetrics(axis: .horizontal, alongStart: 170, alongEnd: 28,
+                                                      crossStart: 52, crossEnd: 64, minLineSpacing: 22,
+                                                      maxLineSpacing: 64, overhang: 22, carLength: 7),
+                               footer: 40, nameWidth: 132, labelSize: 10)
+        default:
+            return SubwayStyle(kind: .regular,
+                               metrics: SubwayMetrics(axis: .horizontal, alongStart: 112, alongEnd: 18,
+                                                      crossStart: 44, crossEnd: 58, minLineSpacing: 20,
+                                                      maxLineSpacing: 52, overhang: 16, carLength: 5),
+                               footer: 40, nameWidth: 78, labelSize: 9)
+        }
+    }
+}
+
+// MARK: - Drawing
+
+struct SubwayDrawing {
+    let map: SubwayMap
+    let style: SubwayStyle
+    let droids: [String: ModeDroid]
+    let hoverID: String?
+    let now: Date
+
+    private var horizontal: Bool { map.axis == .horizontal }
+    private let thickness: CGFloat = 5
+
+    func draw(in gc: inout GraphicsContext) {
+        drawTracks(&gc)
+        drawStations(&gc)
+        drawLineLabels(&gc)
+        drawTrains(&gc)
+        drawOverflow(&gc)
+    }
+
+    private func drawTracks(_ gc: inout GraphicsContext) {
+        for line in map.lines {
+            var p = Path()
+            p.move(to: line.start)
+            p.addLine(to: line.end)
+            gc.stroke(p, with: .color(DS.textFaint), style: StrokeStyle(lineWidth: DS.Stroke.emphasis, lineCap: .butt))
+            // Terminus ticks.
+            for end in [line.start, line.end] {
+                let tick = horizontal
+                    ? CGRect(x: end.x - 0.5, y: end.y - 4, width: 1, height: 8)
+                    : CGRect(x: end.x - 4, y: end.y - 0.5, width: 8, height: 1)
+                gc.fill(Path(tick), with: .color(DS.textFaint))
+            }
+        }
+    }
+
+    private func drawStations(_ gc: inout GraphicsContext) {
+        guard !map.lines.isEmpty else { return }
+        let lo = map.crossRange.lowerBound, hi = map.crossRange.upperBound
+        for st in map.stations {
+            // An interchange: one hollow bar spanning every line, as on a printed transit map.
+            let a = map.point(along: st.along, cross: lo), b = map.point(along: st.along, cross: hi)
+            let r: CGFloat = 4
+            let rect = CGRect(x: min(a.x, b.x) - r, y: min(a.y, b.y) - r,
+                              width: abs(b.x - a.x) + 2 * r, height: abs(b.y - a.y) + 2 * r)
+            let shape = Path(roundedRect: rect, cornerRadius: DS.Radius.md)
+            gc.fill(shape, with: .color(DS.bg))
+            gc.stroke(shape, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+            drawStationLabel(&gc, st, rect: rect)
+        }
+    }
+
+    private func drawStationLabel(_ gc: inout GraphicsContext, _ st: SubwayStation, rect: CGRect) {
+        let size = style.labelSize
+        let text = Text(st.stage.label).font(DS.mono(size)).tracking(size * 0.1).foregroundColor(DS.textFaint)
+        switch style.kind {
+        case .strip:
+            gc.draw(text, at: CGPoint(x: rect.midX, y: rect.minY - 5), anchor: .bottom)
+        case .column:
+            gc.draw(text, at: CGPoint(x: rect.minX - 6, y: rect.midY), anchor: .trailing)
+        default:
+            gc.draw(text, at: CGPoint(x: rect.midX, y: rect.minY - 6), anchor: .bottom)
+        }
+    }
+
+    private func drawLineLabels(_ gc: inout GraphicsContext) {
+        guard style.kind != .strip else { return }
+        for line in map.lines {
+            let box: CGFloat = 14
+            let center: CGPoint
+            switch style.kind {
+            case .column: center = CGPoint(x: line.start.x, y: line.start.y - 14)
+            default: center = CGPoint(x: line.start.x - 12 - box / 2 - (style.nameWidth > 0 ? style.nameWidth + 6 : 0),
+                                      y: line.start.y)
+            }
+            let rect = CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box)
+            let shape = Path(roundedRect: rect, cornerRadius: DS.Radius.sm)
+            gc.fill(shape, with: .color(DS.surface))
+            gc.stroke(shape, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+            gc.draw(Text(line.bullet).font(DS.mono(9)).foregroundColor(DS.text), at: center, anchor: .center)
+            if style.nameWidth > 0 {
+                let size: CGFloat = style.labelSize
+                let cols = Int(style.nameWidth / (size * 0.64))
+                let name = SubwayView.truncate(line.name.uppercased(), maxChars: cols)
+                gc.draw(Text(name).font(DS.mono(size)).foregroundColor(DS.textDim),
+                        at: CGPoint(x: rect.maxX + 6, y: center.y), anchor: .leading)
+            }
+        }
+    }
+
+    private func drawTrains(_ gc: inout GraphicsContext) {
+        for t in map.trains {
+            guard let d = droids[t.id] else { continue }
+            let opacity = SubwayLayout.freshness(lastActivity: d.lastActivity, now: now)
+            let color = d.status == .waiting ? DS.accent : DS.status(d.status)
+            let car = (t.length - CGFloat(t.cars - 1) * 1.5) / CGFloat(max(t.cars, 1))
+            var body = CGRect.zero
+            for k in 0..<t.cars {
+                let offset = -t.length / 2 + CGFloat(k) * (car + 1.5)
+                let r = horizontal
+                    ? CGRect(x: t.center.x + offset, y: t.center.y - thickness / 2, width: car, height: thickness)
+                    : CGRect(x: t.center.x - thickness / 2, y: t.center.y + offset, width: thickness, height: car)
+                gc.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(color.opacity(opacity)))
+                body = k == 0 ? r : body.union(r)
+            }
+            if t.stalled {
+                // Signal fault: a small outlined square beside the train.
+                let s: CGFloat = 5
+                let at = horizontal ? CGPoint(x: body.midX, y: body.minY - 5) : CGPoint(x: body.maxX + 5, y: body.midY)
+                gc.stroke(Path(CGRect(x: at.x - s / 2, y: at.y - s / 2, width: s, height: s)),
+                          with: .color(DS.status(.error)), lineWidth: DS.Stroke.line)
+            }
+            if d.status == .waiting {
+                gc.stroke(Path(roundedRect: body.insetBy(dx: -2.5, dy: -2.5), cornerRadius: DS.Radius.xs),
+                          with: .color(DS.accent), lineWidth: DS.Stroke.line)
+            }
+            if t.id == hoverID {
+                gc.stroke(Path(roundedRect: body.insetBy(dx: -4, dy: -4), cornerRadius: DS.Radius.sm),
+                          with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+            }
+        }
+    }
+
+    private func drawOverflow(_ gc: inout GraphicsContext) {
+        for o in map.overflow {
+            gc.draw(Text("+\(o.count)").font(DS.mono(9)).monospacedDigit().foregroundColor(DS.textDim),
+                    at: o.center, anchor: .center)
+        }
+    }
+}
+
+// MARK: - Chrome
+
+/// The strip's left panel: line count and status counts, or the hovered train.
+struct SubwayStripPanel: View {
+    let droids: [ModeDroid]
+    let hovered: ModeDroid?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if let d = hovered {
+                Text(d.workstream?.uppercased() ?? SubwayLayout.unassignedName).dsLabel(DS.textDim, size: 9)
+                    .lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                    .lineLimit(1).truncationMode(.tail)
+                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textFaint, size: 9).lineLimit(1)
+            } else {
+                Text("METRO · \(lineCount) LINES").dsLabel(DS.textDim, size: 9).lineLimit(1)
+                SubwayCounts(droids: droids)
+            }
+        }
+        .padding(.horizontal, DS.space(3))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(DS.surface)
+    }
+
+    private var lineCount: Int { Set(droids.map { $0.workstream ?? "" }).count }
+}
+
+struct SubwayCounts: View {
+    let droids: [ModeDroid]
+
+    var body: some View {
+        HStack(spacing: DS.space(2)) {
+            ForEach([ModeStatus.waiting, .working, .error, .done], id: \.self) { s in
+                let n = droids.filter { $0.status == s }.count
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 1).fill(s == .waiting ? DS.accent : DS.status(s))
+                        .frame(width: 8, height: 4)
+                    Text("\(n)").font(DS.mono(10)).monospacedDigit()
+                        .foregroundStyle(n == 0 ? DS.textFaint : (s == .waiting ? DS.accent : DS.text))
+                }
+                .help("\(n) \(s.label.lowercased())")
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+/// Under the map: the hovered train's ticket, or a legend.
+struct SubwayFooter: View {
+    let hovered: ModeDroid?
+    let map: SubwayMap
+    let compact: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Group {
+                if let d = hovered {
+                    HStack(spacing: DS.space(2)) {
+                        RoundedRectangle(cornerRadius: 1).fill(d.status == .waiting ? DS.accent : DS.status(d.status))
+                            .frame(width: 10, height: 5)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(d.title).font(DS.sans(compact ? 11 : 12, weight: .medium)).foregroundStyle(DS.text)
+                                .lineLimit(1).truncationMode(.tail)
+                            Text(ticket(d)).dsLabel(d.status == .waiting ? DS.accent : DS.textFaint, size: 8)
+                                .lineLimit(1).truncationMode(.tail)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                } else if compact {
+                    HStack { SubwayCounts(droids: []).hidden(); Spacer() }
+                        .overlay(alignment: .leading) { legendCompact }
+                } else {
+                    legend
+                }
+            }
+            .padding(.horizontal, DS.space(3))
+            .frame(maxHeight: .infinity)
+        }
+        .background(DS.bg)
+    }
+
+    private func ticket(_ d: ModeDroid) -> String {
+        var parts = [d.status.label, d.workstream ?? SubwayLayout.unassignedName]
+        if let m = d.machine { parts.append(m) }
+        parts.append(SubwayLayout.ageLabel(since: d.startedAt, now: ModeDroid.demoNow > Date() ? ModeDroid.demoNow : Date()))
+        return parts.joined(separator: " · ")
+    }
+
+    private var legendItems: [(String, Color)] {
+        [("RUNNING", DS.status(.working)), ("NEEDS YOU", DS.accent), ("FAULT", DS.status(.error)),
+         ("ARRIVED", DS.status(.done))]
+    }
+
+    private var legend: some View {
+        HStack(spacing: DS.space(3)) {
+            ForEach(legendItems, id: \.0) { item in
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 1).fill(item.1).frame(width: 10, height: 5)
+                    Text(item.0).dsLabel(DS.textFaint, size: 8).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            Text("\(map.lines.count) LINES").dsLabel(DS.textFaint, size: 8).lineLimit(1)
+        }
+    }
+
+    private var legendCompact: some View {
+        HStack(spacing: DS.space(2)) {
+            ForEach(legendItems.prefix(2), id: \.0) { item in
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 1).fill(item.1).frame(width: 8, height: 4)
+                    Text(item.0).dsLabel(DS.textFaint, size: 8).lineLimit(1)
+                }
+            }
+        }
+    }
+}
+
+extension SubwayView {
+    static func truncate(_ s: String, maxChars: Int) -> String {
+        guard maxChars > 0 else { return "" }
+        guard s.count > maxChars else { return s }
+        if maxChars == 1 { return "…" }
+        return String(s.prefix(maxChars - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+}
+
+// MARK: - Previews
+
+private func subwayPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
+    let ctx = ModeContext.demo(size, droids: ModeDroid.demo(count: count))
+    return SubwayView(ctx: ctx).frame(width: ctx.size.width, height: ctx.size.height)
+}
+
+#Preview("Strip") { subwayPreview(.strip) }
+#Preview("Column") { subwayPreview(.column) }
+#Preview("Compact") { subwayPreview(.compact) }
+#Preview("Regular") { subwayPreview(.regular) }
+#Preview("Large · 60") { subwayPreview(.large, count: 60) }
