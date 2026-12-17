@@ -36,6 +36,38 @@ final class QueryAndFormatTests: XCTestCase {
         XCTAssertEqual(SessionSort.attention.sort(s, pinned: ["c"]).map(\.id), ["c", "b", "a"])
     }
 
+    func testSessionLookupFollowsMutationsCopiesAndDecoding() throws {
+        var snap = HUDSnapshot(sessions: [droid("a", .running), droid("b", .idle)])
+        XCTAssertEqual(snap.session("b")?.state, .idle)
+        let before = snap
+        snap.sessions.insert(droid("c", .needsInput), at: 0)
+        snap.sessions[2].title = "Renamed"
+        XCTAssertEqual(snap.session("c")?.state, .needsInput)
+        XCTAssertEqual(snap.session("b")?.title, "Renamed")
+        XCTAssertEqual(before.session("b")?.title, "Fix login", "a copy keeps its own sessions and index")
+        XCTAssertNil(before.session("c"))
+        XCTAssertNotEqual(before, snap)
+        XCTAssertEqual(before, HUDSnapshot(fetchedAt: before.fetchedAt, sessions: before.sessions), "the cache never affects equality")
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        let decoded = try dec.decode(HUDSnapshot.self, from: enc.encode(snap))
+        XCTAssertEqual(decoded.session("b")?.title, "Renamed")
+        XCTAssertNil(decoded.session("zzz"))
+    }
+
+    func testWorkstreamMapsMatchPerRowLookups() {
+        var lead = droid("ws1", .running, title: "Lead")
+        lead.role = .orchestrator
+        var a1 = droid("a1", .idle); a1.workstreamId = "ws1"
+        var a2 = droid("a2", .needsInput); a2.workstreamId = "ws1"
+        var ws = DroidWorkstream(id: "ws1", title: "Rollout", status: .running, createdAt: Date(), updatedAt: Date())
+        ws.agentIds = ["a1", "a2", "missing"]
+        let snap = HUDSnapshot(sessions: [lead, a1, a2], workstreams: [ws])
+        XCTAssertEqual(snap.agentsByWorkstream()["ws1"]?.map(\.id), snap.agents(of: ws).map(\.id))
+        XCTAssertEqual(snap.workstreamProgress()["ws1"], snap.progress(of: ws))
+        XCTAssertEqual(snap.progress(of: ws).label, "1/2 done · 1 waiting")
+    }
+
     func testSessionActivityLabelsAreNeverClocks() {
         let now = Date(timeIntervalSince1970: 4 * 3600)
         var waiting = droid("w", .needsInput)

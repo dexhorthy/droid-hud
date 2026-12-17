@@ -167,11 +167,18 @@ func renderStatus(_ snap: HUDSnapshot, _ st: Style, query: SessionQuery, now: Da
     let wsIds = Set(snap.workstreams.map(\.id))
     var shownInWs = Set<String>()
     let rest = visible.filter { !$0.needsInput }
+    // One pass each, so a large fleet doesn't scan every session per workstream.
+    var membersByWs: [String: [DroidSession]] = [:]
+    for s in rest {
+        if wsIds.contains(s.id) { membersByWs[s.id, default: []].append(s) }
+        if let w = s.workstreamId, w != s.id, wsIds.contains(w) { membersByWs[w, default: []].append(s) }
+    }
+    let progressByWs = snap.workstreamProgress()
     for ws in snap.workstreams {
-        let members = rest.filter { $0.id == ws.id || $0.workstreamId == ws.id }
+        let members = membersByWs[ws.id] ?? []
         guard !members.isEmpty else { continue }
         let badge = ws.needsInput ? st.yellow(" ◆ \(ws.needsActionCount) waiting") : ""
-        let progress = snap.progress(of: ws)
+        let progress = progressByWs[ws.id] ?? WorkstreamProgress()
         let bar = progress.total > 0 ? "  " + st.green(Sparkline.bar(progress.fraction, width: 10)) + st.dim(" " + progress.label) : ""
         out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + bar + "\n"
         for s in members.sorted(by: SessionSort.attention.areInIncreasingOrder) {
@@ -352,10 +359,11 @@ func runMain() async {
         case "workstreams":
             let snap = try await loader.load(includeFleet: false, previous: nil)
             if snap.workstreams.isEmpty { print(st.dim("No workstreams.")); return }
+            let agentsByWs = snap.agentsByWorkstream()
             for ws in snap.workstreams {
                 print(st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt)) · \(ws.id)"))
                 if let p = ws.preview { print("  " + st.dim("“" + HUDFormat.truncate(p, 100) + "”")) }
-                for a in snap.agents(of: ws) { print("  " + row(a, st, width: terminalWidth() - 2, now: Date())) }
+                for a in agentsByWs[ws.id] ?? [] { print("  " + row(a, st, width: terminalWidth() - 2, now: Date())) }
                 print("")
             }
 

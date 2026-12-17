@@ -104,6 +104,8 @@ struct WorkstreamsList: View {
 
     var body: some View {
         let colors = ThemeColors(theme: theme)
+        let progress = store.snapshot.workstreamProgress()
+        let agents = store.snapshot.agentsByWorkstream()
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 if store.snapshot.workstreams.isEmpty {
@@ -123,7 +125,7 @@ struct WorkstreamsList: View {
                                     Chip(text: "\(max(ws.needsActionCount, 1)) waiting", systemImage: "hand.raised.fill", tint: colors.state(.needsInput))
                                 }
                                 Spacer()
-                                Text(store.snapshot.progress(of: ws).label).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                                Text((progress[ws.id] ?? WorkstreamProgress()).label).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
                                 RelativeText(date: ws.updatedAt).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
                             }
                         }
@@ -132,13 +134,13 @@ struct WorkstreamsList: View {
                             Button("Open in Factory") { store.openInFactory(ws.id) }
                             Button("Filter to this workstream") { store.filterText = "ws:\(ws.id.prefix(8))" }
                         }
-                        WorkstreamProgressBar(progress: store.snapshot.progress(of: ws)).padding(.leading, 22)
+                        WorkstreamProgressBar(progress: progress[ws.id] ?? WorkstreamProgress()).padding(.leading, 22)
                         if let preview = ws.preview, !collapsed.contains(ws.id) {
                             Text(preview).font(colors.font(.caption)).foregroundStyle(colors.secondary).lineLimit(compact ? 2 : 4)
                                 .padding(.leading, 22)
                         }
                         if !collapsed.contains(ws.id) {
-                            ForEach(store.snapshot.agents(of: ws)) { agent in
+                            ForEach(agents[ws.id] ?? []) { agent in
                                 SessionCard(session: agent, compact: compact, isSelected: store.selectedSessionId == agent.id)
                                     .padding(.leading, 16)
                             }

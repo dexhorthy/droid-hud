@@ -151,16 +151,44 @@ public struct AutomationInfo: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Id lookup for a snapshot's sessions, built on first use. Copies of a snapshot share it until
+/// one of them changes its sessions, which swaps in a fresh cache.
+final class SessionIndex: @unchecked Sendable {
+    private let lock = NSLock()
+    private var positions: [String: Int]?
+
+    func position(of id: String, in sessions: [DroidSession]) -> Int? {
+        lock.lock(); defer { lock.unlock() }
+        if positions == nil {
+            positions = Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        return positions?[id]
+    }
+}
+
+/// Wraps the index so it never affects snapshot equality or hashing.
+struct SessionIndexCache: Hashable, Sendable {
+    let box = SessionIndex()
+    static func == (_: Self, _: Self) -> Bool { true }
+    func hash(into _: inout Hasher) {}
+}
+
 /// Everything the HUD knows at one moment.
 public struct HUDSnapshot: Codable, Hashable, Sendable {
     public var fetchedAt: Date
-    public var sessions: [DroidSession]
+    public var sessions: [DroidSession] { didSet { index = SessionIndexCache() } }
     public var workstreams: [DroidWorkstream]
     public var computers: [Computer]
     public var automations: [AutomationInfo]
     public var runStats: AutomationRunStats?
     public var identity: Whoami?
     public var health: HealthStatus?
+    /// Lazily built id → position map for `session(_:)`; replaced whenever `sessions` changes.
+    private var index = SessionIndexCache()
+
+    private enum CodingKeys: String, CodingKey {
+        case fetchedAt, sessions, workstreams, computers, automations, runStats, identity, health
+    }
 
     public init(fetchedAt: Date = Date(), sessions: [DroidSession] = [], workstreams: [DroidWorkstream] = [],
                 computers: [Computer] = [], automations: [AutomationInfo] = [], runStats: AutomationRunStats? = nil,
@@ -171,7 +199,9 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
 
     public static let empty = HUDSnapshot(fetchedAt: Date(timeIntervalSince1970: 0))
 
-    public func session(_ id: String) -> DroidSession? { sessions.first { $0.id == id } }
+    public func session(_ id: String) -> DroidSession? {
+        index.box.position(of: id, in: sessions).map { sessions[$0] }
+    }
     /// One pass over the sessions rather than a search per agent, which took seconds for
     /// hundreds of workstreams over a 10k-session fleet.
     public func agents(of ws: DroidWorkstream) -> [DroidSession] {
