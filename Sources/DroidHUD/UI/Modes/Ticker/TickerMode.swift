@@ -161,10 +161,12 @@ struct TickerView: View {
         return VStack(spacing: 0) {
             TickerBoardHeader(quotes: quotes, showTitle: ctx.sizeClass != .column && w >= 240)
             Rectangle().fill(DS.line).frame(height: DS.hairline)
-            tape(quotes, fontSize: 11, showTitles: false)
-                .frame(height: 30)
-                .background(DS.surface)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            if !quotes.isEmpty {
+                tape(quotes, fontSize: 11, showTitles: false)
+                    .frame(height: 30)
+                    .background(DS.surface)
+                Rectangle().fill(DS.line).frame(height: DS.hairline)
+            }
             if quotes.isEmpty {
                 TickerEmpty()
             } else {
