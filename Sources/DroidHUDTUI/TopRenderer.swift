@@ -366,14 +366,14 @@ public struct TopRenderer {
                 let barWidth = max(4, inner.width - 4 - TextWidth.of(label))
                 let cells = Widgets.segments([prog.finished, prog.working, prog.waiting, max(0, prog.total - prog.finished - prog.working - prog.waiting)], width: barWidth)
                 var bx = inner.x + 2
-                let colors = [p.accent, p.running, p.needs, p.border]
+                let colors = [p.done, p.running, p.needs, p.track]
                 for (k, n) in cells.enumerated() where n > 0 {
                     // Without color the segments need distinct shapes: done, working, waiting, not started.
                     let monoShapes: [Character] = ["█", "▓", "▒", "░"]
-                    let fill: Character = mono ? monoShapes[k] : (k == 3 ? "░" : "█")
+                    let fill: Character = mono ? monoShapes[k] : "█"
                     bx = buf.put(String(repeating: fill, count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
                 }
-                if prog.total == 0 { bx = buf.put(String(repeating: "░", count: barWidth), x: bx, y: y + 1, style: st(ink(p.border))) }
+                if prog.total == 0 { bx = buf.put(String(repeating: mono ? "░" : "█", count: barWidth), x: bx, y: y + 1, style: st(ink(p.track))) }
                 buf.put(" " + label, x: bx, y: y + 1, style: st(dim))
             }
         }
@@ -607,10 +607,11 @@ public struct TopRenderer {
     }
 
     func modalFrame(_ buf: inout ScreenBuffer, _ r: Rect, title: String, color: RGB) -> Rect {
-        // Drop shadow.
+        // Drop shadow darkens what is under it without erasing it (the footer often sits there).
         if !mono {
-            buf.fill(Rect(x: r.x + 2, y: r.maxY, width: r.width, height: 1), style: CellStyle(bg: p.background.mix(RGB(0, 0, 0), 0.5)))
-            buf.fill(Rect(x: r.maxX, y: r.y + 1, width: 2, height: r.height), style: CellStyle(bg: p.background.mix(RGB(0, 0, 0), 0.5)))
+            let shadow = p.background.mix(RGB(0, 0, 0), 0.5)
+            buf.shade(Rect(x: r.x + 2, y: r.maxY, width: r.width, height: 1), bg: shadow)
+            buf.shade(Rect(x: r.maxX, y: r.y + 1, width: 2, height: r.height), bg: shadow)
         }
         buf.fill(r, style: ink(p.text))
         buf.box(r, border: ink(color, bold: true), title: [Span(title, ink(color, bold: true))])
