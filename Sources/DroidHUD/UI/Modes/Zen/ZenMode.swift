@@ -30,7 +30,7 @@ struct ZenModeView: View {
             if ctx.sizeClass == .strip { strip } else { field }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(ctx.palette.bg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Zen. \(ZenLayout.tally(total: ctx.droids.count, hidden: 0)). "
                             + ZenLayout.caption(waiting: waiting, total: ctx.droids.count))
@@ -80,11 +80,11 @@ struct ZenModeView: View {
             let shown = keep.map { all[$0] }
             if all.isEmpty {
                 Circle()
-                    .stroke(DS.textFaint, lineWidth: DS.Stroke.hairline)
+                    .stroke(ctx.palette.faint, lineWidth: DS.Stroke.hairline)
                     .frame(width: maxDiameter, height: maxDiameter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ZenField(droids: shown, grid: probe, hovered: hovered, reduceMotion: ctx.reduceMotion)
+                ZenField(droids: shown, grid: probe, hovered: hovered, reduceMotion: ctx.reduceMotion, palette: ctx.palette)
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
                         switch phase {
@@ -103,13 +103,13 @@ struct ZenModeView: View {
     @ViewBuilder private var captionText: some View {
         if let d = focusDroid {
             Text(d.title)
-                .font(DS.Typeface.caption)
-                .foregroundStyle(DS.textDim)
+                .font(ctx.palette.sans(11))
+                .foregroundStyle(ctx.palette.text2)
                 .lineLimit(1)
                 .truncationMode(.tail)
         } else {
             Text(ZenLayout.caption(waiting: waiting, total: ctx.droids.count))
-                .dsLabel(waiting > 0 ? DS.accent : DS.textFaint)
+                .dsLabel(waiting > 0 ? ctx.palette.accent : ctx.palette.faint, in: ctx.palette)
                 .lineLimit(1)
         }
     }
@@ -117,12 +117,12 @@ struct ZenModeView: View {
     @ViewBuilder private var tallyText: some View {
         if let d = focusDroid {
             Text(Self.statusWord(d.status))
-                .dsLabel(d.status == .waiting ? DS.accent : DS.Palette.dark.text3)
+                .dsLabel(d.status == .waiting ? ctx.palette.accent : ctx.palette.text3, in: ctx.palette)
                 .lineLimit(1)
         } else if !ctx.droids.isEmpty {
             let all = ctx.droids.count
             Text(ZenLayout.tally(total: all, hidden: hiddenCount))
-                .dsLabel(DS.textFaint)
+                .dsLabel(ctx.palette.faint, in: ctx.palette)
                 .lineLimit(1)
         }
     }
@@ -158,6 +158,7 @@ private struct ZenField: View {
     let grid: ZenLayout.Grid
     let hovered: String?
     let reduceMotion: Bool
+    let palette: DS.Palette
 
     var body: some View {
         let animate = !reduceMotion && droids.contains { $0.status == .working }
@@ -165,7 +166,7 @@ private struct ZenField: View {
             Canvas { gc, _ in
                 for (i, d) in droids.enumerated() where i < grid.count {
                     Self.draw(d, at: grid.center(i), diameter: grid.diameter, hovered: d.id == hovered,
-                              now: tl.date, reduceMotion: reduceMotion, in: &gc)
+                              now: tl.date, reduceMotion: reduceMotion, palette: palette, in: &gc)
                 }
             }
         }
@@ -173,10 +174,9 @@ private struct ZenField: View {
     }
 
     static func draw(_ d: ModeDroid, at c: CGPoint, diameter: Double, hovered: Bool, now: Date,
-                     reduceMotion: Bool, in gc: inout GraphicsContext) {
+                     reduceMotion: Bool, palette p: DS.Palette, in gc: inout GraphicsContext) {
         let r = CGFloat(diameter / 2)
         let circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let p = DS.Palette.dark
         switch d.status {
         case .waiting:
             gc.stroke(circle, with: .color(p.accent), lineWidth: DS.Stroke.line)
@@ -206,8 +206,8 @@ private struct ZenField: View {
     }
 }
 
-private func zenPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
-    let ctx = ModeContext.demo(size, droids: ModeDroid.demo(count: count))
+private func zenPreview(_ size: HUDSizeClass, count: Int = 12, palette: DS.Palette = .dark) -> some View {
+    let ctx = ModeContext.demo(size, droids: ModeDroid.demo(count: count), palette: palette)
     return ZenModeView(ctx: ctx).frame(width: ctx.size.width, height: ctx.size.height)
 }
 
@@ -219,3 +219,4 @@ private func zenPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
 #Preview("Zen · large · 60") { zenPreview(.large, count: 60) }
 #Preview("Zen · regular · 1") { zenPreview(.regular, count: 1) }
 #Preview("Zen · regular · empty") { zenPreview(.regular, count: 0) }
+#Preview("Zen · regular · light") { zenPreview(.regular, palette: .light) }

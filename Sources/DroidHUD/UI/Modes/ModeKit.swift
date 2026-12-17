@@ -22,15 +22,19 @@ struct ModeContext {
     let open: (String) -> Void
     /// Select or highlight a droid by id.
     let focus: (String) -> Void
+    /// Colours and type for the HUD theme. Paint with these (`ctx.palette.bg`, `.status(_:)`, `.mono(_:)`)
+    /// rather than the fixed `DS.bg` / `DS.text` constants so the mode follows the theme; subviews without
+    /// the context read `@Environment(\.modePalette)`.
+    var palette: DS.Palette = .dark
 
     /// Demo context at a size class's preset size, for previews and the gallery.
-    static func demo(_ size: HUDSizeClass) -> ModeContext {
-        demo(size, droids: ModeDroid.demo)
+    static func demo(_ size: HUDSizeClass, palette: DS.Palette = .dark) -> ModeContext {
+        demo(size, droids: ModeDroid.demo, palette: palette)
     }
 
-    static func demo(_ size: HUDSizeClass, droids: [ModeDroid]) -> ModeContext {
+    static func demo(_ size: HUDSizeClass, droids: [ModeDroid], palette: DS.Palette = .dark) -> ModeContext {
         ModeContext(droids: droids, sizeClass: size, size: size.presetSize, now: ModeDroid.demoNow,
-                    reduceMotion: false, open: { _ in }, focus: { _ in })
+                    reduceMotion: false, open: { _ in }, focus: { _ in }, palette: palette)
     }
 }
 

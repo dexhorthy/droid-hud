@@ -51,6 +51,8 @@ final class HUDStore: ObservableObject {
         settings = AppSettings.load()
         if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
         if let cycle = AttractSettings.fromArguments(ProcessInfo.processInfo.arguments) { settings.attract = cycle }
+        themeOverride = HUDTheme.launchOverride(arguments: ProcessInfo.processInfo.arguments,
+                                                environment: ProcessInfo.processInfo.environment)?.id
         HUDTextScale.current = settings.visuals.textSize.scale
         // Redraw when the user flips Increase Contrast or Reduce Motion in System Settings.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
@@ -60,7 +62,16 @@ final class HUDStore: ObservableObject {
         attract.bind(self)
     }
 
-    var theme: HUDTheme { HUDStore.resolvedTheme(settings) }
+    /// Theme id from `--theme` / `DROIDHUD_THEME`. It wins over `settings.themeId` for this process and is
+    /// never saved; picking a theme in the app clears it.
+    var themeOverride: String?
+
+    var theme: HUDTheme {
+        guard let id = themeOverride else { return HUDStore.resolvedTheme(settings) }
+        var s = settings
+        s.themeId = id
+        return HUDStore.resolvedTheme(s)
+    }
     var stats: HUDStats { HUDStats(snapshot: snapshot) }
     var activeProfile: APIProfile { settings.activeProfile }
 
@@ -181,6 +192,7 @@ final class HUDStore: ObservableObject {
     }
 
     private func settingsChanged(from old: AppSettings) {
+        if old.themeId != settings.themeId { themeOverride = nil }
         settings.save()
         HUDTextScale.current = settings.visuals.textSize.scale
         let needsRestart = old.demoMode != settings.demoMode || old.activeProfileId != settings.activeProfileId
