@@ -21,9 +21,10 @@ final class TimingTowerLayoutTests: XCTestCase {
         XCTAssertEqual(rows.map(\.position), [1, 2, 3, 4, 5])
     }
 
-    func testMostRecentActivityLeadsAndIntervalsAreToCarAhead() {
+    func testLongestStintLeadsAndIntervalsAreToCarAhead() {
         let rows = TimingTowerLayout.rows([
-            entry("b", .working, quiet: 10), entry("a", .working, quiet: 2), entry("c", .working, quiet: 40),
+            entry("b", .working, quiet: 10, stint: 592), entry("a", .working, quiet: 2, stint: 600),
+            entry("c", .working, quiet: 40, stint: 562),
         ], now: now)
         XCTAssertEqual(rows.map(\.id), ["a", "b", "c"])
         XCTAssertNil(rows[0].interval)
@@ -68,7 +69,7 @@ final class TimingTowerLayoutTests: XCTestCase {
         XCTAssertEqual(codes["1"], "RAM")
         XCTAssertEqual(codes["2"], "RAV")
         XCTAssertEqual(codes["3"], "XXX")
-        XCTAssertEqual(codes["4"], "XXX".prefix(2) + "2")
+        XCTAssertEqual(codes["4"], "XX2")
         XCTAssertEqual(codes["5"], "RA2")
     }
 
@@ -138,8 +139,9 @@ final class TimingTowerLayoutTests: XCTestCase {
         XCTAssertEqual(TimingTowerLayout.sweepPhase(-0.7), 0.75, accuracy: 1e-9)
     }
     func testTrackPointOnSquareCircuit() {
-        let rect = CGRect(x: 0, y: 0, width: 100, height: 100)
-        func p(_ f: Double) -> CGPoint { TimingTowerLayout.trackPoint(fraction: f, in: rect, radius: 0) }
+        func p(_ f: Double) -> (x: Double, y: Double) {
+            TimingTowerLayout.trackPoint(fraction: f, x: 0, y: 0, width: 100, height: 100, radius: 0)
+        }
         XCTAssertEqual(p(0).x, 50, accuracy: 1e-6); XCTAssertEqual(p(0).y, 100, accuracy: 1e-6)
         XCTAssertEqual(p(0.125).x, 100, accuracy: 1e-6); XCTAssertEqual(p(0.125).y, 100, accuracy: 1e-6)
         XCTAssertEqual(p(0.25).x, 100, accuracy: 1e-6); XCTAssertEqual(p(0.25).y, 50, accuracy: 1e-6)
@@ -149,21 +151,22 @@ final class TimingTowerLayoutTests: XCTestCase {
     }
 
     func testTrackPointStaysOnRoundedCircuit() {
-        let rect = CGRect(x: 10, y: 20, width: 200, height: 80)
+        func p(_ f: Double) -> (x: Double, y: Double) {
+            TimingTowerLayout.trackPoint(fraction: f, x: 10, y: 20, width: 200, height: 80, radius: 20)
+        }
         for i in 0..<200 {
-            let pt = TimingTowerLayout.trackPoint(fraction: Double(i) / 200, in: rect, radius: 20)
-            XCTAssertGreaterThanOrEqual(pt.x, rect.minX - 1e-6); XCTAssertLessThanOrEqual(pt.x, rect.maxX + 1e-6)
-            XCTAssertGreaterThanOrEqual(pt.y, rect.minY - 1e-6); XCTAssertLessThanOrEqual(pt.y, rect.maxY + 1e-6)
+            let pt = p(Double(i) / 200)
+            XCTAssertGreaterThanOrEqual(pt.x, 10 - 1e-6); XCTAssertLessThanOrEqual(pt.x, 210 + 1e-6)
+            XCTAssertGreaterThanOrEqual(pt.y, 20 - 1e-6); XCTAssertLessThanOrEqual(pt.y, 100 + 1e-6)
         }
         // Continuity: neighbouring fractions stay close.
-        var prev = TimingTowerLayout.trackPoint(fraction: 0, in: rect, radius: 20)
+        var prev = p(0)
         for i in 1...400 {
-            let pt = TimingTowerLayout.trackPoint(fraction: Double(i) / 400, in: rect, radius: 20)
+            let pt = p(Double(i) / 400)
             XCTAssertLessThan(hypot(pt.x - prev.x, pt.y - prev.y), 2)
             prev = pt
         }
     }
-
     func testTrackFraction() {
         let rows = TimingTowerLayout.rows([
             entry("a", .working, quiet: 1, stint: 150), entry("b", .working, quiet: 2, progress: 0.4),

@@ -61,7 +61,7 @@ public struct TimingTowerRow: Identifiable, Equatable, Sendable {
     public let code: String
     public let status: TimingTowerStatus
     public let flag: TimingTowerFlag
-    /// Seconds behind the car ahead (by last activity). Nil for the leader or when unknown.
+    /// Seconds behind the car ahead (by start time). Nil for the leader or when unknown.
     public let interval: TimeInterval?
     /// Seconds behind the leader. Nil for the leader or when unknown.
     public let gap: TimeInterval?
@@ -109,15 +109,15 @@ public enum TimingTowerLayout {
     static func lastSeen(_ e: TimingTowerEntry) -> Date? { e.lastActivity ?? e.startedAt }
 
     /// Ranks entries like a race classification: running cars first, then the pit lane, the garage,
-    /// finishers and retirements. Within a group the most recently active car leads; ties break on
-    /// progress, then title, then id, so the order is stable.
+    /// finishers and retirements. Within a group the longest-running car leads (most race distance);
+    /// ties break on progress, then title, then id, so the order is stable.
     public static func order(_ entries: [TimingTowerEntry]) -> [TimingTowerEntry] {
         entries.sorted { a, b in
             let ta = tier(a.status), tb = tier(b.status)
             if ta != tb { return ta < tb }
-            let la = lastSeen(a), lb = lastSeen(b)
+            let la = a.startedAt, lb = b.startedAt
             switch (la, lb) {
-            case let (x?, y?) where x != y: return x > y
+            case let (x?, y?) where x != y: return x < y
             case (.some, nil): return true
             case (nil, .some): return false
             default: break
@@ -136,17 +136,18 @@ public enum TimingTowerLayout {
         let fastestID = ordered
             .filter { $0.status == .working && ($0.progress ?? -1) >= 0 }
             .max { ($0.progress ?? 0) < ($1.progress ?? 0) }?.id
-        let leaderSeen = ordered.first.flatMap(lastSeen)
-        var previousSeen: Date? = nil
+        // Race distance is time on track, so a car that started later is behind by the difference.
+        let leaderStart = ordered.first?.startedAt
+        var previousStart: Date? = nil
         var rows: [TimingTowerRow] = []
         rows.reserveCapacity(ordered.count)
         for (i, e) in ordered.enumerated() {
             let seen = lastSeen(e)
             var interval: TimeInterval? = nil
             var gap: TimeInterval? = nil
-            if i > 0, let seen {
-                if let previousSeen { interval = max(0, previousSeen.timeIntervalSince(seen)) }
-                if let leaderSeen { gap = max(0, leaderSeen.timeIntervalSince(seen)) }
+            if i > 0, let start = e.startedAt {
+                if let previousStart { interval = max(0, start.timeIntervalSince(previousStart)) }
+                if let leaderStart { gap = max(0, start.timeIntervalSince(leaderStart)) }
             }
             let stint = e.startedAt.map { max(0, now.timeIntervalSince($0)) }
             rows.append(TimingTowerRow(
@@ -156,7 +157,7 @@ public enum TimingTowerLayout {
                 sectors: sectors(status: e.status, progress: e.progress, stint: stint),
                 tyre: stint.map(tyre), progress: e.progress.map { min(max($0, 0), 1) },
                 tokens: e.tokens, fastest: e.id == fastestID))
-            if seen != nil { previousSeen = seen }
+            if e.startedAt != nil { previousStart = e.startedAt }
         }
         return rows
     }
@@ -323,41 +324,43 @@ public enum TimingTowerLayout {
         return 0
     }
 
-    /// A point on a rounded-rectangle circuit. Fraction 0 is the start line at the middle of the
-    /// bottom straight; the lap runs right, up, across the top and back down the left.
-    public static func trackPoint(fraction: Double, in rect: CGRect, radius: CGFloat) -> CGPoint {
-        let r = max(0, min(radius, min(rect.width, rect.height) / 2))
-        let w = rect.width - 2 * r, h = rect.height - 2 * r
-        let arc = CGFloat.pi * r / 2
+    /// A point on a rounded-rectangle circuit with its top-left at (`x`, `y`). Fraction 0 is the
+    /// start line at the middle of the bottom straight; the lap runs right, up, across the top and
+    /// back down the left.
+    public static func trackPoint(fraction: Double, x: Double, y: Double, width: Double, height: Double,
+                                  radius: Double) -> (x: Double, y: Double) {
+        let r = max(0, min(radius, min(width, height) / 2))
+        let w = width - 2 * r, h = height - 2 * r
+        let arc = Double.pi * r / 2
         let total = 2 * w + 2 * h + 4 * arc
-        guard total > 0 else { return CGPoint(x: rect.midX, y: rect.midY) }
+        let midX = x + width / 2
+        guard total > 0 else { return (midX, y + height / 2) }
         var f = fraction.truncatingRemainder(dividingBy: 1)
         if f < 0 { f += 1 }
-        var d = CGFloat(f) * total
+        var d = f * total
 
-        func corner(_ cx: CGFloat, _ cy: CGFloat, from start: CGFloat, _ t: CGFloat) -> CGPoint {
+        func corner(_ cx: Double, _ cy: Double, from start: Double, _ t: Double) -> (x: Double, y: Double) {
             // Angles in screen space (y down); the lap turns counter-clockwise on screen, so angle falls.
             let a = start - (t / max(arc, .ulpOfOne)) * (.pi / 2)
-            return CGPoint(x: cx + r * cos(a), y: cy + r * sin(a))
+            return (cx + r * cos(a), cy + r * sin(a))
         }
-        let left = rect.minX, right = rect.maxX, top = rect.minY, bottom = rect.maxY
-        // Bottom straight, right half.
-        if d <= w / 2 { return CGPoint(x: rect.midX + d, y: bottom) }
+        let left = x, right = x + width, top = y, bottom = y + height
+        if d <= w / 2 { return (midX + d, bottom) }
         d -= w / 2
         if d <= arc { return corner(right - r, bottom - r, from: .pi / 2, d) }
         d -= arc
-        if d <= h { return CGPoint(x: right, y: bottom - r - d) }
+        if d <= h { return (right, bottom - r - d) }
         d -= h
         if d <= arc { return corner(right - r, top + r, from: 0, d) }
         d -= arc
-        if d <= w { return CGPoint(x: right - r - d, y: top) }
+        if d <= w { return (right - r - d, top) }
         d -= w
         if d <= arc { return corner(left + r, top + r, from: -.pi / 2, d) }
         d -= arc
-        if d <= h { return CGPoint(x: left, y: top + r + d) }
+        if d <= h { return (left, top + r + d) }
         d -= h
         if d <= arc { return corner(left + r, bottom - r, from: -.pi, d) }
         d -= arc
-        return CGPoint(x: left + r + min(d, w / 2), y: bottom)
+        return (left + r + min(d, w / 2), bottom)
     }
 }
