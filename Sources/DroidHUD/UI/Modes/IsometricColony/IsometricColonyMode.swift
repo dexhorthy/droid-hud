@@ -157,21 +157,30 @@ struct IsometricColonyView: View {
             let r = min(max(a * 0.11, 1.8), 4)
             ColonyGlyph.draw(d.status, in: &g, at: p.roof, radius: r, time: time)
         }
-        // Labels go on top of every building so a taller one in front never hides them.
-        for p in layout.plots {
+        // Labels go on top of every building so a taller one in front never hides them. The hovered
+        // label is placed first and always shows; a flagged label that would overlap one already placed is dropped.
+        guard !isStrip else { return }
+        let ordered = layout.plots.filter { droids[$0.index].id == hovered }
+            + layout.plots.reversed().filter { droids[$0.index].id != hovered }
+        var taken: [CGRect] = []
+        for p in ordered {
             let d = droids[p.index]
             let isHovered = d.id == hovered
             let flagged = d.status == .waiting || d.status == .error
-            if !isStrip && (isHovered || (ctx.sizeClass != .compact && flagged && a >= 14)) {
-                let x = p.roof.x + a * Self.footprint + 4
-                // Geist Mono 9 is about 5.5pt per character; never run past the right edge.
-                let fit = Int((size.width - x) / 5.5)
-                let limit = min(ctx.sizeClass == .large ? 28 : 18, fit)
-                guard limit >= 4 else { continue }
-                let text = Text(Self.short(d.title, max: limit))
-                    .font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
-                g.draw(text, at: CGPoint(x: x, y: p.roof.y), anchor: .leading)
-            }
+            guard isHovered || (ctx.sizeClass != .compact && flagged && a >= 14) else { continue }
+            let x = p.roof.x + a * Self.footprint + 4
+            // Geist Mono 9 is about 5.5pt per character; never run past the right edge.
+            let fit = Int((size.width - x) / 5.5)
+            let limit = min(ctx.sizeClass == .large ? 28 : 18, fit)
+            guard limit >= 4 else { continue }
+            let title = Self.short(d.title, max: limit)
+            let rect = CGRect(x: x - 2, y: p.roof.y - 6, width: CGFloat(title.count) * 5.5 + 4, height: 12)
+            if !isHovered && taken.contains(where: { $0.intersects(rect) }) { continue }
+            taken.append(rect)
+            g.fill(Path(rect), with: .color(DS.bg))
+            let text = Text(title)
+                .font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
+            g.draw(text, at: CGPoint(x: x, y: p.roof.y), anchor: .leading)
         }
     }
 
