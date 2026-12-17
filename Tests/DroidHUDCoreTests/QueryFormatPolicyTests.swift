@@ -36,6 +36,20 @@ final class QueryAndFormatTests: XCTestCase {
         XCTAssertEqual(SessionSort.attention.sort(s, pinned: ["c"]).map(\.id), ["c", "b", "a"])
     }
 
+    func testSessionActivityLabelsAreNeverClocks() {
+        let now = Date(timeIntervalSince1970: 4 * 3600)
+        var waiting = droid("w", .needsInput)
+        waiting.attention = Attention(kind: .permission, since: now.addingTimeInterval(-20).epochMillis)
+        XCTAssertEqual(waiting.activityLabel(now: now), "waiting <1m")
+        XCTAssertEqual(waiting.shortActivityLabel(now: now), "<1m")
+        waiting.attention = Attention(kind: .permission, since: now.addingTimeInterval(-18 * 60).epochMillis)
+        XCTAssertEqual(waiting.activityLabel(now: now), "waiting 18m")
+        XCTAssertEqual(droid("r", .running).activityLabel(now: now), "running 4h")
+        XCTAssertEqual(droid("q", .queued).shortActivityLabel(now: now), "4h")
+        XCTAssertEqual(droid("i", .idle).activityLabel(now: now), "updated 3h ago")
+        XCTAssertEqual(droid("i", .idle).shortActivityLabel(now: now), "3h ago")
+    }
+
     func testFormatting() {
         XCTAssertEqual(HUDFormat.shortAge(3), "now")
         XCTAssertEqual(HUDFormat.shortAge(42), "42s")
@@ -44,6 +58,10 @@ final class QueryAndFormatTests: XCTestCase {
         XCTAssertEqual(HUDFormat.duration(4_320), "1h 12m")
         XCTAssertEqual(HUDFormat.clock(252), "04:12")
         XCTAssertEqual(HUDFormat.clock(3_852), "1:04:12")
+        XCTAssertEqual(HUDFormat.since(0), "<1m")
+        XCTAssertEqual(HUDFormat.since(59), "<1m")
+        XCTAssertEqual(HUDFormat.since(18 * 60), "18m")
+        XCTAssertEqual(HUDFormat.since(3 * 3600 + 31), "3h")
         XCTAssertEqual(HUDFormat.compact(950), "950")
         XCTAssertEqual(HUDFormat.compact(12_340), "12k")
         XCTAssertEqual(HUDFormat.compact(1_500), "1.5k")

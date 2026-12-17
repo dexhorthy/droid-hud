@@ -88,6 +88,17 @@ extension DroidSession {
     }
 
     public func waited(now: Date) -> TimeInterval? { waitingSince.map { max(0, now.timeIntervalSince($0)) } }
+
+    /// "waiting 18m", "running 2h", "updated 5m ago": the label HUD cards and widgets show.
+    public func activityLabel(now: Date) -> String {
+        HUDFormat.activityLabel(waitingSince: waitingSince, state: state, startedAt: createdAt, updatedAt: updatedAt, now: now)
+    }
+
+    /// The bare duration for tight rows ("18m", "<1m"), or "5m ago" once the droid is done.
+    public func shortActivityLabel(now: Date) -> String {
+        if let w = waitingSince { return HUDFormat.since(now.timeIntervalSince(w)) }
+        return isActive ? HUDFormat.since(now.timeIntervalSince(createdAt)) : HUDFormat.relative(updatedAt, now: now)
+    }
 }
 
 /// Compares consecutive snapshots and reports what changed.

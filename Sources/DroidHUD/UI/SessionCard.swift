@@ -121,14 +121,9 @@ struct SessionCard: View {
 
     @ViewBuilder private func trailing(_ colors: ThemeColors) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Group {
-                if session.isActive {
-                    ElapsedText(since: session.attention?.since.map(Date.init(epochMillis:)) ?? session.createdAt)
-                } else {
-                    RelativeText(date: session.updatedAt)
-                }
-            }
+            ActivityText(session: session)
             .font(colors.font(.caption, weight: .medium))
+            .help(session.waitingSince.map { "Waiting since \(HUDFormat.timeOfDay($0))" } ?? "")
             .foregroundStyle(session.isActive ? colors.state(session.state) : colors.secondary)
             if hovering && !compact {
                 HStack(spacing: 6) {
@@ -152,13 +147,9 @@ struct SessionCard: View {
 
     @ViewBuilder private func chips(_ colors: ThemeColors) -> some View {
         let hasChips = !session.pullRequests.isEmpty || session.messageCount > 0 || session.computerOnline == false
-            || isStalled || workstreamTitle != nil || waitedLabel != nil
+            || isStalled || workstreamTitle != nil
         if hasChips {
             HStack(spacing: 4) {
-                if let waited = waitedLabel {
-                    Chip(text: waited, systemImage: "bell", tint: colors.state(.needsInput))
-                        .help(session.waitingSince.map { "Waiting since \(HUDFormat.timeOfDay($0))" } ?? "")
-                }
                 ForEach(session.pullRequests.prefix(2), id: \.self) { pr in
                     Button { if let u = URL(string: pr) { NSWorkspace.shared.open(u) } } label: {
                         Chip(text: HUDFormat.pullRequestLabel(pr), systemImage: "arrow.triangle.pull", tint: colors.accent)
@@ -186,11 +177,6 @@ extension SessionCard {
         return session.isStalled(now: Date(), after: stall)
     }
 
-    /// "waiting 12m" once a droid has waited on the user for a minute or more.
-    private var waitedLabel: String? {
-        guard let waited = session.waited(now: Date()), waited >= 60 else { return nil }
-        return "waiting \(HUDFormat.shortAge(waited))"
-    }
 
     private var quietLabel: String {
         "quiet \(HUDFormat.shortAge(Date().timeIntervalSince(session.updatedAt)))"

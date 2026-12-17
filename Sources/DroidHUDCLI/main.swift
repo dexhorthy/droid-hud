@@ -126,7 +126,7 @@ func terminalWidth() -> Int {
 // MARK: Rendering
 
 func row(_ s: DroidSession, _ st: Style, width: Int, now: Date) -> String {
-    let age = s.isActive ? HUDFormat.clock(now.timeIntervalSince(s.createdAt)) : HUDFormat.relative(s.updatedAt, now: now)
+    let age = s.shortActivityLabel(now: now)
     let meta = [s.repo, HUDFormat.model(s.model)].compactMap { $0 }.joined(separator: " · ")
     let titleWidth = max(16, width - 56)
     var line = "\(st.state(s.state, s.state.glyph)) \(pad(s.title, titleWidth)) \(st.state(s.state, pad(s.state.label, 9))) "

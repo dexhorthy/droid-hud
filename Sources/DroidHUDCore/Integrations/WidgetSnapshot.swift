@@ -179,24 +179,14 @@ public struct WidgetDroid: Codable, Hashable, Sendable, Identifiable {
     /// "waiting 18m", "running 2h", "updated 5m ago": the short form the HUD cards use. Widgets
     /// draw text, not live timers, because a clock like "18:00" reads as a time of day.
     public func timeLabel(now: Date) -> String {
-        func age(_ since: Date) -> String {
-            let a = HUDFormat.shortAge(now.timeIntervalSince(since))
-            return now.timeIntervalSince(since) < 60 ? "<1m" : a
-        }
-        if let since = waitingSince { return "waiting \(age(since))" }
-        switch state {
-        case .running: return "running \(age(startedAt))"
-        case .queued: return "queued \(age(startedAt))"
-        default: return "updated \(HUDFormat.relative(updatedAt, now: now))"
-        }
+        HUDFormat.activityLabel(waitingSince: waitingSince, state: state, startedAt: startedAt, updatedAt: updatedAt, now: now)
     }
 
     /// The bare duration for tight rows: "18m", "<1m"; nil for finished droids.
     public func shortTime(now: Date) -> String? {
         let since: Date
         if let w = waitingSince { since = w } else if state == .running || state == .queued { since = startedAt } else { return nil }
-        let t = now.timeIntervalSince(since)
-        return t < 60 ? "<1m" : HUDFormat.shortAge(t)
+        return HUDFormat.since(now.timeIntervalSince(since))
     }
 
     /// "web · Needs permission" style subtitle.

@@ -44,12 +44,13 @@ struct Chip: View {
     }
 }
 
-/// Live-updating elapsed time ("04:12") for running droids.
-struct ElapsedText: View {
-    var since: Date
+/// "waiting 18m" / "running 2h" / "updated 5m ago", refreshed every 15 seconds. `short` drops the verb.
+struct ActivityText: View {
+    var session: DroidSession
+    var short = false
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            Text(HUDFormat.clock(ctx.date.timeIntervalSince(since))).monospacedDigit()
+        TimelineView(.periodic(from: .now, by: 15)) { ctx in
+            Text(short ? session.shortActivityLabel(now: ctx.date) : session.activityLabel(now: ctx.date)).monospacedDigit()
         }
     }
 }

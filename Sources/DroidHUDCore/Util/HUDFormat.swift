@@ -29,7 +29,6 @@ public enum HUDFormat {
         return "\(s / 86_400)d \((s % 86_400) / 3600)h"
     }
 
-    /// Clock-style elapsed time for running droids: "04:12" or "1:04:12".
     /// Short local time, e.g. "14:05" or "2:05 PM" depending on the locale.
     public static func timeOfDay(_ date: Date, timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
@@ -39,10 +38,28 @@ public enum HUDFormat {
         return f.string(from: date)
     }
 
+    /// Clock-style elapsed time: "04:12" or "1:04:12". Prefer `since` in the UI; a clock like
+    /// "18:00" reads as a time of day.
     public static func clock(_ interval: TimeInterval) -> String {
         let s = max(0, Int(interval))
         if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) }
         return String(format: "%02d:%02d", s / 60, s % 60)
+    }
+
+    /// How long something has been going: "<1m", "18m", "3h", "2d".
+    public static func since(_ interval: TimeInterval) -> String {
+        interval < 60 ? "<1m" : shortAge(interval)
+    }
+
+    /// "waiting 18m", "running 2h", "queued <1m", or "updated 5m ago" once a droid is done.
+    public static func activityLabel(waitingSince: Date?, state: DroidState, startedAt: Date,
+                                     updatedAt: Date, now: Date) -> String {
+        if let w = waitingSince { return "waiting \(since(now.timeIntervalSince(w)))" }
+        switch state {
+        case .running: return "running \(since(now.timeIntervalSince(startedAt)))"
+        case .queued: return "queued \(since(now.timeIntervalSince(startedAt)))"
+        default: return "updated \(relative(updatedAt, now: now))"
+        }
     }
 
     /// Compact number: 950, 12.3k, 416k, 1.2M.

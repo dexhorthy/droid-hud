@@ -237,7 +237,7 @@ struct CompactHUDList: View {
                             .tracking(theme.usesUppercaseLabels ? 0.6 : 0)
                             .foregroundStyle(colors.state(.needsInput))
                     } else if s.isActive {
-                        ElapsedText(since: s.createdAt).font(colors.font(.caption2)).foregroundStyle(colors.state(s.state))
+                        ActivityText(session: s, short: true).font(colors.font(.caption2)).foregroundStyle(colors.state(s.state))
                     } else {
                         RelativeText(date: s.updatedAt).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
                     }
