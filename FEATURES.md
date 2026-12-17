@@ -91,6 +91,12 @@ Status legend:
 68. **built** Watchdog settings in the app (Settings → Notifications).
 69. **partial** Shortcuts actions via App Intents: Get Droid Status, Toggle HUD, Open Dashboard, Refresh. They compile into the app, but SwiftPM builds skip intent metadata extraction, so Shortcuts only lists them in an Xcode build.
 
+## Diagnostics and scripting
+
+72. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
+73. **built** The same checks in the app under Settings → API Keys → Diagnostics.
+74. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
+
 ## Planned
 
 70. **planned** Desktop widget.

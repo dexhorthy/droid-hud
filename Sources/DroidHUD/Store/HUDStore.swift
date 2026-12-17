@@ -187,6 +187,12 @@ final class HUDStore: ObservableObject {
         catch { return .failure((error as? APIError) ?? .transport(error.localizedDescription)) }
     }
 
+    /// Read-only connectivity checks for the active profile.
+    func runDiagnostics() async -> [DiagnosticCheck] {
+        guard let client else { return [DiagnosticCheck("API key", .fail, "No key found for \(activeProfile.name)")] }
+        return await Diagnostics.run(client: client, source: credentialSource)
+    }
+
     func switchProfile(_ id: UUID) {
         settings.demoMode = false
         settings.activeProfileId = id

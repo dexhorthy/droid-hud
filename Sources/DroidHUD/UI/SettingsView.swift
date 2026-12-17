@@ -70,6 +70,8 @@ private struct APIKeySettings: View {
     @State private var keyDraft = ""
     @State private var testResult: String?
     @State private var testing = false
+    @State private var diagnostics: [DiagnosticCheck] = []
+    @State private var diagnosing = false
 
     private var selectedIndex: Int? {
         store.settings.profiles.firstIndex { $0.id == (selection ?? store.settings.activeProfileId) }
@@ -153,6 +155,21 @@ private struct APIKeySettings: View {
                 Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY and ~/.config/droid-hud/config.json.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if profile.id == store.settings.activeProfileId {
+                Section("Diagnostics") {
+                    HStack {
+                        Button("Run checks") { diagnose() }.disabled(diagnosing)
+                        if diagnosing { ProgressView().controlSize(.small) }
+                    }
+                    ForEach(diagnostics) { check in
+                        HStack(alignment: .firstTextBaseline) {
+                            Image(systemName: icon(check.status)).foregroundStyle(color(check.status))
+                            Text(check.name).frame(width: 90, alignment: .leading)
+                            Text(check.detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -168,6 +185,30 @@ private struct APIKeySettings: View {
             case .success(let who): testResult = "Works. Signed in as \(who.userId)."
             case .failure(let error): testResult = "Failed: \(error.description)"
             }
+        }
+    }
+
+    private func diagnose() {
+        diagnosing = true
+        Task {
+            diagnostics = await store.runDiagnostics()
+            diagnosing = false
+        }
+    }
+
+    private func icon(_ s: DiagnosticCheck.Status) -> String {
+        switch s {
+        case .ok: return "checkmark.circle.fill"
+        case .warn: return "exclamationmark.triangle.fill"
+        case .fail: return "xmark.octagon.fill"
+        }
+    }
+
+    private func color(_ s: DiagnosticCheck.Status) -> Color {
+        switch s {
+        case .ok: return .green
+        case .warn: return .orange
+        case .fail: return .red
         }
     }
 
@@ -275,10 +316,12 @@ private struct NotificationSettingsTab: View {
                 }
                 Toggle("Daily credit budget", isOn: Binding(
                     get: { store.settings.watch.dailyCreditBudget != nil },
-                    set: { store.settings.watch.dailyCreditBudget = $0 ? 1000 : nil }))
+                    set: { store.settings.watch.dailyCreditBudget = $0 ? max(store.stats.creditsToday * 2, 10_000_000) : nil }))
                 if let budget = store.settings.watch.dailyCreditBudget {
-                    Stepper("Alert at \(HUDFormat.credits(budget)) per day", value: Binding(
-                        get: { budget }, set: { store.settings.watch.dailyCreditBudget = $0 }), in: 50...100_000, step: 250)
+                    TextField("Alert at (credits per day)", value: Binding(
+                        get: { budget }, set: { store.settings.watch.dailyCreditBudget = max($0, 1) }), format: .number)
+                    Text("Used today so far: \(HUDFormat.credits(store.stats.creditsToday)) (\(HUDFormat.credits(budget)) budget)")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("Muted droids") {

@@ -28,6 +28,7 @@ USAGE
   droidhud stats                     Fleet statistics
   droidhud export [json|csv|md]      Export a snapshot to stdout
   droidhud whoami                    Show the key's identity and API health
+  droidhud doctor                    Check the key, connectivity and API access
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -37,6 +38,7 @@ OPTIONS
   --interval S      Refresh interval for watch (default: adaptive)
   --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
   --budget N        watch: alert once today's credits reach N
+  --json            status, needs: print JSON instead of a table
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -50,6 +52,7 @@ struct Options {
     var interval: Double?
     var stallMinutes: Double? = 20
     var budget: Double?
+    var json = false
     var positional: [String] = []
 }
 
@@ -66,6 +69,7 @@ func parse(_ args: [String]) -> Options {
         case "--interval": i += 1; o.interval = Double(args[safe: i] ?? "")
         case "--stall": i += 1; o.stallMinutes = Double(args[safe: i] ?? "").flatMap { $0 > 0 ? $0 : nil }
         case "--budget": i += 1; o.budget = Double(args[safe: i] ?? "")
+        case "--json": o.json = true
         case "-h", "--help", "help": print(usage); exit(0)
         default: o.positional.append(a)
         }
@@ -217,7 +221,7 @@ func runMain() async {
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
     let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
-                                      "interrupt", "automations", "computers", "stats", "export", "whoami"]
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor"]
     let cmd = knownCommands.contains(command) ? command : "status"
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
@@ -230,11 +234,19 @@ func runMain() async {
     do {
         switch cmd {
         case "status":
-            let snap = try await loader.load(includeFleet: false, previous: nil)
+            var snap = try await loader.load(includeFleet: false, previous: nil)
+            if o.json {
+                snap.sessions = SessionQuery(args.joined(separator: " ")).filter(snap.sessions)
+                print(try SnapshotExporter.json(snap)); return
+            }
             print(renderStatus(snap, st, query: SessionQuery(args.joined(separator: " "))), terminator: "")
 
         case "needs":
-            let snap = try await loader.load(includeFleet: false, previous: nil)
+            var snap = try await loader.load(includeFleet: false, previous: nil)
+            if o.json {
+                snap.sessions = snap.needsInput
+                print(try SnapshotExporter.json(snap)); return
+            }
             if snap.needsInput.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
             for s in snap.needsInput {
                 print(st.bold(st.yellow("◆ \(s.title)")) + st.dim("  \(s.id)"))
@@ -429,6 +441,17 @@ func runMain() async {
             print(st.dim("principal ") + m.userId + (m.isServiceAccount ? st.dim(" (service account)") : ""))
             print(st.dim("org       ") + (m.orgId ?? "—"))
             print(st.dim("api       ") + client.credentials.baseURL.absoluteString + "  " + (h.isOK ? st.green("healthy") : st.red(h.status)))
+
+        case "doctor":
+            let source = o.demo ? CredentialSource.demo : CredentialResolver.resolve(keychainKey: nil)?.source
+            let checks = await Diagnostics.run(client: client, source: source)
+            for c in checks {
+                let mark = c.status == .ok ? st.green("✓") : (c.status == .warn ? st.yellow("!") : st.red("✗"))
+                print("\(mark) \(pad(c.name, 13))" + c.detail)
+            }
+            let overall = Diagnostics.overall(checks)
+            print(overall == .fail ? st.red("\nSome checks failed.") : st.green("\nAll good."))
+            if overall == .fail { exit(1) }
 
         default:
             print(usage)

@@ -73,6 +73,14 @@ final class WatchdogTests: XCTestCase {
         XCTAssertEqual(HUDSound.forEvent(.creditBudget), .alert)
     }
 
+    func testDiagnosticsPassOnDemoAccount() async {
+        let client = DemoTransport.client(world: DemoWorld(seed: 7))
+        let checks = await Diagnostics.run(client: client, source: .demo)
+        XCTAssertEqual(checks.map(\.name), ["API key", "Endpoint", "Health", "Identity", "Sessions", "Workstreams", "Computers", "Automations"])
+        XCTAssertEqual(Diagnostics.overall(checks), .ok, checks.map { "\($0.name): \($0.detail)" }.joined(separator: "\n"))
+        XCTAssertEqual(Diagnostics.overall(checks + [DiagnosticCheck("x", .warn, "")]), .warn)
+    }
+
     func testOldSettingsWithoutThresholdsStillDecode() throws {
         let decoded = try JSONDecoder().decode(WatchThresholds.self, from: Data(#"{"stallAfter":600}"#.utf8))
         XCTAssertEqual(decoded.stallAfter, 600)

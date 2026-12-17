@@ -230,6 +230,10 @@ public final class DemoWorld: @unchecked Sendable {
         let tail = Array(parts.dropFirst(2))
         let now = clock().epochMillis
 
+        // "api/health" has no version segment, so it never reaches `tail`.
+        if method == "GET" && parts == ["api", "health"] {
+            return ok(HealthStatus(status: "ok", timestamp: ISO8601DateFormatter().string(from: clock()), region: "demo", deploySha: "demo"))
+        }
         switch (method, tail.first ?? "", tail.count) {
         case ("GET", "health", _): return ok(HealthStatus(status: "ok", timestamp: ISO8601DateFormatter().string(from: clock()), region: "demo", deploySha: "demo"))
         case ("GET", "whoami", _): return ok(Whoami(userId: "demo-user", orgId: "demo-org"))
