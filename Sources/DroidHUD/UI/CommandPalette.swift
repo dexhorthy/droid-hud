@@ -28,7 +28,7 @@ struct CommandPaletteView: View {
                 Image(systemName: "command").foregroundStyle(colors.accent)
                 TextField("Jump to a droid or run a command…", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 18, weight: .medium, design: theme.monospaced ? .monospaced : .rounded))
+                    .font(colors.font(size: 18))
                     .focused($focused)
                     .onSubmit { activate(items) }
                     .onKeyPress(.downArrow) { selection = min(selection + 1, max(items.count - 1, 0)); return .handled }

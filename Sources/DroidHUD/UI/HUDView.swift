@@ -138,8 +138,9 @@ struct SlimHUDBar: View {
         let colors = ThemeColors(theme: theme)
         let needs = store.stats.needsInput
         HStack(spacing: 8) {
-            // A narrow column can't fit the brand and the "need you" count; drop the brand first, never cut it.
+            // A narrow column can't fit everything: drop the source label, then the brand; never cut the count.
             ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { brand(colors); sourceLabel(colors); needsLabel(needs, colors) }
                 HStack(spacing: 8) { brand(colors); needsLabel(needs, colors) }
                 if needs > 0 { needsLabel(needs, colors) } else { brand(colors) }
                 Color.clear.frame(width: 0, height: 0)
@@ -163,6 +164,24 @@ struct SlimHUDBar: View {
             .fixedSize()
             .foregroundStyle(colors.accent)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// "LIVE" with a running-green dot on real data, "DEMO" in grey in demo mode, nothing otherwise
+    /// (the connection problems have their own badge in the wider header).
+    @ViewBuilder private func sourceLabel(_ colors: ThemeColors) -> some View {
+        switch store.connection {
+        case .live:
+            HStack(spacing: 4) {
+                Circle().fill(colors.state(.running)).frame(width: 5, height: 5)
+                Text("Live").hudLabel(colors, size: 9).foregroundStyle(colors.secondary)
+            }
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+        case .demo:
+            Text("Demo").hudLabel(colors, size: 9).foregroundStyle(colors.secondary).fixedSize()
+        default:
+            EmptyView()
+        }
     }
 
     @ViewBuilder private func needsLabel(_ needs: Int, _ colors: ThemeColors) -> some View {
