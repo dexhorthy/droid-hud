@@ -12,6 +12,7 @@ enum ModeRegistry {
         DotsMode.descriptor,
         DungeonMode.descriptor,
         ElevatorsMode.descriptor,
+        FishingMode.descriptor,
         FogOfWarMode.descriptor,
         HeatmapMode.descriptor,
         HighScoresMode.descriptor,
