@@ -58,7 +58,7 @@ struct GardenView: View {
                     .lineLimit(1).truncationMode(.tail)
                 Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
             } else {
-                Text("\(plants.count) plants").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text(plants.count == 1 ? "1 plant" : "\(plants.count) plants").dsLabel(DS.textFaint, size: 9).monospacedDigit()
             }
         }
     }
