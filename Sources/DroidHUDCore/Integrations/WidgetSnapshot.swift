@@ -97,11 +97,14 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         return age > WidgetSnapshot.staleAfter ? .stale(age) : .fresh
     }
 
-    /// The moments a widget timeline needs entries for: now, and the moment the data turns
-    /// stale (so the widget says so even if the app never writes again).
-    public func timelineDates(now: Date) -> [Date] {
+    /// The moments a widget timeline needs entries for: now, once a minute after that so
+    /// "waiting 18m" labels keep counting, and the moment the data turns stale (so the widget
+    /// says so even if the app never writes again).
+    public func timelineDates(now: Date, minutes: Int = 15) -> [Date] {
+        var dates = (0...max(0, minutes)).map { now.addingTimeInterval(Double($0) * 60) }
         let staleAt = dataAt.addingTimeInterval(WidgetSnapshot.staleAfter + 1)
-        return staleAt > now ? [now, staleAt] : [now]
+        if staleAt > now, !dates.contains(staleAt) { dates.append(staleAt) }
+        return dates.sorted()
     }
 
     /// The droids that need the user, longest wait first.
@@ -172,6 +175,29 @@ public struct WidgetDroid: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var link: URL { DeepLink.session(id).url }
+
+    /// "waiting 18m", "running 2h", "updated 5m ago": the short form the HUD cards use. Widgets
+    /// draw text, not live timers, because a clock like "18:00" reads as a time of day.
+    public func timeLabel(now: Date) -> String {
+        func age(_ since: Date) -> String {
+            let a = HUDFormat.shortAge(now.timeIntervalSince(since))
+            return now.timeIntervalSince(since) < 60 ? "<1m" : a
+        }
+        if let since = waitingSince { return "waiting \(age(since))" }
+        switch state {
+        case .running: return "running \(age(startedAt))"
+        case .queued: return "queued \(age(startedAt))"
+        default: return "updated \(HUDFormat.relative(updatedAt, now: now))"
+        }
+    }
+
+    /// The bare duration for tight rows: "18m", "<1m"; nil for finished droids.
+    public func shortTime(now: Date) -> String? {
+        let since: Date
+        if let w = waitingSince { since = w } else if state == .running || state == .queued { since = startedAt } else { return nil }
+        let t = now.timeIntervalSince(since)
+        return t < 60 ? "<1m" : HUDFormat.shortAge(t)
+    }
 
     /// "web · Needs permission" style subtitle.
     public var subtitle: String {

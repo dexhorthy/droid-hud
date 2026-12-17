@@ -149,8 +149,28 @@ final class WidgetSnapshotTests: XCTestCase {
         let w = WidgetSnapshot(generatedAt: now, dataAt: now, connection: .live)
         XCTAssertEqual(w.freshness(now: now.addingTimeInterval(599)), .fresh)
         XCTAssertEqual(w.freshness(now: now.addingTimeInterval(700)), .stale(700))
-        XCTAssertEqual(w.timelineDates(now: now), [now, now.addingTimeInterval(601)])
-        XCTAssertEqual(w.timelineDates(now: now.addingTimeInterval(900)), [now.addingTimeInterval(900)])
+        XCTAssertEqual(w.timelineDates(now: now, minutes: 2), [now, now.addingTimeInterval(60), now.addingTimeInterval(120), now.addingTimeInterval(601)])
+        let later = now.addingTimeInterval(900)
+        XCTAssertEqual(w.timelineDates(now: later, minutes: 1), [later, later.addingTimeInterval(60)])
+        XCTAssertEqual(w.timelineDates(now: now).count, 17, "a minute-by-minute quarter hour plus the stale point")
+    }
+
+    func testTimeLabelsMatchTheHUDCards() {
+        func droid(_ state: DroidState, wait: TimeInterval? = nil, started: TimeInterval = 600, updated: TimeInterval = 300) -> WidgetDroid {
+            WidgetDroid(id: "a", title: "t", state: state, waitingSince: wait.map { now.addingTimeInterval(-$0) },
+                        startedAt: now.addingTimeInterval(-started), updatedAt: now.addingTimeInterval(-updated))
+        }
+        XCTAssertEqual(droid(.needsInput, wait: 18 * 60).timeLabel(now: now), "waiting 18m", "not 18:00, which reads as 6 PM")
+        XCTAssertEqual(droid(.needsInput, wait: 0).timeLabel(now: now), "waiting <1m", "not 00:00")
+        XCTAssertEqual(droid(.needsInput, wait: 59).timeLabel(now: now), "waiting <1m")
+        XCTAssertEqual(droid(.needsInput, wait: 3 * 3600 + 120).timeLabel(now: now), "waiting 3h")
+        XCTAssertEqual(droid(.running, started: 125).timeLabel(now: now), "running 2m")
+        XCTAssertEqual(droid(.queued, started: 30).timeLabel(now: now), "queued <1m")
+        XCTAssertEqual(droid(.idle, updated: 300).timeLabel(now: now), "updated 5m ago")
+        XCTAssertEqual(droid(.needsInput, wait: 18 * 60).shortTime(now: now), "18m")
+        XCTAssertEqual(droid(.running, started: 2 * 86400).shortTime(now: now), "2d")
+        XCTAssertEqual(droid(.running, started: 10).shortTime(now: now), "<1m")
+        XCTAssertNil(droid(.idle).shortTime(now: now))
     }
 
     func testHeadlines() {

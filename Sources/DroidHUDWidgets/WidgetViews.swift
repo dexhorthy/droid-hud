@@ -64,7 +64,7 @@ struct StatusTag: View {
 
     var body: some View {
         if case .stale = snapshot.freshness(now: date) {
-            (Text(snapshot.dataAt, style: .relative) + Text(" ago"))
+            Text("Updated " + HUDFormat.relative(snapshot.dataAt, now: date))
                 .font(p.font(9, .medium)).foregroundStyle(p.danger).lineLimit(1)
         } else if let label = snapshot.connectionLabel {
             Text(label).font(p.font(9, .medium))
@@ -127,6 +127,8 @@ struct StateDot: View {
 
 struct DroidRow: View {
     let droid: WidgetDroid
+    /// The timeline entry's date; labels are computed for it, not drawn as live timers.
+    let now: Date
     let p: WidgetPalette
     var showSubtitle = true
 
@@ -147,13 +149,11 @@ struct DroidRow: View {
     }
 
     @ViewBuilder private var timeLabel: some View {
-        // .timer counts up as mm:ss / h:mm:ss, the same clock the HUD cards show.
-        if let since = droid.waitingSince {
-            Text(since, style: .timer).font(p.font(10, .semibold)).foregroundStyle(p.state(.needsInput))
-                .monospacedDigit().lineLimit(1).multilineTextAlignment(.trailing).frame(maxWidth: 60, alignment: .trailing)
-        } else if droid.state == .running || droid.state == .queued {
-            Text(droid.startedAt, style: .timer).font(p.font(10)).foregroundStyle(p.secondary)
-                .monospacedDigit().lineLimit(1).multilineTextAlignment(.trailing).frame(maxWidth: 60, alignment: .trailing)
+        if droid.state == .needsInput || droid.state == .running || droid.state == .queued {
+            Text(droid.timeLabel(now: now))
+                .font(p.font(10, droid.state == .needsInput ? .semibold : .regular))
+                .foregroundStyle(droid.state == .needsInput ? p.state(.needsInput) : p.secondary)
+                .monospacedDigit().lineLimit(1).fixedSize()
         } else if droid.pullRequests > 0 {
             Label("\(droid.pullRequests)", systemImage: "arrow.triangle.pull").font(p.font(10)).foregroundStyle(p.secondary)
         }
@@ -248,10 +248,8 @@ struct NeedsYouView: View {
             }
             if let first = s.waiting.first {
                 Text(first.title).font(p.font(11, .medium)).foregroundStyle(p.text).lineLimit(2).privacySensitive()
-                if let since = first.waitingSince {
-                    (Text("waiting ") + Text(since, style: .relative))
-                        .font(p.font(10)).foregroundStyle(p.state(.needsInput)).lineLimit(1)
-                }
+                Text(first.timeLabel(now: entry.date))
+                    .font(p.font(10)).foregroundStyle(p.state(.needsInput)).lineLimit(1)
             } else {
                 Label(s.counts.running > 0 ? "Nothing needs you" : "All quiet", systemImage: "checkmark.circle")
                     .font(p.font(11, .medium)).foregroundStyle(p.secondary)
@@ -297,7 +295,7 @@ struct FleetView: View {
                     Text("No droids at work").font(p.font(12, .medium)).foregroundStyle(p.secondary)
                     Spacer()
                 } else {
-                    ForEach(rows) { DroidRow(droid: $0, p: p, showSubtitle: rows.count <= 3) }
+                    ForEach(rows) { DroidRow(droid: $0, now: entry.date, p: p, showSubtitle: rows.count <= 3) }
                     Spacer(minLength: 0)
                 }
             }
@@ -344,7 +342,7 @@ struct DroidBoardView: View {
                 Spacer()
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(s.droids.prefix(limit)) { DroidRow(droid: $0, p: p) }
+                    ForEach(s.droids.prefix(limit)) { DroidRow(droid: $0, now: entry.date, p: p) }
                 }
                 Spacer(minLength: 0)
             }

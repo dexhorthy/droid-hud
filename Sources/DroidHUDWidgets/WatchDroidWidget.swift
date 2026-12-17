@@ -130,16 +130,8 @@ struct WatchDroidView: View {
             if family != .systemSmall, let detail = [d.repo, d.branch].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
                 Text(detail).font(p.font(11)).foregroundStyle(p.secondary).lineLimit(1)
             }
-            Group {
-                if let since = d.waitingSince {
-                    Text("waiting ") + Text(since, style: .relative)
-                } else if d.state == .running || d.state == .queued {
-                    Text("running ") + Text(d.startedAt, style: .relative)
-                } else {
-                    Text("updated ") + Text(d.updatedAt, style: .relative) + Text(" ago")
-                }
-            }
-            .font(p.font(10)).foregroundStyle(p.secondary).lineLimit(1)
+            Text(d.timeLabel(now: entry.date))
+                .font(p.font(10)).foregroundStyle(d.state == .needsInput ? p.state(.needsInput) : p.secondary).lineLimit(1)
         }
         .widgetURL(d.link)
     }
