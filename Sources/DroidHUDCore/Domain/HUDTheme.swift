@@ -69,7 +69,58 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                                    monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: false,
                                                    border: "#000000", flat: true)
 
-    public static let all: [HUDTheme] = [.factory, .factoryLight, .highContrast, .highContrastLight]
+    // More palettes in the same design language: flat surfaces, 1pt hairlines, small radii, ink as the
+    // accent, and orange kept for a droid waiting on you. Each varies the surface, ink, state colours or type.
+    public static let warmPaper = HUDTheme(id: "warm-paper", name: "Warm Paper", background: "#F4EFE6", panel: "#FBF8F2",
+                                           text: "#2A2420", secondaryText: "#6B6058", accent: "#2A2420", running: "#3D7547",
+                                           queued: "#5E5A85", needsInput: "#C24A12", idle: "#857B70", danger: "#B3261E",
+                                           monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
+                                           border: "#DDD3C4", fontFamily: "Iowan Old Style", monoFontFamily: "Geist Mono",
+                                           uppercaseLabels: true, flat: true)
+    public static let nord = HUDTheme(id: "nord", name: "Nord", background: "#2E3440", panel: "#3B4252",
+                                      text: "#ECEFF4", secondaryText: "#C0C8D6", accent: "#ECEFF4", running: "#A3BE8C",
+                                      queued: "#88A8C8", needsInput: "#E0906E", idle: "#8A93A6", danger: "#E07A84",
+                                      monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: true,
+                                      border: "#4C566A", uppercaseLabels: true, flat: true)
+    public static let amberMono = HUDTheme(id: "amber-mono", name: "Amber Terminal", background: "#120C02", panel: "#1B1305",
+                                           text: "#FFC24D", secondaryText: "#C9933A", accent: "#FFC24D", running: "#E8E07A",
+                                           queued: "#B89A6A", needsInput: "#FF4F1A", idle: "#8A6A30", danger: "#FF4D8A",
+                                           monospaced: true, scanlines: false, glow: false, cornerRadius: 2, prefersDark: true,
+                                           border: "#5A4318", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
+                                           uppercaseLabels: true, flat: true)
+    public static let greenMono = HUDTheme(id: "green-mono", name: "Green Phosphor", background: "#020A03", panel: "#06140A",
+                                           text: "#8CFFA0", secondaryText: "#52C96A", accent: "#8CFFA0", running: "#C8FF8A",
+                                           queued: "#6FB8A8", needsInput: "#FF8A3D", idle: "#3F8A50", danger: "#FF6464",
+                                           monospaced: true, scanlines: false, glow: false, cornerRadius: 2, prefersDark: true,
+                                           border: "#235A30", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
+                                           uppercaseLabels: true, flat: true)
+    public static let solarizedDark = HUDTheme(id: "solarized-dark", name: "Solarized Dark", background: "#002B36", panel: "#073642",
+                                               text: "#EEE8D5", secondaryText: "#93A1A1", accent: "#EEE8D5", running: "#9DB022",
+                                               queued: "#3B9BE0", needsInput: "#E8622A", idle: "#6E8890", danger: "#EE4A45",
+                                               monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: true,
+                                               border: "#174652", uppercaseLabels: true, flat: true)
+    public static let solarizedLight = HUDTheme(id: "solarized-light", name: "Solarized Light", background: "#FDF6E3", panel: "#FFFBEF",
+                                                text: "#073642", secondaryText: "#4E646B", accent: "#073642", running: "#556A00",
+                                                queued: "#1C69A0", needsInput: "#B03F0E", idle: "#788787", danger: "#B8261F",
+                                                monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
+                                                border: "#E4DCC4", uppercaseLabels: true, flat: true)
+    public static let rose = HUDTheme(id: "rose", name: "Rosé", background: "#1E1420", panel: "#281A2A",
+                                      text: "#F7D9E7", secondaryText: "#CDA2BA", accent: "#F7D9E7", running: "#9CCFD8",
+                                      queued: "#B9A7E7", needsInput: "#FF8A4C", idle: "#8F6A85", danger: "#FF5C8A",
+                                      monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: true,
+                                      border: "#4A2E44", fontFamily: "Geist", monoFontFamily: "Geist Mono",
+                                      uppercaseLabels: true, flat: true)
+    public static let graphite = HUDTheme(id: "graphite", name: "Graphite", background: "#151A21", panel: "#1D242E",
+                                          text: "#DCE4EE", secondaryText: "#9AA9BA", accent: "#DCE4EE", running: "#7FC69A",
+                                          queued: "#7FA6D8", needsInput: "#F07A35", idle: "#6F7F92", danger: "#EE6A62",
+                                          monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: true,
+                                          border: "#2E3B4B", monoFontFamily: "Geist Mono", uppercaseLabels: true, flat: true)
+
+    /// The palettes beyond Factory and the accessible themes, in picker order.
+    public static let palettes: [HUDTheme] = [.graphite, .nord, .solarizedDark, .solarizedLight, .rose, .warmPaper,
+                                              .amberMono, .greenMono]
+
+    public static let all: [HUDTheme] = [.factory, .factoryLight, .highContrast, .highContrastLight] + palettes
     public static let defaultTheme = HUDTheme.factory
 
     /// Ids of themes that were removed, mapped to the closest theme that remains, so saved settings

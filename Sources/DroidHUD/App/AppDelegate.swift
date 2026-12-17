@@ -156,8 +156,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
             window.title = "View Gallery"
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
-            window.backgroundColor = NSColor(DS.bg)
-            window.appearance = NSAppearance(named: .darkAqua)
+            // The gallery paints its own theme background (under the titlebar too) and sets the colour scheme,
+            // so the window follows theme changes while open.
+            let palette = DS.Palette(theme: store.theme)
+            window.backgroundColor = NSColor(palette.bg)
             let gallery = ModeGalleryView { [weak self] _ in self?.store.settings.hudVisible = true }
             window.contentView = NSHostingView(rootView: gallery.environmentObject(store))
             window.setFrameAutosaveName("DroidHUD.gallery")
