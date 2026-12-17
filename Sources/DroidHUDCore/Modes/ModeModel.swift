@@ -127,7 +127,8 @@ public struct ModeDroid: Identifiable, Hashable, Sendable {
     public let lastActivity: Date?
     /// 0...1 if known.
     public let progress: Double?
-    /// Token usage if known.
+    /// Token usage if known. Live sessions usually report only Factory credits (token counts are filled in
+    /// for BYOK usage alone), so this falls back to credits, which Factory bills as standard tokens.
     public let tokens: Int?
 
     public init(id: String, title: String, status: ModeStatus, workstream: String? = nil, machine: String? = nil,
@@ -137,10 +138,18 @@ public struct ModeDroid: Identifiable, Hashable, Sendable {
     }
 
     public init(session s: DroidSession, workstreamTitle: String? = nil) {
-        let tokens = s.usage.map { Int($0.totalTokens.rounded()) }
         self.init(id: s.id, title: s.title, status: ModeStatus(session: s), workstream: workstreamTitle,
                   machine: s.computerName, startedAt: s.createdAt, lastActivity: s.updatedAt,
-                  progress: nil, tokens: tokens.flatMap { $0 > 0 ? $0 : nil })
+                  progress: nil, tokens: Self.usage(of: s))
+    }
+
+    /// Token count when the API reports one, otherwise Factory credits; nil when neither is above zero.
+    static func usage(of s: DroidSession) -> Int? {
+        func positive(_ v: Double?) -> Int? {
+            guard let v, v.isFinite, v >= 0.5 else { return nil }
+            return Int(min(v, Double(Int.max / 2)).rounded())
+        }
+        return positive(s.usage?.totalTokens) ?? positive(s.credits) ?? positive(s.usage?.factoryCredits)
     }
 
     /// This droid with a different progress value.
