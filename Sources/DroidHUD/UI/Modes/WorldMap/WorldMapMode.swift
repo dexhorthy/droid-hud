@@ -12,7 +12,7 @@ struct WorldMapView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var showsChrome: Bool { sc == .regular || sc == .large }
     private var markR: CGFloat { sc == .large ? 3 : 2.5 }
@@ -45,7 +45,7 @@ struct WorldMapView: View {
                                 / DS.Motion.workingArcPeriod
                         for pin in pins {
                             for (id, pt) in zip(pin.droidIDs, pin.marks) where byId[id]?.status == .working {
-                                WorldMapGlyph.workingArc(g, at: pt, r: markR, phase: phase)
+                                WorldMapGlyph.workingArc(g, at: pt, r: markR, phase: phase, palette: p)
                             }
                         }
                     }
@@ -108,7 +108,7 @@ struct WorldMapView: View {
             g.stroke(Path(head), with: .color(p.text2), lineWidth: DS.Stroke.line)
             for (id, pt) in zip(pin.droidIDs, pin.marks) {
                 guard let d = byId[id] else { continue }
-                WorldMapGlyph.draw(g, d.status, at: pt, r: markR)
+                WorldMapGlyph.draw(g, d.status, at: pt, r: markR, palette: p)
                 if id == hovered {
                     let rr = markR + 5
                     g.stroke(Path(ellipseIn: CGRect(x: pt.x - rr, y: pt.y - rr, width: 2 * rr, height: 2 * rr)),
@@ -117,10 +117,10 @@ struct WorldMapView: View {
             }
             guard labels else { continue }
             let extent = pin.marks.map { hypot($0.x - a.x, $0.y - a.y) }.max() ?? 0
-            var t = Text(pin.machine.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundColor(p.text2)
-                + Text(" · \(pin.droidIDs.count)").font(DS.Typeface.micro).foregroundColor(p.text3)
-            if pin.waiting > 0 { t = t + Text(" · \(pin.waiting) WAITING").font(DS.Typeface.micro).foregroundColor(p.accent) }
-            let code = Text(pin.site.code).font(DS.Typeface.micro).tracking(0.7).foregroundColor(p.text3)
+            var t = Text(pin.machine.uppercased()).font(p.mono(9)).tracking(0.7).foregroundColor(p.text2)
+                + Text(" · \(pin.droidIDs.count)").font(p.mono(9)).foregroundColor(p.text3)
+            if pin.waiting > 0 { t = t + Text(" · \(pin.waiting) WAITING").font(p.mono(9)).foregroundColor(p.accent) }
+            let code = Text(pin.site.code).font(p.mono(9)).tracking(0.7).foregroundColor(p.text3)
             let r1 = g.resolve(t), r2 = g.resolve(code)
             let s1 = r1.measure(in: CGSize(width: 220, height: 12)), s2 = r2.measure(in: CGSize(width: 220, height: 12))
             let w = max(s1.width, s2.width), h = s1.height + s2.height + 1
@@ -164,7 +164,7 @@ struct WorldMapView: View {
     private func machines(_ n: Int) -> String { "\(n) \(n == 1 ? "MACHINE" : "MACHINES")" }
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -173,11 +173,11 @@ struct WorldMapView: View {
 
     private func header(pins: [WorldMapLayout.Pin]) -> some View {
         HStack(spacing: 8) {
-            Text("World map").dsLabel(p.text2).lineLimit(1)
+            Text("World map").dsLabel(p.text2, in: p).lineLimit(1)
             Spacer(minLength: 4)
             if sc != .column {
                 Text(sc == .compact ? machines(pins.count) : machines(pins.count) + " · \(ctx.droids.count) \(ctx.droids.count == 1 ? "DROID" : "DROIDS")")
-                    .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
+                    .font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
             }
         }
         .padding(.horizontal, 12)
@@ -189,7 +189,7 @@ struct WorldMapView: View {
         HStack(spacing: 3) {
             ForEach(ids.prefix(n), id: \.self) { id in
                 if let d = byId[id] {
-                    Canvas { g, size in WorldMapGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in WorldMapGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
                         .contentShape(Rectangle())
                         .help("\(d.title) · \(d.status.label)")
@@ -198,7 +198,7 @@ struct WorldMapView: View {
                 }
             }
             if ids.count > n {
-                Text("+\(ids.count - n)").font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                Text("+\(ids.count - n)").font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
             }
         }
     }
@@ -215,9 +215,9 @@ struct WorldMapView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Rectangle().strokeBorder(p.text2, lineWidth: DS.Stroke.line).frame(width: 6, height: 6)
-                        Text(row.name.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
+                        Text(row.name.uppercased()).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(row.code).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
+                        Text(row.code).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
                     }
                     droidDots(row.ids, byId: byId, max: maxDots).padding(.leading, 12)
                 }
@@ -234,13 +234,13 @@ struct WorldMapView: View {
             ForEach(pins, id: \.machine) { pin in
                 HStack(spacing: 6) {
                     Rectangle().strokeBorder(p.text2, lineWidth: DS.Stroke.line).frame(width: 6, height: 6)
-                    Text(pin.machine.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
+                    Text(pin.machine.uppercased()).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
                     droidDots(pin.droidIDs, byId: byId, max: 6)
                 }
                 .fixedSize()
             }
             if !homeless.isEmpty {
-                Text("NO MACHINE · \(homeless.count)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("NO MACHINE · \(homeless.count)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .fixedSize()
             }
         }
@@ -253,14 +253,14 @@ struct WorldMapView: View {
         HStack(spacing: 12) {
             ForEach([ModeStatus.waiting, .working, .idle, .error, .done], id: \.self) { s in
                 HStack(spacing: 5) {
-                    Canvas { g, size in WorldMapGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in WorldMapGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
             if homeless > 0 {
-                Text("NO MACHINE · \(homeless)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
+                Text("NO MACHINE · \(homeless)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
             }
         }
         .padding(.horizontal, 12)
@@ -276,9 +276,9 @@ struct WorldMapView: View {
         let x = min(max(pt.x + 12, 8), ctx.size.width - w - 8)
         let y = sc == .strip ? 4 : (pt.y + 56 > ctx.size.height ? max(pt.y - 52, 0) : pt.y + 12)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(d.status.label) · \(d.machine ?? "no machine")")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -291,8 +291,8 @@ struct WorldMapView: View {
 
 /// Status marks that read without colour (design language: dot, ring, hollow, square, check).
 enum WorldMapGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -304,7 +304,7 @@ enum WorldMapGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             g.stroke(Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
-                     with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+                     with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
                      with: .color(c), lineWidth: DS.Stroke.line)
@@ -317,11 +317,11 @@ enum WorldMapGlyph {
         }
     }
 
-    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double) {
+    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double, palette: DS.Palette) {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: p, radius: r + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(palette.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 }
 

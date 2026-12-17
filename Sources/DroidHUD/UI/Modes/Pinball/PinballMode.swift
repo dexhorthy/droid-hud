@@ -12,7 +12,7 @@ struct PinballView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var W: CGFloat { ctx.size.width }
     private var H: CGFloat { ctx.size.height }
@@ -89,7 +89,7 @@ struct PinballView: View {
                     drawBumpers(g, bumpers, placed)
                     for m in marks.items { drawMark(g, m, byId: byId) }
                     if marks.hiddenBalls > 0 {
-                        let t = g.resolve(Text("+\(marks.hiddenBalls)").font(DS.Typeface.micro).foregroundColor(p.accent))
+                        let t = g.resolve(Text("+\(marks.hiddenBalls)").font(p.mono(9)).foregroundColor(p.accent))
                         g.draw(t, at: CGPoint(x: geo.laneCenter.x + geo.laneWidth / 2 + 4, y: geo.laneCenter.y), anchor: .leading)
                     }
                 }
@@ -100,7 +100,7 @@ struct PinballView: View {
                             : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: DS.Motion.workingArcPeriod)
                                 / DS.Motion.workingArcPeriod
                         for m in marks.items where byId[m.id]?.status == .working {
-                            PinballGlyph.workingArc(g, at: m.point, r: markR, phase: phase)
+                            PinballGlyph.workingArc(g, at: m.point, r: markR, phase: phase, palette: p)
                         }
                     }
                 }
@@ -206,7 +206,7 @@ struct PinballView: View {
             let inner = Path(ellipseIn: CGRect(x: c.x - ir, y: c.y - ir, width: 2 * ir, height: 2 * ir))
             g.stroke(outer, with: .color(b.isLit ? p.text2 : p.lineStrong), lineWidth: DS.Stroke.line)
             if b.isLit {
-                g.fill(inner, with: .color(DS.status(.working)))
+                g.fill(inner, with: .color(p.status(.working)))
             } else {
                 g.stroke(inner, with: .color(p.line), lineWidth: DS.Stroke.line)
             }
@@ -215,8 +215,8 @@ struct PinballView: View {
             let maxChars = max(4, Int(field.width * 0.46 / 6.4))
             let name = b.name.uppercased()
             var t = Text(name.count > maxChars ? String(name.prefix(maxChars - 1)) + "…" : name)
-                .font(DS.Typeface.micro).tracking(0.6).foregroundColor(p.text3)
-            if !b.waitingIDs.isEmpty { t = t + Text(" \(b.waitingIDs.count)").font(DS.Typeface.micro).foregroundColor(p.accent) }
+                .font(p.mono(9)).tracking(0.6).foregroundColor(p.text3)
+            if !b.waitingIDs.isEmpty { t = t + Text(" \(b.waitingIDs.count)").font(p.mono(9)).foregroundColor(p.accent) }
             let rt = g.resolve(t)
             let s = rt.measure(in: CGSize(width: 200, height: 12))
             let w = min(s.width, field.width * 0.48)
@@ -233,10 +233,10 @@ struct PinballView: View {
     private func drawMark(_ g: GraphicsContext, _ m: Mark, byId: [String: ModeDroid]) {
         guard let d = byId[m.id] else { return }
         if m.isBall {
-            let c = DS.status(.waiting)
+            let c = p.status(.waiting)
             g.fill(Path(ellipseIn: CGRect(x: m.point.x - ballR, y: m.point.y - ballR, width: 2 * ballR, height: 2 * ballR)), with: .color(c))
         } else {
-            PinballGlyph.draw(g, d.status, at: m.point, r: markR)
+            PinballGlyph.draw(g, d.status, at: m.point, r: markR, palette: p)
         }
         if m.id == hovered {
             let rr = (m.isBall ? ballR : markR) + 5
@@ -262,7 +262,7 @@ struct PinballView: View {
     private func reelDigits(_ score: Int, size: CGFloat) -> some View {
         HStack(spacing: 2) {
             ForEach(Array(PinballLayout.reelDigits(score).enumerated()), id: \.offset) { _, digit in
-                Text(String(digit)).font(DS.Typeface.mono(size, .medium)).foregroundStyle(p.text).monospacedDigit()
+                Text(String(digit)).font(p.mono(size, weight: .medium)).foregroundStyle(p.text).monospacedDigit()
                     .frame(width: size * 0.9, height: size * 1.45)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(p.line, lineWidth: DS.Stroke.line))
             }
@@ -272,12 +272,12 @@ struct PinballView: View {
     private func reel(score: Int, mult: Int, balls: Int) -> some View {
         let small = sc == .compact || sc == .column
         return HStack(spacing: 8) {
-            Text("Pinball").dsLabel(p.text2).lineLimit(1)
+            Text("Pinball").dsLabel(p.text2, in: p).lineLimit(1)
             Spacer(minLength: 4)
             if !small {
-                Text("BALLS \(balls)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(balls > 0 ? p.accent : p.text3)
+                Text("BALLS \(balls)").font(p.mono(9)).tracking(0.7).foregroundStyle(balls > 0 ? p.accent : p.text3)
                     .lineLimit(1).fixedSize()
-                Text("×\(mult)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+                Text("×\(mult)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             }
             reelDigits(score, size: small ? 10 : 13)
         }
@@ -287,7 +287,7 @@ struct PinballView: View {
     }
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -298,7 +298,7 @@ struct PinballView: View {
         ZStack {
             Circle().strokeBorder(b.isLit ? p.text2 : p.lineStrong, lineWidth: DS.Stroke.line)
             if b.isLit {
-                Circle().fill(DS.status(.working)).frame(width: size * 0.5, height: size * 0.5)
+                Circle().fill(p.status(.working)).frame(width: size * 0.5, height: size * 0.5)
             } else {
                 Circle().strokeBorder(p.line, lineWidth: DS.Stroke.line).frame(width: size * 0.5, height: size * 0.5)
             }
@@ -309,18 +309,18 @@ struct PinballView: View {
     private func bumperRow(_ b: PinballLayout.Bumper) -> some View {
         HStack(spacing: 6) {
             bumperIcon(b)
-            Text(b.name.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
+            Text(b.name.uppercased()).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
             Spacer(minLength: 4)
             if !b.waitingIDs.isEmpty {
-                Text("\(b.waitingIDs.count) IN LANE").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
+                Text("\(b.waitingIDs.count) IN LANE").font(p.mono(9)).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
             }
-            Text("\(b.working)/\(b.total)").font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit().fixedSize()
+            Text("\(b.working)/\(b.total)").font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit().fixedSize()
         }
     }
 
     private func sidePanel(_ bumpers: [PinballLayout.Bumper], x: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("BUMPERS · WORKING/ALL").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).padding(.bottom, 8)
+            Text("BUMPERS · WORKING/ALL").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).padding(.bottom, 8)
             Rectangle().fill(p.line).frame(height: DS.Stroke.line)
             ForEach(bumpers) { b in
                 bumperRow(b).padding(.vertical, 8)
@@ -328,15 +328,15 @@ struct PinballView: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 6) {
-                legendRow { g, c in g.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(DS.status(.waiting))) }
+                legendRow { g, c in g.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(p.status(.waiting))) }
                     label: { "BALL IN LANE · NEEDS YOU" }
                 ForEach([ModeStatus.working, .idle, .error, .done], id: \.self) { s in
-                    legendRow { g, c in PinballGlyph.draw(g, s, at: c, r: 3) } label: { s.label.uppercased() }
+                    legendRow { g, c in PinballGlyph.draw(g, s, at: c, r: 3, palette: p) } label: { s.label.uppercased() }
                 }
                 legendRow { g, c in
                     let r: CGFloat = 5
                     g.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(p.text2), lineWidth: 1)
-                    g.fill(Path(ellipseIn: CGRect(x: c.x - 2.5, y: c.y - 2.5, width: 5, height: 5)), with: .color(DS.status(.working)))
+                    g.fill(Path(ellipseIn: CGRect(x: c.x - 2.5, y: c.y - 2.5, width: 5, height: 5)), with: .color(p.status(.working)))
                 } label: { "LIT BUMPER · SOMETHING WORKING" }
             }
         }
@@ -347,7 +347,7 @@ struct PinballView: View {
     private func legendRow(_ draw: @escaping (GraphicsContext, CGPoint) -> Void, label: () -> String) -> some View {
         HStack(spacing: 6) {
             Canvas { g, size in draw(g, CGPoint(x: size.width / 2, y: size.height / 2)) }.frame(width: 14, height: 14)
-            Text(label()).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
+            Text(label()).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
         }
     }
 
@@ -368,9 +368,9 @@ struct PinballView: View {
         let x = min(max(pt.x + 12, 8), W - w - 8)
         let y = sc == .strip ? 4 : (pt.y + 56 > H ? max(pt.y - 52, 0) : pt.y + 12)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(d.status.label) · \(d.workstream ?? PinballLayout.unassignedName)")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -384,19 +384,19 @@ struct PinballView: View {
 
     private func strip(_ bumpers: [PinballLayout.Bumper], balls: [String], byId: [String: ModeDroid], score: Int, mult: Int) -> some View {
         HStack(spacing: 14) {
-            Text("Pinball").dsLabel(p.text2).lineLimit(1).fixedSize()
+            Text("Pinball").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
             reelDigits(score, size: 11).fixedSize()
-            Text("×\(mult)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+            Text("×\(mult)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             Rectangle().fill(p.line).frame(width: DS.Stroke.line, height: 24)
             if bumpers.isEmpty {
-                Text("NO BALLS IN PLAY").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+                Text("NO BALLS IN PLAY").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             }
             ForEach(bumpers) { b in
                 HStack(spacing: 5) {
                     bumperIcon(b)
                     Text(b.name.count > 14 ? String(b.name.prefix(13)).uppercased() + "…" : b.name.uppercased())
-                        .font(DS.Typeface.micro).tracking(0.6).foregroundStyle(p.text2).lineLimit(1)
-                    Text("\(b.working)/\(b.total)").font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                        .font(p.mono(9)).tracking(0.6).foregroundStyle(p.text2).lineLimit(1)
+                    Text("\(b.working)/\(b.total)").font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
                 }
                 .fixedSize()
             }
@@ -404,7 +404,7 @@ struct PinballView: View {
             if !balls.isEmpty {
                 HStack(spacing: 3) {
                     ForEach(balls.prefix(6), id: \.self) { id in
-                        Circle().fill(DS.status(.waiting)).frame(width: 9, height: 9)
+                        Circle().fill(p.status(.waiting)).frame(width: 9, height: 9)
                             .overlay(Circle().strokeBorder(p.text, lineWidth: hovered == id ? DS.Stroke.emphasis : 0).padding(-3))
                             .frame(width: 13, height: 13)
                             .contentShape(Circle())
@@ -413,7 +413,7 @@ struct PinballView: View {
                             .onTapGesture { ctx.open(id) }
                     }
                     if balls.count > 6 {
-                        Text("+\(balls.count - 6)").font(DS.Typeface.micro).foregroundStyle(p.accent).monospacedDigit()
+                        Text("+\(balls.count - 6)").font(p.mono(9)).foregroundStyle(p.accent).monospacedDigit()
                     }
                 }
                 .fixedSize()
@@ -428,8 +428,8 @@ struct PinballView: View {
 
 /// Status marks that read without colour (design language: dot, ring, hollow, square, check).
 enum PinballGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -441,7 +441,7 @@ enum PinballGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             g.stroke(Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
-                     with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+                     with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
                      with: .color(c), lineWidth: DS.Stroke.line)
@@ -454,11 +454,11 @@ enum PinballGlyph {
         }
     }
 
-    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double) {
+    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double, palette: DS.Palette) {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: p, radius: r + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(palette.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 }
 
