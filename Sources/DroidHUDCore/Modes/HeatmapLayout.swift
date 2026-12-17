@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// One droid's activity window, as the heatmap sees it.
 public struct HeatmapSpan: Equatable {
@@ -257,5 +260,43 @@ public enum HeatmapLayout {
     public static func droidHours(_ v: Double) -> String {
         if v <= 0 { return "0" }
         return v < 10 ? String(format: "%.1f", v) : String(Int(v.rounded()))
+    }
+}
+
+extension HeatmapLayout {
+    /// Bin lengths the adaptive timeline picks from, shortest first.
+    public static let binLadder: [TimeInterval] = [60, 120, 300, 600, 900, 1800, 3600, 7200, 14_400, 21_600, 43_200, 86_400]
+
+    /// The shortest bin on `ladder` for which `cells` bins cover `range` seconds (the longest if none does).
+    public static func binSeconds(covering range: TimeInterval, cells: Int,
+                                  ladder: [TimeInterval] = binLadder) -> TimeInterval {
+        guard cells > 0 else { return ladder.last ?? 3600 }
+        return ladder.first { $0 * Double(cells) >= range } ?? ladder.last ?? 3600
+    }
+
+    /// Contribution-style grid of `columns` x `rows` bins whose last bin contains `now`.
+    /// Time runs down each column, then on to the next column (GitHub's layout).
+    /// With `transposed`, time runs along each row, then down to the next row (tall layouts).
+    public static func timeline(_ spans: [HeatmapSpan], now: Date, columns: Int, rows: Int,
+                                binSeconds: TimeInterval, transposed: Bool = false) -> HeatmapGrid {
+        let c = max(columns, 1), r = max(rows, 1), n = c * r
+        let bin = binSeconds > 0 ? binSeconds : 60
+        let t = now.timeIntervalSinceReferenceDate
+        // A "now" exactly on a boundary belongs to the bin it closes, so the last cell isn't empty.
+        let lastStart = (max(t - 1e-6, 0) / bin).rounded(.down) * bin
+        let from = Date(timeIntervalSinceReferenceDate: lastStart - bin * Double(n - 1))
+        let flat = bins(spans, from: from, binSeconds: bin, count: n)
+        var values = [Double](repeating: 0, count: n)
+        var starts = [Date](repeating: from, count: n)
+        func place(_ k: Int) -> HeatmapIndex {
+            transposed ? HeatmapIndex(row: k / c, col: k % c) : HeatmapIndex(row: k % r, col: k / r)
+        }
+        for k in 0..<n {
+            let i = place(k)
+            values[i.row * c + i.col] = flat[k]
+            starts[i.row * c + i.col] = from.addingTimeInterval(Double(k) * bin)
+        }
+        return HeatmapGrid(rows: r, cols: c, values: values, starts: starts, binSeconds: bin,
+                           nowIndex: place(n - 1), nowFraction: (t - lastStart) / bin)
     }
 }

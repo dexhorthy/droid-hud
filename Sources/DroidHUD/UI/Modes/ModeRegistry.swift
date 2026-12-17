@@ -6,6 +6,7 @@ enum ModeRegistry {
         DeparturesMode.descriptor,
         DotsMode.descriptor,
         FogOfWarMode.descriptor,
+        HeatmapMode.descriptor,
         HighScoresMode.descriptor,
         ListMode.descriptor,
         OrbitsMode.descriptor,
