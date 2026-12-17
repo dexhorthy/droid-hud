@@ -427,11 +427,18 @@ struct ActivityChart: View {
     }
 
     private func chart(_ points: [ActivityPoint], colors: ThemeColors) -> some View {
-        Chart(points) { p in
+        let latest = points.last?.date
+        return Chart(points) { p in
             LineMark(x: .value("Time", p.date), y: .value("Droids", p.count))
                 .foregroundStyle(by: .value("State", p.series))
                 .lineStyle(StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.monotone)
+            // A line needs two samples; right after launch the latest sample is still shown as a dot.
+            if p.date == latest {
+                PointMark(x: .value("Time", p.date), y: .value("Droids", p.count))
+                    .foregroundStyle(by: .value("State", p.series))
+                    .symbolSize(10)
+            }
         }
         .chartForegroundStyleScale([
             ActivityPoint.needsYou: colors.state(.needsInput),
