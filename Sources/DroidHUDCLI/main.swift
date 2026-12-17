@@ -425,6 +425,8 @@ func runMain() async {
                 ("Open PRs linked", "\(s.openPullRequests)"),
                 ("Top models", s.topModels.map { "\($0.name) ×\($0.count)" }.joined(separator: ", ")),
                 ("Top repos", s.topRepos.map { "\($0.name) ×\($0.count)" }.joined(separator: ", ")),
+                ("Top spenders", s.topSpenders.prefix(3).map { "\(HUDFormat.truncate($0.title, 28)) \(HUDFormat.credits($0.credits))" }.joined(separator: ", ")),
+                ("Credits by repo", s.creditsByRepo.map { "\($0.name) \(HUDFormat.credits($0.credits))" }.joined(separator: ", ")),
                 ("Computers online", "\(s.computersOnline)/\(s.computersTotal)"),
                 ("Automations active", "\(s.automationsActive)" + (s.automationSuccessRate.map { "  (\(HUDFormat.percent($0)) success)" } ?? "")),
                 ("Longest running", s.longestRunning.map { "\($0.title) — \(HUDFormat.duration($0.elapsed()))" } ?? "—"),

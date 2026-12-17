@@ -157,6 +157,17 @@ struct OverviewView: View {
                     card("Top repos") { RankList(rows: stats.topRepos, tint: colors.state(.running)) }
                 }
 
+                HStack(alignment: .top, spacing: 16) {
+                    card("Top spenders") {
+                        SpendList(rows: stats.topSpenders.map { SpendList.Row(name: $0.title, credits: $0.credits ?? 0, sessionId: $0.id) },
+                                  tint: colors.state(.needsInput))
+                    }
+                    card("Credits by repo") {
+                        SpendList(rows: stats.creditsByRepo.map { SpendList.Row(name: $0.name, credits: $0.credits, sessionId: nil) },
+                                  tint: colors.accent)
+                    }
+                }
+
                 if let runStats = store.snapshot.runStats, !runStats.daily.isEmpty {
                     card("Automation runs, last \(runStats.windowDays) days") { RunStatsChart(stats: runStats).frame(height: 140) }
                 }
@@ -205,6 +216,41 @@ struct RankList: View {
                     .frame(height: 6)
                     Text("\(row.count)").font(colors.font(.caption2)).foregroundStyle(colors.secondary).frame(width: 28, alignment: .trailing)
                 }
+            }
+        }
+    }
+}
+
+struct SpendList: View {
+    struct Row: Identifiable {
+        var name: String
+        var credits: Double
+        var sessionId: String?
+        var id: String { sessionId ?? name }
+    }
+    var rows: [Row]
+    var tint: Color
+    @EnvironmentObject var store: HUDStore
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        let top = max(rows.map(\.credits).max() ?? 1, 1)
+        VStack(alignment: .leading, spacing: 6) {
+            if rows.isEmpty { Text("No credit data yet").font(colors.font(.caption)).foregroundStyle(colors.secondary) }
+            ForEach(rows) { row in
+                HStack {
+                    Text(row.name).font(colors.font(.caption)).foregroundStyle(colors.text).lineLimit(1)
+                        .frame(width: 160, alignment: .leading)
+                    GeometryReader { geo in
+                        Capsule().fill(tint.opacity(0.8)).frame(width: max(4, geo.size.width * CGFloat(row.credits / top)))
+                    }
+                    .frame(height: 6)
+                    Text(HUDFormat.credits(row.credits)).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                        .frame(width: 64, alignment: .trailing)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if let id = row.sessionId { store.selectedSessionId = id } }
             }
         }
     }

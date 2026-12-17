@@ -30,6 +30,17 @@ final class DigestSnoozeTests: XCTestCase {
         XCTAssertFalse(text.contains("Task old"), text)
     }
 
+    func testSpendRankings() {
+        var a = session("a", .idle, created: -100, updated: -50); a.credits = 10; a.repo = "web"
+        var b = session("b", .running, created: -100, updated: -50); b.credits = 300; b.repo = "api"
+        var c = session("c", .idle, created: -100, updated: -50); c.credits = 50; c.repo = "web"
+        let d = session("d", .idle, created: -100, updated: -50)
+        let stats = HUDStats(snapshot: HUDSnapshot(fetchedAt: now, sessions: [a, b, c, d]), now: now, calendar: utc)
+        XCTAssertEqual(stats.topSpenders.map(\.id), ["b", "c", "a"])
+        XCTAssertEqual(stats.creditsByRepo.map(\.name), ["api", "web"])
+        XCTAssertEqual(stats.creditsByRepo.map(\.credits), [300, 60])
+    }
+
     func testQuietDigest() {
         let text = Digest.build(HUDSnapshot(fetchedAt: now, sessions: []), since: now.addingTimeInterval(-3600), now: now, calendar: utc)
         XCTAssertTrue(text.contains("Nothing happened"), text)

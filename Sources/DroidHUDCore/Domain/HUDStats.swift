@@ -22,6 +22,9 @@ public struct HUDStats: Hashable, Sendable {
     public var automationSuccessRate: Double?
     public var longestRunning: DroidSession?
     public var openPullRequests: Int
+    /// The five sessions that have used the most credits.
+    public var topSpenders: [DroidSession]
+    public var creditsByRepo: [(name: String, credits: Double)]
 
     public static func == (a: HUDStats, b: HUDStats) -> Bool {
         a.total == b.total && a.running == b.running && a.needsInput == b.needsInput && a.totalCredits == b.totalCredits
@@ -59,6 +62,10 @@ public struct HUDStats: Hashable, Sendable {
         }
         longestRunning = s.filter { $0.state == .running }.max { $0.elapsed(now: now) < $1.elapsed(now: now) }
         openPullRequests = Set(s.flatMap(\.pullRequests)).count
+        topSpenders = Array(s.filter { ($0.credits ?? 0) > 0 }.sorted { ($0.credits ?? 0) > ($1.credits ?? 0) }.prefix(5))
+        var byRepo: [String: Double] = [:]
+        for session in s { if let repo = session.repo, let c = session.credits { byRepo[repo, default: 0] += c } }
+        creditsByRepo = byRepo.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(5).map { ($0.key, $0.value) }
     }
 
     static func top(_ names: [String], limit: Int = 5) -> [(name: String, count: Int)] {

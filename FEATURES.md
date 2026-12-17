@@ -110,7 +110,12 @@ Status legend:
 78. **done** Quiet count in the CLI status header.
 79. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
 
+## Spend
+
+80. **done** Top spenders and credits-by-repo rankings (`droidhud stats`).
+81. **built** Dashboard "Top spenders" and "Credits by repo" cards; click a spender to select it.
+
 ## Planned
 
-80. **planned** Desktop widget.
-81. **planned** Screenshots in the README.
+82. **planned** Desktop widget.
+83. **planned** Screenshots in the README.
