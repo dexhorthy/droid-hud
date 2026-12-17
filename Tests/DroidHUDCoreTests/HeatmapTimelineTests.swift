@@ -35,6 +35,19 @@ final class HeatmapTimelineTests: XCTestCase {
         XCTAssertNil(g.peak)
     }
 
+    func testFitDoesNotLoseAPointToRounding() {
+        let g = HeatmapGeometry.fit(rows: 7, cols: 27, in: CGSize(width: 388, height: 98), maxCell: 12)
+        XCTAssertEqual(g.cell, 12)
+        XCTAssertEqual(g.gap, 2)
+        // Refitting into the grid's own frame must give the same cells.
+        let again = HeatmapGeometry.fit(rows: 7, cols: 27, in: CGSize(width: g.width, height: g.height), maxCell: 12)
+        XCTAssertEqual(again.cell, 12)
+        for n in [1, 5, 24, 60] {
+            let f = HeatmapGeometry.fit(rows: 7, cols: n, in: CGSize(width: 333, height: 117), maxCell: 16)
+            XCTAssertLessThanOrEqual(f.width, 333); XCTAssertLessThanOrEqual(f.height, 117)
+        }
+    }
+
     func testTimelineSurvivesDegenerateInput() {
         let g = HeatmapLayout.timeline([], now: now, columns: 0, rows: 0, binSeconds: 0)
         XCTAssertEqual(g.values.count, 1)

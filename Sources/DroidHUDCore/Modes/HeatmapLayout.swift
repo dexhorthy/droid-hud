@@ -47,11 +47,17 @@ public struct HeatmapGeometry: Equatable {
     public static func fit(rows: Int, cols: Int, in size: CGSize, origin: CGPoint = .zero,
                            maxCell: CGFloat = 28, center: Bool = true) -> HeatmapGeometry {
         let r = max(rows, 1), c = max(cols, 1)
-        // pitch = cell + gap with gap = cell / 6  =>  cell = pitch * 6/7
-        let pitch = max(0, min((size.width + 0) / CGFloat(c), (size.height + 0) / CGFloat(r)))
-        var cell = (pitch * 6 / 7).rounded(.down)
-        cell = min(max(cell, 1), maxCell)
-        let gap = max(1, (cell / 6).rounded())
+        func gapFor(_ cell: CGFloat) -> CGFloat { max(1, (cell / 6).rounded()) }
+        func fits(_ cell: CGFloat) -> Bool {
+            let g = gapFor(cell)
+            return CGFloat(c) * cell + CGFloat(c - 1) * g <= size.width + 1e-6
+                && CGFloat(r) * cell + CGFloat(r - 1) * g <= size.height + 1e-6
+        }
+        // Extent = n * cell + (n - 1) * cell / 6, so cell = 6 * extent / (7n - 1); then step down past gap rounding.
+        let estimate = min(6 * size.width / CGFloat(7 * c - 1), 6 * size.height / CGFloat(7 * r - 1))
+        var cell = min(maxCell, max(1, (estimate + 1e-9).rounded(.down)))
+        while cell > 1 && !fits(cell) { cell -= 1 }
+        let gap = gapFor(cell)
         let w = CGFloat(c) * cell + CGFloat(c - 1) * gap
         let h = CGFloat(r) * cell + CGFloat(r - 1) * gap
         let dx = center ? max(0, (size.width - w) / 2) : 0

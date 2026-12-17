@@ -84,7 +84,7 @@ struct HeatmapModel {
     /// Columns of square cells that fit `width` when `rows` cells must fit `height`.
     static func columns(width: CGFloat, height: CGFloat, rows: Int, maxCell: CGFloat) -> Int {
         // Mirrors HeatmapGeometry.fit so the grid spans the full width.
-        let cell = min(maxCell, max(1, (height / CGFloat(max(rows, 1)) * 6 / 7).rounded(.down)))
+        let cell = min(maxCell, max(1, (height / CGFloat(max(rows, 1)) * 6 / 7 + 1e-9).rounded(.down)))
         let gap = max(1, (cell / 6).rounded())
         return max(1, Int(((width + gap) / (cell + gap)).rounded(.down)))
     }
@@ -189,16 +189,16 @@ struct HeatmapView: View {
         let large = ctx.sizeClass == .large
         let rows = 7
         let maxCell: CGFloat = large ? 16 : 12
-        let gridH = CGFloat(rows) * maxCell * 7 / 6
+        let gridH = CGFloat(rows) * (maxCell + max(1, (maxCell / 6).rounded()))
         let cols = HeatmapModel.columns(width: w, height: gridH, rows: rows, maxCell: maxCell)
         let grid = m.grid(columns: cols, rows: rows)
         return VStack(alignment: .leading, spacing: DS.space(3)) {
-            HStack(alignment: .firstTextBaseline, spacing: DS.space(6)) {
+            HStack(alignment: .firstTextBaseline, spacing: large ? DS.space(6) : DS.space(4)) {
                 stat("Busy now", "\(m.busyNow)", accent: m.waiting > 0 ? "\(m.waiting) need you" : nil)
                 stat("Droid-hours", m.droidHours(grid))
                 stat("Peak busy", HeatmapLayout.droidHours(grid.maxValue))
                 Spacer(minLength: 0)
-                legend
+                if large { legend }
             }
             VStack(alignment: .leading, spacing: DS.space(1)) {
                 let g = HeatmapGeometry.fit(rows: rows, cols: cols, in: CGSize(width: w, height: gridH), maxCell: maxCell)
@@ -206,8 +206,12 @@ struct HeatmapView: View {
                     .frame(width: g.width, height: g.height)
                 axis(grid).frame(width: g.width)
             }
-            Text(hoverText(m, grid) ?? "Each cell is \(HeatmapModel.binLabel(grid.binSeconds).lowercased()) · time runs down, then right")
-                .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+            HStack(spacing: DS.space(2)) {
+                Text(hoverText(m, grid) ?? "Each cell is \(HeatmapModel.binLabel(grid.binSeconds).lowercased()) · time runs down, then right")
+                    .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+                if !large { legend }
+            }
             Rectangle().fill(DS.line).frame(height: DS.Stroke.line)
             lanes(m, grid: grid, compactRows: false)
         }
@@ -235,11 +239,11 @@ struct HeatmapView: View {
 
     private func stat(_ label: String, _ value: String, accent: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).dsLabel(DS.Palette.dark.text3)
+            Text(label).dsLabel(DS.Palette.dark.text3).lineLimit(1).fixedSize()
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(value).font(DS.Typeface.headline).monospacedDigit().foregroundStyle(DS.text)
                 if let accent {
-                    Text(accent).font(DS.Typeface.micro).foregroundStyle(DS.accent)
+                    Text(accent).font(DS.Typeface.micro).foregroundStyle(DS.accent).lineLimit(1).fixedSize()
                 }
             }
         }
