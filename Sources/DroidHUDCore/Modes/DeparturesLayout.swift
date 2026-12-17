@@ -366,14 +366,14 @@ public final class SplitFlapMemory: @unchecked Sendable {
 
     public init() {}
 
-    /// Records `text` for `key`. A new key flips in from blanks, like a board powering up.
-    /// With `animate` false the cell jumps straight to the text.
+    /// Records `text` for `key`. Only a change flips; a new key shows its text at once, so the board
+    /// opens settled (and static renders are legible). With `animate` false the cell jumps straight to the text.
     public func set(_ key: String, _ text: String, now: Date, animate: Bool = true) {
         lock.lock(); defer { lock.unlock() }
         let to = Array(text)
         if let old = cells[key], old.to == to { return }
-        guard animate else { cells[key] = Cell(from: to, to: to, changedAt: now); return }
-        let from = cells[key].map { shown($0, now: now) } ?? Array(repeating: " ", count: to.count)
+        guard animate, let old = cells[key] else { cells[key] = Cell(from: to, to: to, changedAt: now); return }
+        let from = shown(old, now: now)
         cells[key] = Cell(from: from, to: to, changedAt: now)
         let end = now.addingTimeInterval(SplitFlap.duration(from: String(from), to: text))
         if end > busyUntil { busyUntil = end }

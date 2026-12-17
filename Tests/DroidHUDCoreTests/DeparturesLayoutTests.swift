@@ -208,10 +208,8 @@ final class DeparturesLayoutTests: XCTestCase {
         let m = SplitFlapMemory()
         let t = now
         m.set("k", "AB", now: t)
-        XCTAssertTrue(m.isBusy(at: t))
-        XCTAssertEqual(m.glyphs("k", now: t).map(\.current), [" ", " "], "new cells power up from blank")
-        XCTAssertEqual(m.glyphs("k", now: t.addingTimeInterval(5)).map(\.current), ["A", "B"])
-        XCTAssertFalse(m.isBusy(at: t.addingTimeInterval(5)))
+        XCTAssertFalse(m.isBusy(at: t))
+        XCTAssertEqual(m.glyphs("k", now: t).map(\.current), ["A", "B"], "a new cell opens settled; only changes flip")
 
         // Same text again is a no-op.
         m.set("k", "AB", now: t.addingTimeInterval(6))
