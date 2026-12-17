@@ -117,7 +117,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(w.dataAt, now.addingTimeInterval(-5))
         XCTAssertEqual(w.headline, "3 need you")
         XCTAssertEqual(w.connectionLabel, nil)
-        XCTAssertEqual(w.theme.id, "midnight")
+        XCTAssertEqual(w.theme, .defaultTheme)
     }
 
     func testOlderFilesWithoutNewerFieldsStillDecode() throws {
@@ -129,7 +129,7 @@ final class WidgetSnapshotTests: XCTestCase {
         json.removeValue(forKey: "themeId")
         let old = try XCTUnwrap(WidgetSnapshotStore.decode(JSONSerialization.data(withJSONObject: json)))
         XCTAssertNil(old.themeId)
-        XCTAssertEqual(old.theme, .midnight)
+        XCTAssertEqual(old.theme, .defaultTheme, "widgets match the app's default until the app writes a theme")
     }
 
     func testCapsDroidsAndMapsConnection() {

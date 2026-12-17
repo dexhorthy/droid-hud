@@ -56,7 +56,7 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         self.themeId = themeId
     }
 
-    public var theme: HUDTheme { HUDTheme.named(themeId ?? HUDTheme.midnight.id) }
+    public var theme: HUDTheme { themeId.map(HUDTheme.named) ?? .defaultTheme }
 
     /// What a widget shows before the app has ever run.
     public static func placeholder(now: Date = Date()) -> WidgetSnapshot {
