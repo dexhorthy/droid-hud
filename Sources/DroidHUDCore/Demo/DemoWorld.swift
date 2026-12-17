@@ -107,7 +107,12 @@ public final class DemoWorld: @unchecked Sendable {
         }
         // Start with one permission prompt and one question so the HUD has something to show.
         if let id = order.first(where: { sessions[$0]?.title == "Ledger migration" }) { requestPermission(id) }
-        if let id = order.first(where: { sessions[$0]?.title == "Migrate auth middleware to edge runtime" }) { askQuestion(id) }
+        if let id = order.first(where: { sessions[$0]?.title == "Migrate auth middleware to edge runtime" }) {
+            askQuestion(id)
+            // Left unanswered for a while, so the waiting chip and the reminder have something to show.
+            sessions[id]?.attention?.since = now - 18 * 60_000
+            sessions[id]?.updatedAt = now - 18 * 60_000
+        }
 
         automations = [
             Automation(id: "a-nightly", name: "Nightly dependency bumps", status: "active", triggerType: "schedule", schedule: "0 3 * * *",

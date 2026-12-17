@@ -208,6 +208,7 @@ ICON_PATHS = {
     "masks": '<path d="M2.5 3.5c2-1 4.5-1 6 0v4a3 3 0 01-6 0z"/><path d="M7.5 6.5c2-1 4.5-1 6 0v4a3 3 0 01-6 0z" fill="currentColor" fill-opacity=".35"/>',
     "radiowaves": '<circle cx="8" cy="8" r="1.3" fill="currentColor"/><path d="M5.2 5.2a4 4 0 000 5.6M10.8 5.2a4 4 0 010 5.6M3.2 3.2a6.8 6.8 0 000 9.6M12.8 3.2a6.8 6.8 0 010 9.6"/>',
     "terminal": '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6l2 2-2 2M8 10.5h3.5"/>',
+    "bell": '<path d="M4 11V7a4 4 0 018 0v4l1.2 1.5H2.8zM6.5 13.5a1.5 1.5 0 003 0"/>',
     "pr": '<circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="12.5" r="1.6"/><path d="M4 5.1v5.8M12 10.9V6.5a2 2 0 00-2-2H7.5M9 3l-1.5 1.5L9 6"/>',
     "bubbles": '<path d="M2 3.5h8v5H5.5L3 10.5V8.5H2z"/><path d="M11.5 6H14v5h-1v1.8L10.8 11H7.5V10"/>',
     "hourglass": '<path d="M4 2h8M4 14h8M5 2c0 3 3 4 3 6s-3 3-3 6M11 2c0 3-3 4-3 6s3 3 3 6"/>',
@@ -492,6 +493,10 @@ def session_card(t, s, hover=False, replying=False, reply_text="", selected=Fals
         if s.get("elicitations"):
             parts.append(elicitation(t, s, s["elicitations"][0]))
     chips = []
+    since = (s.get("attention") or {}).get("since")
+    waited = NOW - (since / 1000 if since else s["_updated"]) if needs else 0
+    if waited >= 60:
+        chips.append(chip(t, "waiting " + short_age(waited), "bell", t["needsInput"]))
     for pr in s.get("pullRequests", [])[:2]:
         chips.append(chip(t, "PR #" + pr.rstrip("/").split("/")[-1], "pr", t["accent"]))
     if s.get("messageCount", 0) > 0:
@@ -880,7 +885,7 @@ def run_chart(t, w, h):
 
 def build_dashboard():
     t = THEMES["midnight"]
-    WW, WH = 1280, 1560
+    WW, WH = 1280, 1800
     M = 40
     W, H = WW + 2 * M, WH + 2 * M + 20
     side_w = 220
@@ -934,11 +939,27 @@ def build_dashboard():
     row2 = (f'<div style="display:flex;gap:16px;align-items:flex-start">'
             f'{dash_card(t, "Top spenders", bar_rows(t, spenders, t["needsInput"], 160, 64, credits), "flex:1")}'
             f'{dash_card(t, "Credits by repo", bar_rows(t, by_repo, t["accent"], 160, 64, credits), "flex:1")}</div>')
+    # Mirrors HUDSnapshot.pullRequestLinks: newest session first, each PR once.
+    seen, pr_rows = set(), []
+    for s in sorted(SESSIONS, key=lambda s: -s["_updated"]):
+        for url in s.get("pullRequests", []):
+            if url in seen:
+                continue
+            seen.add(url)
+            p = url.rstrip("/").split("/")
+            label = f"{p[-4]}/{p[-3]}#{p[-1]}" if len(p) >= 4 and p[-2] == "pull" else "PR #" + p[-1]
+            pr_rows.append(
+                f'<div class="row" style="gap:8px;align-items:center;font-size:11px">'
+                f'<span style="width:6px;height:6px;border-radius:3px;background:{state_color(t, s["state"])}"></span>'
+                f'<span style="width:180px;color:{t["accent"]};white-space:nowrap;overflow:hidden">{esc(label)}</span>'
+                f'<span style="flex:1;color:{t["text"]};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{esc(s["title"])}</span>'
+                f'<span style="font-size:10px;color:{t["secondaryText"]}">{relative(s["_updated"])}</span></div>')
+    prs_card = dash_card(t, "Pull requests", f'<div style="display:flex;flex-direction:column;gap:6px">{"".join(pr_rows[:8])}</div>')
     runs = dash_card(t, f'Automation runs, last {rs["windowDays"]} days', run_chart(t, inner_w - 28, 140))
     waiting = dash_card(t, "Waiting on you",
                         f'<div style="display:flex;flex-direction:column;gap:8px">{"".join(session_card(t, s) for s in needs_list)}</div>')
     detail = (f'<div style="padding:20px;display:flex;flex-direction:column;gap:16px;font-family:{ROUNDED_FONT};color:{t["text"]}">'
-              f'{tiles_html}{chart}{row1}{row2}{runs}{waiting}</div>')
+              f'{tiles_html}{chart}{row1}{row2}{prs_card}{runs}{waiting}</div>')
 
     # Sidebar
     badges = {"Needs You": count("needsInput"), "All Droids": count("running"),
