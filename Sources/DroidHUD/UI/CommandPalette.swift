@@ -81,8 +81,8 @@ struct CommandPaletteView: View {
             Item(id: "cmd.dashboard", title: "Open Dashboard", subtitle: nil, icon: "gauge.with.dots.needle.67percent", state: nil) { app?.showDashboard() },
             Item(id: "cmd.next", title: "Jump to next droid that needs me", subtitle: "⌥⌘J", icon: "hand.raised", state: nil) { app?.jumpToNextNeedingSession() },
             Item(id: "cmd.refresh", title: "Refresh now", subtitle: nil, icon: "arrow.clockwise", state: nil) { store.refresh() },
-            Item(id: "cmd.mode", title: "Toggle compact HUD", subtitle: nil, icon: "rectangle.compress.vertical", state: nil) {
-                store.settings.hudMode = store.settings.hudMode == .compact ? .expanded : .compact
+            Item(id: "cmd.mode", title: "Next HUD view", subtitle: "⌘]", icon: "rectangle.on.rectangle.angled", state: nil) {
+                store.stepMode(by: 1)
             },
             Item(id: "cmd.click", title: store.settings.clickThrough ? "Disable click-through" : "Enable click-through", subtitle: nil, icon: "cursorarrow.rays", state: nil) {
                 store.settings.clickThrough.toggle()

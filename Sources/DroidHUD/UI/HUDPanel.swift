@@ -23,7 +23,8 @@ final class HUDPanel: NSPanel {
         isOpaque = false
         hasShadow = true
         isReleasedWhenClosed = false
-        minSize = NSSize(width: 260, height: 120)
+        // Small enough for a one-line strip (900x60) or a narrow column.
+        minSize = NSSize(width: 160, height: 44)
         animationBehavior = .utilityWindow
     }
 
@@ -53,6 +54,13 @@ final class HUDPanelController {
             .map { ($0.clickThrough, $0.hudOnAllSpaces, $0.hudOpacity) }
             .removeDuplicates { $0 == $1 }
             .sink { [weak self] _ in self?.applySettings() }
+            .store(in: &cancellables)
+        // dropFirst: at launch the autosaved frame wins over the stored preset.
+        store.$settings
+            .map(\.hudSizePreset)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] preset in self?.apply(preset: preset) }
             .store(in: &cancellables)
     }
 
@@ -106,7 +114,33 @@ final class HUDPanelController {
             snap(to: store.settings.hudCorner)
         }
         panel.setFrameAutosaveName(Self.frameName)
+        NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification, object: panel)
+            .sink { [weak self] _ in
+                guard let self, self.store.settings.hudSizePreset != .free else { return }
+                self.store.settings.hudSizePreset = .free
+            }
+            .store(in: &cancellables)
         return panel
+    }
+
+    /// Resizes the panel to a size preset, keeping the edges nearest its snap corner where they are.
+    private func apply(preset: HUDSizePreset) {
+        guard let panel, let s = preset.size else { return }
+        let old = panel.frame
+        let size = NSSize(width: s.width, height: s.height)
+        let corner = store.settings.hudCorner
+        let keepRight = corner == .topRight || corner == .bottomRight
+        let keepTop = corner == .topRight || corner == .topLeft
+        var frame = NSRect(x: keepRight ? old.maxX - size.width : old.minX,
+                           y: keepTop ? old.maxY - size.height : old.minY,
+                           width: size.width, height: size.height)
+        if let vf = (panel.screen ?? NSScreen.main)?.visibleFrame {
+            frame.size.width = min(frame.width, vf.width)
+            frame.size.height = min(frame.height, vf.height)
+            frame.origin.x = min(max(frame.minX, vf.minX), vf.maxX - frame.width)
+            frame.origin.y = min(max(frame.minY, vf.minY), vf.maxY - frame.height)
+        }
+        panel.setFrame(frame, display: true, animate: panel.isVisible)
     }
 
     private func applySettings() {

@@ -1,6 +1,14 @@
 // swift-tools-version:5.10
 import PackageDescription
 
+// View modes and the design tokens are SwiftUI-only and carry no `#if os(macOS)` guards, so
+// other platforms (the Linux CI job) leave them out of the app target's stub build.
+#if os(macOS)
+let macOnlyAppSources: [String] = []
+#else
+let macOnlyAppSources = ["UI/Modes", "UI/Theme/DS.swift"]
+#endif
+
 let package = Package(
     name: "DroidHUD",
     platforms: [.macOS(.v14)],
@@ -17,7 +25,7 @@ let package = Package(
         .executableTarget(
             name: "DroidHUD",
             dependencies: ["DroidHUDCore"],
-            exclude: ["Resources"]
+            exclude: ["Resources"] + macOnlyAppSources
         ),
         // WidgetKit extension; scripts/bundle-app.sh wraps it in Contents/PlugIns/DroidHUDWidgets.appex.
         .executableTarget(
