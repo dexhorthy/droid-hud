@@ -3,15 +3,7 @@ import Foundation
 import CoreGraphics
 #endif
 
-/// Pure maths for the Overworld view.
-///
-/// What the map means:
-/// - Each workstream is a region: one band across the map, taller when it holds more droids.
-/// - Each region has one road. A droid's distance along the road is how long it has been on the job
-///   (from `startedAt` to now, or to its last activity once it stopped), on a log scale from one minute to two days.
-/// - Colour is state: working green, idle grey, error red, and orange only for droids that need you.
-/// - Finished droids leave the road and are counted at the keep at the road's end.
-/// - Motion: a droid steps to its new place when the data changes. Nothing loops.
+/// Pure maths for the Overworld view. The mapping itself is written in `OverworldMode.swift`.
 public enum OverworldLayout {
     /// Region for droids with no workstream.
     public static let unassignedName = "Unassigned"
@@ -20,6 +12,8 @@ public enum OverworldLayout {
     public static let roadEnd: TimeInterval = 2 * 86_400
     /// Marks along every road, with the label printed once under the map.
     public static let milestones: [(seconds: TimeInterval, label: String)] = [(600, "10m"), (3_600, "1h"), (6 * 3_600, "6h"), (86_400, "1d")]
+    /// At most this many figures stand at one spot; more than this become a party.
+    public static let maxStack = 3
 
     // MARK: Regions
 
@@ -28,8 +22,6 @@ public enum OverworldLayout {
         public let droids: [ModeDroid]
         public var isUnassigned: Bool { name == OverworldLayout.unassignedName }
         public func count(_ s: ModeStatus) -> Int { droids.filter { $0.status == s }.count }
-        /// Droids on the road: everyone but the finished ones.
-        public var travellers: [ModeDroid] { droids.filter { $0.status != .done } }
     }
 
     /// Regions by workstream: the ones that need you first, then errors, then size, then name.
@@ -48,44 +40,42 @@ public enum OverworldLayout {
 
     // MARK: Bands
 
-    /// Band heights for the regions, top to bottom, and how many fit. Every shown band gets `minBand`;
+    /// Band heights for the regions, top to bottom, as many as fit. Band i gets at least `mins[i]` (or `minBand`);
     /// the rest of the height goes to bands in proportion to their droid count, up to each band's cap
     /// (`caps[i]`, what its road needs), so leftover height stays empty below the map instead of padding bands.
-    public static func bands(_ regions: [Region], height: CGFloat, minBand: CGFloat, caps: [CGFloat], gap: CGFloat) -> [CGFloat] {
-        guard !regions.isEmpty, height >= minBand else { return [] }
-        let shown = min(regions.count, Int((height + gap) / (minBand + gap)))
+    public static func bands(_ regions: [Region], height: CGFloat, minBand: CGFloat, mins: [CGFloat] = [], caps: [CGFloat],
+                             gap: CGFloat) -> [CGFloat] {
+        let floor = { (i: Int) in max(minBand, i < mins.count ? mins[i] : minBand) }
+        var shown = 0, used: CGFloat = 0
+        while shown < regions.count {
+            let next = used + (shown > 0 ? gap : 0) + floor(shown)
+            if next > height + 0.01 { break }
+            used = next; shown += 1
+        }
         guard shown > 0 else { return [] }
-        let list = regions.prefix(shown)
-        var spare = height - CGFloat(shown) * minBand - CGFloat(shown - 1) * gap
-        var heights = Array(repeating: minBand, count: shown)
+        let list = Array(regions.prefix(shown))
+        var spare = height - used
+        var heights = (0..<shown).map(floor)
+        let limits = (0..<shown).map { max(floor($0), $0 < caps.count ? caps[$0] : 0) }
+        let cap = { (i: Int) in limits[i] }
         // Hand out the spare height by weight, re-spreading what a capped band could not take.
-        let cap = { (i: Int) in max(minBand, i < caps.count ? caps[i] : minBand) }
-        var open = Set((0..<shown).filter { cap($0) > minBand })
+        var open = Set((0..<shown).filter { cap($0) > heights[$0] })
         while spare > 0.5, !open.isEmpty {
-            let weight = open.reduce(0) { $0 + max(1, list[list.startIndex + $1].droids.count) }
-            var used: CGFloat = 0
+            let weight = open.reduce(0) { $0 + max(1, list[$1].droids.count) }
+            var given: CGFloat = 0
             for i in open {
-                let share = spare * CGFloat(max(1, list[list.startIndex + i].droids.count)) / CGFloat(weight)
+                let share = spare * CGFloat(max(1, list[i].droids.count)) / CGFloat(weight)
                 let take = min(share, cap(i) - heights[i])
-                heights[i] += take; used += take
+                heights[i] += take; given += take
                 if heights[i] >= cap(i) - 0.01 { open.remove(i) }
             }
-            spare -= used
-            if used < 0.5 { break }
+            spare -= given
+            if given < 0.5 { break }
         }
         return heights
     }
 
     // MARK: The road
-
-    /// How far along the road a droid is, 0...1: its time on the job on a log scale. Nil for finished droids.
-    public static func distance(_ d: ModeDroid, now: Date) -> Double? {
-        guard d.status != .done else { return nil }
-        guard let start = d.startedAt else { return 0 }
-        let stillGoing = d.status == .working || d.status == .waiting
-        let end = stillGoing ? now : min(now, d.lastActivity ?? now)
-        return fraction(seconds: end.timeIntervalSince(start))
-    }
 
     /// Where `seconds` on the job falls along the road, 0...1.
     public static func fraction(seconds: TimeInterval) -> Double {
@@ -93,6 +83,21 @@ public enum OverworldLayout {
         return log(s / roadStart) / log(roadEnd / roadStart)
     }
 
+    /// How far along the road a droid is, 0...1. Working and waiting droids walk it (start to now); an errored
+    /// droid fell where it last did something. Idle and finished droids are off the road (nil).
+    public static func distance(_ d: ModeDroid, now: Date) -> Double? {
+        switch d.status {
+        case .idle, .done: return nil
+        case .working, .waiting:
+            guard let start = d.startedAt else { return 0 }
+            return fraction(seconds: now.timeIntervalSince(start))
+        case .error:
+            guard let start = d.startedAt else { return 0 }
+            return fraction(seconds: min(now, d.lastActivity ?? now).timeIntervalSince(start))
+        }
+    }
+
+    /// A droid standing on the road.
     public struct Figure: Equatable, Sendable {
         public let id: String
         public let status: ModeStatus
@@ -102,50 +107,64 @@ public enum OverworldLayout {
         public let lane: Int
     }
 
-    /// Droids that found no free lane, counted as "+n" above the stack they would have joined.
-    public struct Crowd: Equatable, Sendable {
+    /// More than `maxStack` droids at one spot, drawn as one party with the total.
+    public struct Party: Equatable, Sendable {
+        public let ids: [String]
         public let along: Double
-        public let count: Int
-        public let statuses: [ModeStatus]
+        public let needsYou: Bool
+        public var count: Int { ids.count }
+    }
+
+    /// An errored droid: a ruin on the road where it fell.
+    public struct Ruin: Equatable, Sendable {
+        public let id: String
+        public let along: Double
     }
 
     public struct Road: Equatable, Sendable {
         public var figures: [Figure] = []
-        public var crowds: [Crowd] = []
+        public var parties: [Party] = []
+        public var ruins: [Ruin] = []
+        public var idle = 0
+        public var done = 0
         /// Lanes in use, for sizing the band.
-        public var lanesUsed: Int { (figures.map(\.lane).max() ?? -1) + 1 }
+        public var lanesUsed: Int { max(parties.isEmpty && ruins.isEmpty ? 0 : 1, (figures.map(\.lane).max() ?? -1) + 1) }
     }
 
-    /// Lanes a band needs at most; more droids on one stretch become a "+n" crowd.
-    public static let maxLanes = 3
-
-    /// Figures for a region's travellers. A figure takes the lowest lane where it does not touch another
-    /// (`minGap` of road length apart); when every lane is taken it joins a "+n" crowd at that spot.
-    /// Droids that need you go first so they are always drawn.
-    public static func road(_ region: Region, now: Date, roadLength: CGFloat, lanes: Int, minGap: CGFloat) -> Road {
-        let lanes = max(1, lanes)
-        let items = region.travellers.compactMap { d in distance(d, now: now).map { (d, $0) } }
-            .sorted { a, b in
-                if (a.0.status == .waiting) != (b.0.status == .waiting) { return a.0.status == .waiting }
-                return a.1 != b.1 ? a.1 < b.1 : a.0.id < b.0.id
-            }
-        var placed: [[CGFloat]] = Array(repeating: [], count: lanes)
+    /// A region's road. Walkers within `minGap` of road length of the first walker of a spot share it: up to
+    /// `maxStack` of them stack in lanes (needs-you lowest), more become one party.
+    public static func road(_ region: Region, now: Date, roadLength: CGFloat, minGap: CGFloat) -> Road {
         var out = Road()
-        var crowds: [(x: CGFloat, along: Double, statuses: [ModeStatus])] = []
-        for (d, f) in items {
-            let x = CGFloat(f) * roadLength
-            if let lane = (0..<lanes).first(where: { l in placed[l].allSatisfy { abs($0 - x) >= minGap } }) {
-                placed[lane].append(x)
-                out.figures.append(Figure(id: d.id, status: d.status, along: f, lane: lane))
-            } else if let i = crowds.firstIndex(where: { abs($0.x - x) < minGap }) {
-                crowds[i].statuses.append(d.status)
+        out.idle = region.count(.idle)
+        out.done = region.count(.done)
+        out.ruins = region.droids.filter { $0.status == .error }
+            .compactMap { d in distance(d, now: now).map { Ruin(id: d.id, along: $0) } }
+            .sorted { $0.along < $1.along }
+        var walkers: [(ModeDroid, Double)] = []
+        for d in region.droids where d.status == .working || d.status == .waiting {
+            if let a = distance(d, now: now) { walkers.append((d, a)) }
+        }
+        walkers.sort { a, b in a.1 != b.1 ? a.1 < b.1 : a.0.id < b.0.id }
+        var spots: [[(ModeDroid, Double)]] = []
+        for w in walkers {
+            if let first = spots.last?.first, CGFloat(w.1 - first.1) * roadLength < minGap {
+                spots[spots.count - 1].append(w)
             } else {
-                // Sit the crowd on the top-lane figure it overflows from.
-                let top = placed[lanes - 1].min { abs($0 - x) < abs($1 - x) } ?? x
-                crowds.append((top, Double(top / max(roadLength, 1)), [d.status]))
+                spots.append([w])
             }
         }
-        out.crowds = crowds.map { Crowd(along: $0.along, count: $0.statuses.count, statuses: $0.statuses) }
+        for spot in spots {
+            if spot.count > maxStack {
+                let mid = spot.map(\.1).reduce(0, +) / Double(spot.count)
+                out.parties.append(Party(ids: spot.map(\.0.id), along: mid, needsYou: spot.contains { $0.0.status == .waiting }))
+            } else {
+                let rank = { (w: (ModeDroid, Double)) -> Int in w.0.status == .waiting ? 0 : 1 }
+                let ordered = spot.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : a.1 < b.1 }
+                for (lane, w) in ordered.enumerated() {
+                    out.figures.append(Figure(id: w.0.id, status: w.0.status, along: w.1, lane: lane))
+                }
+            }
+        }
         return out
     }
 
@@ -158,6 +177,9 @@ public enum OverworldLayout {
         }
         return nil
     }
+
+    /// Keep height in steps: one per five finished droids, one to three. Zero draws no keep.
+    public static func keepSteps(done: Int) -> Int { done <= 0 ? 0 : min(3, 1 + (done - 1) / 5) }
 
     // MARK: Titles
 

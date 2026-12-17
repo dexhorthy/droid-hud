@@ -1,17 +1,19 @@
 import DroidHUDCore
 import SwiftUI
 
-// Overworld: each workstream is a region crossed by one road.
-// - Position: a droid's distance along its region's road is how long it has been on the job (log scale,
-//   one minute at the left to two days at the right; milestones 10m, 1h, 6h, 1d are labelled once under the map).
-//   Lanes above the road only keep figures from covering each other.
-// - Size: a band grows with its droid count, up to the lanes its road needs; more than three droids on one
-//   stretch of road collapse into a "+n" there.
-// - Colour: working green, idle grey, error red. Orange only for droids that need you, plus the beacon
-//   bar on that region's edge and its "n need you" count.
-// - Finished droids leave the road and are counted at the keep at its right end.
-// - Text: the region name in full, and one caption naming the droid that matters most there (needs you,
-//   then error, then latest activity) or the one under the pointer.
+// Overworld: each workstream is a region with one road. Landmarks appear only where someone is.
+// - Road: working droids and droids that need you walk it. x is time on the job (start to now), log scale from
+//   one minute at the left to two days at the right; milestones 10m, 1h, 6h, 1d are marked on every road and
+//   labelled once under the map. Up to three droids at one spot stack; more become one party with the total.
+// - Signpost: a droid that needs you stands at a lit signpost at its spot. Its region gets an orange beacon bar
+//   on the left edge and an "n need you" count. Orange means needs-you and nothing else.
+// - Ruin: a droid that hit an error is a red ruin where it fell (start to its last activity).
+// - Inn: idle droids sit at the inn just before the road's end, drawn with their count only when there are some.
+// - Keep: finished droids are counted at the keep at the road's end, drawn only when there are some; it gains a
+//   step per five finished droids, up to three.
+// - Size: a band grows with its droid count, up to what its road needs.
+// - Text: the full region name, and one caption naming the droid that matters most (needs you, then error,
+//   then latest activity) or the droid or party under the pointer.
 // - Motion: a figure steps to its new place when the data changes. Nothing loops.
 
 enum OverworldMode {
@@ -28,24 +30,25 @@ private func owColour(_ s: ModeStatus, _ pal: DS.Palette) -> Color { s == .waiti
 
 /// Geometry shared by every band so roads and the milestone row line up.
 private struct OWMetrics {
-    /// Figure scale: the large window draws bigger people rather than more empty road.
-    var k: CGFloat = 1
+    /// Figure and landmark scale.
+    var k: CGFloat
     let inset: CGFloat = 12
-    let header: CGFloat = 20
-    let caption: CGFloat = 18
+    let header: CGFloat = 22
+    let caption: CGFloat = 19
     var laneH: CGFloat { 11 * k }
-    let keepW: CGFloat = 34
     var figureGap: CGFloat { 9 * k }
+    /// Room after the road for the inn and the keep.
+    var endZone: CGFloat { 62 * k }
     var minBand: CGFloat { band(caption: false, lanes: 1) }
-    func band(caption: Bool, lanes: Int) -> CGFloat { header + (caption ? self.caption : 0) + CGFloat(lanes) * laneH + 12 }
-    func roadX(width: CGFloat) -> (start: CGFloat, end: CGFloat) { (inset + 4, width - inset - keepW) }
+    func band(caption: Bool, lanes: Int) -> CGFloat { header + (caption ? self.caption : 0) + CGFloat(max(1, lanes)) * laneH + 8 }
+    func roadX(width: CGFloat) -> (start: CGFloat, end: CGFloat) { (inset + 4, width - inset - endZone) }
 }
 
 struct OverworldView: View {
     @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
-    private var m: OWMetrics { OWMetrics(k: ctx.sizeClass == .large ? 1.5 : 1) }
+    private var m: OWMetrics { OWMetrics(k: ctx.sizeClass == .large ? 1.6 : 1.3) }
 
     var body: some View {
         let regions = OW.regions(ctx.droids)
@@ -67,21 +70,20 @@ struct OverworldView: View {
     }
 
     private func map(_ regions: [OW.Region]) -> some View {
-        let axis: CGFloat = 16, footer: CGFloat = 18, gap: CGFloat = 0
-        let top: CGFloat = 4
+        let axis: CGFloat = 16, footer: CGFloat = 18, gap: CGFloat = 0, top: CGFloat = 4
         let avail = ctx.size.height - top - axis
         let road = m.roadX(width: ctx.size.width)
         let caps = regions.map { r in
-            let lanes = OW.road(r, now: ctx.now, roadLength: road.end - road.start, lanes: OW.maxLanes, minGap: m.figureGap).lanesUsed
-            return m.band(caption: true, lanes: max(1, lanes))
+            m.band(caption: true, lanes: OW.road(r, now: ctx.now, roadLength: road.end - road.start, minGap: m.figureGap).lanesUsed)
         }
-        // Prefer every band with a caption; drop captions before dropping regions.
-        var heights = OW.bands(regions, height: avail, minBand: m.band(caption: true, lanes: 1), caps: caps, gap: gap)
+        // Prefer every band with a caption. When they don't all fit, captions go first from calm regions; a region
+        // with someone waiting or an error keeps its caption, since it names that droid.
+        let withCaption = m.band(caption: true, lanes: 1)
+        let mins = regions.map { $0.count(.waiting) + $0.count(.error) > 0 ? withCaption : m.minBand }
+        var heights = OW.bands(regions, height: avail, minBand: withCaption, caps: caps, gap: gap)
+        if heights.count < regions.count { heights = OW.bands(regions, height: avail, minBand: m.minBand, mins: mins, caps: caps, gap: gap) }
         if heights.count < regions.count {
-            heights = OW.bands(regions, height: avail, minBand: m.minBand, caps: caps, gap: gap)
-        }
-        if heights.count < regions.count {
-            heights = OW.bands(regions, height: avail - footer, minBand: m.minBand, caps: caps, gap: gap)
+            heights = OW.bands(regions, height: avail - footer, minBand: m.minBand, mins: mins, caps: caps, gap: gap)
         }
         let shown = Array(regions.prefix(heights.count))
         return VStack(alignment: .leading, spacing: gap) {
@@ -107,15 +109,15 @@ struct OverworldView: View {
                 Text(ms.label).font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize()
                     .position(x: road.start + CGFloat(OW.fraction(seconds: ms.seconds)) * (road.end - road.start), y: 7)
             }
-            Text("on the job").font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize()
-                .position(x: road.start + 28, y: 7)
-                .opacity(ctx.size.width > 360 ? 1 : 0)
+            if ctx.size.width > 360 {
+                Text("on the job").font(pal.mono(10)).foregroundStyle(pal.faint).fixedSize().position(x: road.start + 28, y: 7)
+            }
         }
         .frame(width: ctx.size.width, height: 16)
     }
 }
 
-/// "+3 regions · 2 need you" under a map that could not show every region.
+/// "+3 more regions · 2 need you" under a map that could not show every region.
 struct OverworldOverflow: View {
     @Environment(\.modePalette) private var pal
     let hidden: [OverworldLayout.Region]
@@ -139,69 +141,83 @@ private struct OverworldBand: View {
     let metrics: OWMetrics
     @Binding var hovered: String?
 
+    /// Something on the road that can be pointed at: a figure, a party or a ruin.
+    private struct Target { let key: String; let ids: [String]; let at: CGPoint }
+
     var body: some View {
         GeometryReader { geo in
             let m = metrics
             let w = geo.size.width, h = geo.size.height
-            let showCaption = h >= m.minBand + m.caption
+            let showCaption = h >= m.band(caption: true, lanes: 1) - 0.5
             let roadTop = m.header + (showCaption ? m.caption : 0)
-            let roadY = h - 7
-            let lanes = min(OW.maxLanes, max(1, Int((roadY - roadTop) / m.laneH)))
+            let roadY = h - 6
             let road = m.roadX(width: w)
             let length = road.end - road.start
-            let plan = OW.road(region, now: ctx.now, roadLength: length, lanes: lanes, minGap: m.figureGap)
-            let figures = plan.figures
-            let point = { (f: OW.Figure) in CGPoint(x: road.start + CGFloat(f.along) * length, y: roadY - 4 * m.k - CGFloat(f.lane) * m.laneH) }
+            let plan = OW.road(region, now: ctx.now, roadLength: length, minGap: m.figureGap)
+            let x = { (a: Double) in road.start + CGFloat(a) * length }
+            let foot = roadY - 1
+            let figureAt = { (f: OW.Figure) in CGPoint(x: x(f.along), y: foot - 5 * m.k - CGFloat(f.lane) * m.laneH) }
+            let targets: [Target] = plan.figures.map { Target(key: $0.id, ids: [$0.id], at: figureAt($0)) }
+                + plan.parties.map { Target(key: "party:" + $0.ids[0], ids: $0.ids, at: CGPoint(x: x($0.along), y: foot - 5 * m.k)) }
+                + plan.ruins.map { Target(key: $0.id, ids: [$0.id], at: CGPoint(x: x($0.along), y: foot - 3 * m.k)) }
             let waiting = region.count(.waiting)
 
             ZStack(alignment: .topLeading) {
-                if waiting > 0 {
-                    Rectangle().fill(pal.accent).frame(width: 2, height: h)
-                }
+                if waiting > 0 { Rectangle().fill(pal.accent).frame(width: 2, height: h) }
                 header(waiting: waiting).frame(width: w - m.inset * 2, height: m.header).offset(x: m.inset)
-                if showCaption, let d = captionDroid {
-                    caption(d).frame(width: w - m.inset * 2, height: m.caption, alignment: .leading).offset(x: m.inset, y: m.header - 2)
+                if showCaption { caption(plan).frame(width: w - m.inset * 2, height: m.caption, alignment: .leading).offset(x: m.inset, y: m.header - 2) }
+                roadLine(road: road, y: roadY)
+                ForEach(plan.ruins, id: \.id) { r in
+                    OverworldRuin(k: m.k, hovered: hovered == r.id).position(x: x(r.along), y: foot - 3 * m.k)
                 }
-                roadShape(road: road, y: roadY)
-                keep(at: CGPoint(x: road.end + 10, y: roadY))
-                ForEach(figures, id: \.id) { f in
-                    OverworldFigure(status: f.status, hovered: f.id == hovered)
-                        .scaleEffect(m.k)
-                        .position(point(f))
-                        .animation(ctx.reduceMotion ? nil : .easeInOut(duration: 0.9), value: point(f))
+                ForEach(plan.figures.filter { $0.status == .waiting }, id: \.id) { f in
+                    OverworldSignpost(k: m.k).position(x: x(f.along) - 6 * m.k, y: foot - 8 * m.k)
                 }
-                ForEach(Array(plan.crowds.enumerated()), id: \.offset) { _, c in
-                    Text("+\(c.count)").font(pal.mono(10)).monospacedDigit()
-                        .foregroundStyle(c.statuses.contains(.waiting) ? pal.accent : pal.text2).fixedSize()
-                        .position(x: road.start + CGFloat(c.along) * length + 12 * m.k, y: roadY - 4 * m.k - CGFloat(lanes - 1) * m.laneH)
+                ForEach(plan.figures, id: \.id) { f in
+                    OverworldFigure(status: f.status, k: m.k, hovered: f.id == hovered)
+                        .position(figureAt(f))
+                        .animation(ctx.reduceMotion ? nil : .easeInOut(duration: 0.9), value: figureAt(f))
                 }
+                ForEach(plan.parties, id: \.ids) { p in
+                    OverworldParty(party: p, k: m.k, hovered: hovered == "party:" + p.ids[0])
+                        .position(x: x(p.along), y: foot - 5 * m.k)
+                        .animation(ctx.reduceMotion ? nil : .easeInOut(duration: 0.9), value: p.along)
+                }
+                landmarks(plan: plan, from: road.end, foot: foot)
             }
             .frame(width: w, height: h, alignment: .topLeading)
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let p):
-                    hovered = OW.hitTest(figures.map(point), at: p, radius: 7 * m.k).map { figures[$0].id }
-                case .ended:
-                    if let id = hovered, region.droids.contains(where: { $0.id == id }) { hovered = nil }
+                case .active(let p): hovered = OW.hitTest(targets.map(\.at), at: p, radius: 8 * m.k).map { targets[$0].key }
+                case .ended: if let k = hovered, targets.contains(where: { $0.key == k }) { hovered = nil }
                 }
             }
             .gesture(SpatialTapGesture().onEnded { v in
-                if let i = OW.hitTest(figures.map(point), at: v.location, radius: 7 * m.k) { ctx.open(figures[i].id) }
-                else if let d = captionDroid, v.location.y < roadTop { ctx.open(d.id) }
+                if let i = OW.hitTest(targets.map(\.at), at: v.location, radius: 8 * m.k) {
+                    let ids = targets[i].ids
+                    let pick = ids.first { id in region.droids.first { $0.id == id }?.status == .waiting } ?? ids[0]
+                    ctx.open(pick)
+                } else if let d = OW.focus(region), v.location.y < roadTop { ctx.open(d.id) }
             })
-            .help(hoveredDroid.map { "\($0.title) · \($0.status.label)" } ?? region.name)
+            .help(help(targets))
         }
     }
 
-    private var hoveredDroid: ModeDroid? { hovered.flatMap { id in region.droids.first { $0.id == id } } }
-    private var captionDroid: ModeDroid? { hoveredDroid ?? OW.focus(region) }
+    private func droid(_ id: String) -> ModeDroid? { region.droids.first { $0.id == id } }
+
+    private func help(_ targets: [Target]) -> String {
+        guard let key = hovered, let t = targets.first(where: { $0.key == key }) else { return region.name }
+        return t.ids.compactMap(droid).map { "\($0.title) · \($0.status.label)" }.joined(separator: "\n")
+    }
 
     private func header(waiting: Int) -> some View {
         HStack(spacing: DS.space(2)) {
-            Text(region.name).font(pal.sans(13, weight: .medium))
-                .foregroundStyle(region.isUnassigned ? pal.text2 : pal.text)
-                .lineLimit(1).truncationMode(.middle)
+            // The full name at title size when it fits; otherwise body size before anything is cut.
+            ViewThatFits(in: .horizontal) {
+                name(15)
+                name(13)
+            }
             Spacer(minLength: DS.space(2))
             if waiting > 0 {
                 Text("\(waiting) need\(waiting == 1 ? "s" : "") you").font(pal.mono(10)).foregroundStyle(pal.accent).fixedSize()
@@ -211,25 +227,45 @@ private struct OverworldBand: View {
         }
     }
 
-    private func caption(_ d: ModeDroid) -> some View {
+    private func name(_ size: CGFloat) -> some View {
+        Text(region.name).font(pal.sans(size, weight: .medium))
+            .foregroundStyle(region.isUnassigned ? pal.text2 : pal.text)
+            .lineLimit(1).truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func caption(_ plan: OW.Road) -> some View {
         let peers = region.droids.map(\.title)
-        let colour: Color = d.status == .waiting ? pal.accent : d.status == .error ? pal.status(.error) : pal.faint
-        return HStack(spacing: DS.space(2)) {
-            Text(OW.shortTitle(d.title, among: peers)).font(pal.sans(12))
-                .foregroundStyle(d.id == hovered || d.status == .waiting || d.status == .error ? pal.text : pal.text2)
-                .lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 0)
-            Text(stateLine(d)).font(pal.mono(10)).foregroundStyle(colour).fixedSize()
+        if let key = hovered, let ids = plan.parties.first(where: { "party:" + $0.ids[0] == key })?.ids {
+            let members = ids.compactMap(droid)
+            let need = members.filter { $0.status == .waiting }.count
+            HStack(spacing: DS.space(2)) {
+                Text("\(members.count) droids at \(age(members.first?.startedAt))").font(pal.sans(13)).foregroundStyle(pal.text)
+                Spacer(minLength: 0)
+                Text(need > 0 ? "\(need) need\(need == 1 ? "s" : "") you" : "working").font(pal.mono(10))
+                    .foregroundStyle(need > 0 ? pal.accent : pal.faint).fixedSize()
+            }
+        } else if let d = hovered.flatMap(droid) ?? OW.focus(region) {
+            let colour: Color = d.status == .waiting ? pal.accent : d.status == .error ? pal.status(.error) : pal.faint
+            HStack(spacing: DS.space(2)) {
+                Text(OW.shortTitle(d.title, among: peers)).font(pal.sans(13))
+                    .foregroundStyle(d.id == hovered || d.status == .waiting || d.status == .error ? pal.text : pal.text2)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+                Text(stateLine(d)).font(pal.mono(10)).foregroundStyle(colour).fixedSize()
+            }
         }
     }
 
+    private func age(_ since: Date?) -> String { since.map { HUDFormat.shortAge(ctx.now.timeIntervalSince($0)) } ?? "the start" }
+
     private func stateLine(_ d: ModeDroid) -> String {
         let since = d.status == .working || d.status == .waiting ? d.startedAt : d.lastActivity
-        let age = since.map { HUDFormat.shortAge(ctx.now.timeIntervalSince($0)) }
-        return [d.status.label.lowercased(), age].compactMap { $0 }.joined(separator: " · ")
+        return [d.status.label.lowercased(), since.map { HUDFormat.shortAge(ctx.now.timeIntervalSince($0)) }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
-    private func roadShape(road: (start: CGFloat, end: CGFloat), y: CGFloat) -> some View {
+    private func roadLine(road: (start: CGFloat, end: CGFloat), y: CGFloat) -> some View {
         Canvas { g, _ in
             var p = Path()
             p.move(to: CGPoint(x: road.start, y: y)); p.addLine(to: CGPoint(x: road.end, y: y))
@@ -245,59 +281,155 @@ private struct OverworldBand: View {
         .allowsHitTesting(false)
     }
 
-    /// The keep at the road's end: finished droids are counted here.
-    private func keep(at c: CGPoint) -> some View {
-        let done = region.count(.done)
-        let colour = done > 0 ? pal.status(.done) : pal.line
-        return HStack(alignment: .bottom, spacing: 3) {
-            Canvas { g, size in
-                let w = size.width, h = size.height
-                var p = Path()
-                p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: 0, y: 0))
-                p.addLine(to: CGPoint(x: w * 0.25, y: 0)); p.addLine(to: CGPoint(x: w * 0.25, y: 2.5))
-                p.addLine(to: CGPoint(x: w * 0.5, y: 2.5)); p.addLine(to: CGPoint(x: w * 0.5, y: 0))
-                p.addLine(to: CGPoint(x: w * 0.75, y: 0)); p.addLine(to: CGPoint(x: w * 0.75, y: 2.5))
-                p.addLine(to: CGPoint(x: w, y: 2.5)); p.addLine(to: CGPoint(x: w, y: h))
-                g.stroke(p, with: .color(colour), lineWidth: DS.Stroke.line)
+    /// Inn and keep after the road's end, each only when someone is there.
+    private func landmarks(plan: OW.Road, from start: CGFloat, foot: CGFloat) -> some View {
+        let k = metrics.k
+        return HStack(alignment: .bottom, spacing: 4 * k) {
+            if plan.idle > 0 {
+                HStack(alignment: .bottom, spacing: 2) {
+                    OverworldInn(k: k)
+                    Text("\(plan.idle)").font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2).fixedSize()
+                }
+                .help("\(plan.idle) idle at the inn")
             }
-            .frame(width: 10, height: 10)
-            if done > 0 { Text("\(done)").font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2).fixedSize() }
+            if plan.done > 0 {
+                HStack(alignment: .bottom, spacing: 2) {
+                    OverworldKeep(steps: OW.keepSteps(done: plan.done), k: k)
+                    Text("\(plan.done)").font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2).fixedSize()
+                }
+                .help("\(plan.done) finished")
+            }
         }
         .fixedSize()
-        .position(x: c.x + (done > 0 ? 8 : 0), y: c.y - 5)
-        .help(done > 0 ? "\(done) finished" : "")
+        .alignmentGuide(.leading) { _ in 0 }
+        .offset(x: start + 6 * k)
+        .frame(height: foot, alignment: .bottomLeading)
     }
 }
 
-/// One droid on the road: head and body; idle droids sit, errors are a cross.
+// MARK: - Glyphs
+
+/// One droid: head and body. Needs-you is orange.
 private struct OverworldFigure: View {
     @Environment(\.modePalette) private var pal
     let status: ModeStatus
+    let k: CGFloat
     let hovered: Bool
 
     var body: some View {
         let colour = owColour(status, pal)
         ZStack {
-            if status == .error {
-                Canvas { g, s in
-                    var x = Path()
-                    x.move(to: CGPoint(x: 1, y: 1)); x.addLine(to: CGPoint(x: s.width - 1, y: s.height - 1))
-                    x.move(to: CGPoint(x: s.width - 1, y: 1)); x.addLine(to: CGPoint(x: 1, y: s.height - 1))
-                    g.stroke(x, with: .color(colour), lineWidth: DS.Stroke.emphasis)
-                }
-                .frame(width: 7, height: 7)
-            } else {
-                VStack(spacing: 1) {
-                    Circle().fill(colour).frame(width: 4, height: 4)
-                    RoundedRectangle(cornerRadius: 1).fill(colour).frame(width: 5, height: status == .idle ? 3 : 5)
-                }
-                .frame(height: 10, alignment: .bottom)
+            VStack(spacing: k) {
+                Circle().fill(colour).frame(width: 4 * k, height: 4 * k)
+                RoundedRectangle(cornerRadius: k).fill(colour).frame(width: 5 * k, height: 5 * k)
             }
-            if hovered {
-                Circle().strokeBorder(pal.text, lineWidth: DS.Stroke.line).frame(width: 14, height: 14)
-            }
+            if hovered { Circle().strokeBorder(pal.text, lineWidth: DS.Stroke.line).frame(width: 15 * k, height: 15 * k) }
         }
-        .frame(width: 14, height: 14)
+        .frame(width: 15 * k, height: 15 * k)
+    }
+}
+
+/// More than three droids at one spot: three overlapping figures and the total.
+private struct OverworldParty: View {
+    @Environment(\.modePalette) private var pal
+    let party: OverworldLayout.Party
+    let k: CGFloat
+    let hovered: Bool
+
+    var body: some View {
+        let colour = party.needsYou ? pal.accent : pal.status(.working)
+        HStack(alignment: .bottom, spacing: 3 * k) {
+            ZStack(alignment: .bottomLeading) {
+                ForEach(0..<3, id: \.self) { i in
+                    VStack(spacing: k) {
+                        Circle().fill(colour).frame(width: 4 * k, height: 4 * k)
+                        RoundedRectangle(cornerRadius: k).fill(colour).frame(width: 5 * k, height: 5 * k)
+                    }
+                    .overlay(VStack(spacing: k) {
+                        Circle().stroke(pal.bg, lineWidth: 1).frame(width: 4 * k, height: 4 * k)
+                        RoundedRectangle(cornerRadius: k).stroke(pal.bg, lineWidth: 1).frame(width: 5 * k, height: 5 * k)
+                    })
+                    .offset(x: CGFloat(i) * 4 * k)
+                }
+            }
+            .frame(width: 13 * k, height: 10 * k, alignment: .bottomLeading)
+            Text("\(party.count)").font(pal.mono(10)).monospacedDigit().foregroundStyle(party.needsYou ? pal.accent : pal.text2).fixedSize()
+        }
+        .padding(3)
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(pal.text, lineWidth: DS.Stroke.line).opacity(hovered ? 1 : 0))
+        .fixedSize()
+        // Centre the figures, not the count, on the party's spot.
+        .offset(x: 8 * k)
+    }
+}
+
+/// A lit signpost beside a droid that needs you.
+private struct OverworldSignpost: View {
+    @Environment(\.modePalette) private var pal
+    let k: CGFloat
+    var body: some View {
+        Canvas { g, s in
+            var post = Path(); post.move(to: CGPoint(x: s.width / 2, y: 5 * k)); post.addLine(to: CGPoint(x: s.width / 2, y: s.height))
+            g.stroke(post, with: .color(pal.accent), lineWidth: DS.Stroke.line)
+            let board = CGRect(x: 0.5, y: 0.5, width: s.width - 1, height: 5 * k)
+            g.fill(Path(board), with: .color(pal.accent))
+        }
+        .frame(width: 7 * k, height: 16 * k)
+        .allowsHitTesting(false)
+    }
+}
+
+/// A cracked tile where a droid hit an error.
+private struct OverworldRuin: View {
+    @Environment(\.modePalette) private var pal
+    let k: CGFloat
+    let hovered: Bool
+    var body: some View {
+        Canvas { g, s in
+            // Two broken wall stubs, one taller than the other.
+            let c = pal.status(.error), stub = s.width * 0.38
+            g.fill(Path(CGRect(x: 0, y: 0, width: stub, height: s.height)), with: .color(c))
+            g.fill(Path(CGRect(x: s.width - stub, y: s.height * 0.45, width: stub, height: s.height * 0.55)), with: .color(c))
+        }
+        .frame(width: 8 * k, height: 7 * k)
+        .overlay(Circle().strokeBorder(pal.text, lineWidth: DS.Stroke.line).frame(width: 15 * k, height: 15 * k).opacity(hovered ? 1 : 0))
+    }
+}
+
+/// The inn: a house where idle droids rest.
+private struct OverworldInn: View {
+    @Environment(\.modePalette) private var pal
+    let k: CGFloat
+    var body: some View {
+        Canvas { g, s in
+            let wall = CGRect(x: 1, y: s.height * 0.45, width: s.width - 2, height: s.height * 0.55 - 0.5)
+            var roof = Path()
+            roof.move(to: CGPoint(x: 0, y: wall.minY)); roof.addLine(to: CGPoint(x: s.width / 2, y: 0.5)); roof.addLine(to: CGPoint(x: s.width, y: wall.minY))
+            g.stroke(Path(wall), with: .color(pal.text2), lineWidth: DS.Stroke.line)
+            g.stroke(roof, with: .color(pal.text2), lineWidth: DS.Stroke.line)
+            g.stroke(Path(CGRect(x: s.width / 2 - 1.5 * k, y: wall.maxY - 3.5 * k, width: 3 * k, height: 3.5 * k)), with: .color(pal.text2), lineWidth: DS.Stroke.hairline)
+        }
+        .frame(width: 12 * k, height: 11 * k)
+    }
+}
+
+/// The keep: a tower one to three steps tall.
+private struct OverworldKeep: View {
+    @Environment(\.modePalette) private var pal
+    let steps: Int
+    let k: CGFloat
+    var body: some View {
+        let h = (5 + 3 * CGFloat(steps)) * k
+        Canvas { g, s in
+            let w = s.width, h = s.height, notch = 2 * k
+            var p = Path()
+            p.move(to: CGPoint(x: 0.5, y: h)); p.addLine(to: CGPoint(x: 0.5, y: 0.5))
+            p.addLine(to: CGPoint(x: w * 0.3, y: 0.5)); p.addLine(to: CGPoint(x: w * 0.3, y: notch))
+            p.addLine(to: CGPoint(x: w * 0.7, y: notch)); p.addLine(to: CGPoint(x: w * 0.7, y: 0.5))
+            p.addLine(to: CGPoint(x: w - 0.5, y: 0.5)); p.addLine(to: CGPoint(x: w - 0.5, y: h))
+            g.stroke(p, with: .color(pal.status(.done)), lineWidth: DS.Stroke.line)
+        }
+        .frame(width: 9 * k, height: h)
     }
 }
 
@@ -327,7 +459,7 @@ struct OverworldStrip: View {
             ForEach(shown, id: \.name) { r in
                 Button { if let d = OverworldLayout.focus(r) { ctx.open(d.id) } } label: {
                     HStack(spacing: DS.space(2)) {
-                        Text(r.name).font(pal.sans(12)).foregroundStyle(pal.text2).lineLimit(1).fixedSize()
+                        Text(r.name).font(pal.sans(13)).foregroundStyle(pal.text2).lineLimit(1).fixedSize()
                         if r.count(.waiting) > 0 {
                             Text("\(r.count(.waiting)) need\(r.count(.waiting) == 1 ? "s" : "") you").font(pal.mono(10)).foregroundStyle(pal.accent).fixedSize()
                         }

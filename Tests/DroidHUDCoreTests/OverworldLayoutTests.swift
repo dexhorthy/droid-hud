@@ -30,25 +30,46 @@ final class OverworldLayoutTests: XCTestCase {
         // Working and waiting droids are still going: distance runs to now.
         XCTAssertEqual(L.distance(d("w", .working, ago: 3_600, last: 3_000), now: now)!, L.fraction(seconds: 3_600), accuracy: 1e-9)
         XCTAssertEqual(L.distance(d("q", .waiting, ago: 600), now: now)!, L.fraction(seconds: 600), accuracy: 1e-9)
-        // Idle droids stopped at their last activity.
-        XCTAssertEqual(L.distance(d("i", .idle, ago: 7_200, last: 3_600), now: now)!, L.fraction(seconds: 3_600), accuracy: 1e-9)
+        // An error is a ruin where the droid last did something.
+        XCTAssertEqual(L.distance(d("e", .error, ago: 7_200, last: 3_600), now: now)!, L.fraction(seconds: 3_600), accuracy: 1e-9)
+        XCTAssertNil(L.distance(d("i", .idle), now: now), "idle droids are at the inn, not on the road")
         XCTAssertNil(L.distance(d("x", .done), now: now), "finished droids are at the keep, not on the road")
         XCTAssertEqual(L.distance(d("n", .working, ago: nil), now: now), 0, "no start time: at the start of the road")
     }
 
-    func testFiguresTakeLanesThenCrowdAndNeedsYouIsAlwaysDrawn() {
-        let same = (0..<6).map { d("r\($0)", .working, ago: 7_200) } + [d("w", .waiting, ago: 7_200), d("far", .working, ago: 60)]
-        let road = L.road(L.regions(same)[0], now: now, roadLength: 200, lanes: 3, minGap: 9)
-        XCTAssertEqual(road.figures.count, 4, "three lanes at one spot plus the droid far away")
-        XCTAssertEqual(road.figures.first?.id, "w")
-        XCTAssertEqual(road.figures.first?.lane, 0, "needs-you stands on the road")
-        XCTAssertEqual(road.crowds.map(\.count), [4])
-        XCTAssertEqual(road.figures.count + road.crowds.reduce(0) { $0 + $1.count }, same.count)
-        XCTAssertEqual(road.lanesUsed, 3)
-        let spread = L.road(L.regions([d("a", .working, ago: 120), d("b", .working, ago: 50_000)])[0], now: now, roadLength: 200, lanes: 3, minGap: 9)
+    func testOnlyWalkersTakeTheRoadAndLandmarksCountTheRest() {
+        let ds = [d("w", .working), d("q", .waiting), d("e", .error, ago: 7_200, last: 600), d("i1", .idle), d("i2", .idle), d("x", .done)]
+        let road = L.road(L.regions(ds)[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertEqual(Set(road.figures.map(\.id)), ["w", "q"])
+        XCTAssertEqual(road.ruins.map(\.id), ["e"])
+        XCTAssertEqual(road.idle, 2)
+        XCTAssertEqual(road.done, 1)
+        XCTAssertEqual(road.figures.first { $0.id == "q" }?.lane, 0, "needs-you stands on the road itself")
+        let calm = L.road(L.regions([d("i", .idle)])[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertTrue(calm.figures.isEmpty && calm.ruins.isEmpty && calm.parties.isEmpty)
+        XCTAssertEqual(calm.done, 0, "no keep when nothing finished")
+        XCTAssertEqual(calm.lanesUsed, 0)
+    }
+
+    func testMoreThanThreeAtOneSpotBecomeAParty() {
+        let same = (0..<5).map { d("r\($0)", .working, ago: 7_200) } + [d("far", .working, ago: 60)]
+        let road = L.road(L.regions(same)[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertEqual(road.figures.map(\.id), ["far"])
+        XCTAssertEqual(road.parties.map(\.count), [5])
+        XCTAssertFalse(road.parties[0].needsYou)
+        let withQ = L.road(L.regions(same + [d("q", .waiting, ago: 7_200)])[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertEqual(withQ.parties.map(\.count), [6])
+        XCTAssertTrue(withQ.parties[0].needsYou, "a party with someone waiting is orange")
+        let three = L.road(L.regions((0..<3).map { d("t\($0)", .working, ago: 7_200) })[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertTrue(three.parties.isEmpty)
+        XCTAssertEqual(three.figures.map(\.lane).sorted(), [0, 1, 2])
+        XCTAssertEqual(three.lanesUsed, 3)
+        let spread = L.road(L.regions([d("a", .working, ago: 120), d("b", .working, ago: 50_000)])[0], now: now, roadLength: 200, minGap: 9)
         XCTAssertEqual(spread.figures.map(\.lane), [0, 0])
-        XCTAssertTrue(spread.crowds.isEmpty)
-        XCTAssertEqual(L.road(L.regions([d("x", .done)])[0], now: now, roadLength: 200, lanes: 3, minGap: 9).lanesUsed, 0)
+    }
+
+    func testKeepGrowsAStepPerFiveFinished() {
+        XCTAssertEqual([0, 1, 5, 6, 10, 11, 50].map(L.keepSteps(done:)), [0, 1, 1, 2, 2, 3, 3])
     }
 
     func testBandsFitMinimumAndShareSpareByCountUpToTheirCap() {
@@ -64,6 +85,8 @@ final class OverworldLayoutTests: XCTestCase {
         XCTAssertEqual(L.bands(regions, height: 60, minBand: 40, caps: [], gap: 4).count, 1, "only what fits is shown")
         XCTAssertTrue(L.bands(regions, height: 30, minBand: 40, caps: [], gap: 4).isEmpty)
         XCTAssertTrue(L.bands([], height: 300, minBand: 40, caps: [], gap: 4).isEmpty)
+        XCTAssertEqual(L.bands(regions, height: 100, minBand: 40, mins: [60], caps: [], gap: 0), [60, 40], "a band's own minimum")
+        XCTAssertEqual(L.bands(regions, height: 90, minBand: 40, mins: [60], caps: [], gap: 0), [60], "only what fits")
     }
 
     func testFocusPrefersNeedsYouThenErrorThenLatestActivity() {
