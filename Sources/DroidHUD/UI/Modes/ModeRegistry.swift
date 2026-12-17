@@ -15,6 +15,7 @@ enum ModeRegistry {
         InitiativeMode.descriptor,
         IsometricColonyMode.descriptor,
         KanbanMode.descriptor,
+        KitchenMode.descriptor,
         ListMode.descriptor,
         OrbitsMode.descriptor,
         PartyMode.descriptor,
