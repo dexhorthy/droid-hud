@@ -118,6 +118,35 @@ final class ModeFrameworkTests: XCTestCase {
         XCTAssertEqual(d.startedAt, t)
     }
 
+    func testModeDroidTokensFallBackToCredits() {
+        let t = Date(timeIntervalSince1970: 0)
+        var s = DroidSession(id: "a", title: "A", status: .running, state: .running, createdAt: t, updatedAt: t)
+        XCTAssertNil(ModeDroid(session: s).tokens, "no usage and no credits")
+        s.credits = 4_200_000
+        XCTAssertEqual(ModeDroid(session: s).tokens, 4_200_000, "live list sessions carry only factoryCredits")
+        s.usage = TokenUsage(factoryCredits: 12_240_002)
+        XCTAssertEqual(ModeDroid(session: s).tokens, 4_200_000, "zero token counts (non-BYOK) don't hide credits")
+        s.credits = nil
+        XCTAssertEqual(ModeDroid(session: s).tokens, 12_240_002, "children carry credits inside usage")
+        s.usage = TokenUsage(inputTokens: 900, outputTokens: 100, factoryCredits: 5)
+        XCTAssertEqual(ModeDroid(session: s).tokens, 1_000, "real token counts win")
+        s.usage = nil; s.credits = 0
+        XCTAssertNil(ModeDroid(session: s).tokens)
+    }
+
+    func testLiveFixtureSessionsGetUsage() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/live/sessions_page1.json")
+        struct Page: Decodable { let sessions: [Session] }
+        let page = try JSONDecoder().decode(Page.self, from: Data(contentsOf: url))
+        var inputs = SnapshotBuilder.Inputs()
+        inputs.sessions = page.sessions
+        let snap = SnapshotBuilder.build(inputs)
+        let droids = ModeDroid.from(snap.sessions, in: snap)
+        XCTAssertFalse(droids.isEmpty)
+        XCTAssertTrue(droids.contains { ($0.tokens ?? 0) > 0 }, "real list sessions report credits, so views get usage")
+    }
+
     func testStripFitCountShowsEverythingThatFits() {
         XCTAssertEqual(StripLayout.fitCount(widths: [], available: 100, spacing: 8, overflowWidth: 30), 0)
         XCTAssertEqual(StripLayout.fitCount(widths: [40, 40], available: 88, spacing: 8, overflowWidth: 30), 2)
