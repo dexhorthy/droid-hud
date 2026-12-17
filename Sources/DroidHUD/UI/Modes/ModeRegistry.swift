@@ -25,6 +25,7 @@ enum ModeRegistry {
         PinballMode.descriptor,
         RadarMode.descriptor,
         RaidFramesMode.descriptor,
+        RhythmMode.descriptor,
         RTSMode.descriptor,
         ScoreboardMode.descriptor,
         SkylineMode.descriptor,
