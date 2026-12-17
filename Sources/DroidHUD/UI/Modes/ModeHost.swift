@@ -163,7 +163,7 @@ struct ModeDroidRow: View {
                 Circle().fill(p.status(droid.status)).frame(width: 6, height: 6)
                 DroidTitle(droid, ctx: ctx)
                 Spacer(minLength: DS.space(1))
-                Text(droid.status.label).dsLabel(droid.status == .waiting ? p.accent : p.text2, size: 9, in: p)
+                Text(droid.status.label).dsType(.label, droid.status == .waiting ? p.accent : p.text2, in: p)
                     .lineLimit(1)
             }
             .padding(.horizontal, DS.space(2))
@@ -175,19 +175,24 @@ struct ModeDroidRow: View {
     }
 }
 
-/// `ModeDroidRow`s in a scroll view, with an empty state.
+/// Droids waiting on you in the attention slot at the top, then `ModeDroidRow`s for the rest in a scroll
+/// view, with an empty state.
 struct ModeDroidList: View {
     let ctx: ModeContext
 
     var body: some View {
         if ctx.droids.isEmpty {
-            Text("No droids").dsLabel(ctx.palette.text2, in: ctx.palette).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("No droids").dsType(.label, ctx.palette.text2, in: ctx.palette).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            // The slot scrolls with the rows: with many droids waiting it can be taller than the window.
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(ctx.droids) { ModeDroidRow(droid: $0, ctx: ctx) }
+                VStack(spacing: 0) {
+                    AttentionSlot(ctx: ctx, maxRows: .max)
+                    LazyVStack(spacing: 0) {
+                        ForEach(ctx.droids.filter { $0.status != .waiting }) { ModeDroidRow(droid: $0, ctx: ctx) }
+                    }
+                    .padding(DS.space(1))
                 }
-                .padding(DS.space(1))
             }
         }
     }

@@ -273,8 +273,9 @@ struct HUDHeader: View {
             (stats.queued, "queued", "queue", .queued),
             (stats.idle, "idle", "idle", .idle),
         ]
+        // No zero counters: "0 need you" or "0 queued" reads as something to check when there is nothing.
         return HStack(spacing: labels == .full ? 14 : 10) {
-            ForEach(items, id: \.1) { n, full, short, state in
+            ForEach(items.filter { $0.0 > 0 }, id: \.1) { n, full, short, state in
                 counter(n, full, state, colors, shown: labels == .full ? full : (labels == .short ? short : nil))
             }
         }
@@ -291,7 +292,7 @@ struct HUDHeader: View {
                 Text("\(n)")
                     .font(colors.font(size: 20, weight: .light))
                     .monospacedDigit()
-                    .foregroundStyle(state == .needsInput && n > 0 ? colors.state(state) : (n > 0 ? colors.text : colors.tertiary))
+                    .foregroundStyle(state == .needsInput ? colors.state(state) : colors.text)
                     .contentTransition(.numericText())
                 if let shown {
                     Text(shown).hudLabel(colors, size: 9).foregroundStyle(colors.tertiary).lineLimit(1)

@@ -92,10 +92,13 @@ struct SessionCard: View {
                 Image(systemName: "square.stack.3d.up").foregroundStyle(colors.secondary).imageScale(.small)
                     .help("Workstream orchestrator")
             }
-            Text(session.title)
+            Text(store.droidTitles.short(title: session.title,
+                                         workstream: session.workstreamId.flatMap { id in store.snapshot.workstreams.first { $0.id == id }?.title }))
                 .font(colors.font(size: 13, weight: .medium))
                 .foregroundStyle(colors.text)
                 .lineLimit(1)
+                .truncationMode(.middle)
+                .help(session.title)
             if store.isPinned(session.id) {
                 Image(systemName: "pin").imageScale(.small).foregroundStyle(colors.secondary)
             }
