@@ -22,6 +22,23 @@ final class HighScoresLayoutTests: XCTestCase {
         XCTAssertEqual(L.initials("api/v2: retry-policy & tests"), "AVR")
     }
 
+    func testUniqueInitialsUseDistinctiveTail() {
+        let titles = ["Mac views: sonar", "Mac views: stack", "Mac views: radar", "Mac views: sonar", "Fix login bug", "Mac views review"]
+        XCTAssertEqual(L.uniqueInitials(titles), ["SON", "STA", "RAD", "SO2", "FLB", "REV"])
+        XCTAssertEqual(L.uniqueInitials(["Fix login bug", "Fix lint build", "Fix log bus"]), ["LBO", "LBI", "LB2"])
+        XCTAssertEqual(L.uniqueInitials(["Fix login bug", "Find lost bags"]), ["FLB", "FL2"], "no shared words: digits")
+        XCTAssertEqual(L.uniqueInitials(["go", "go"]), ["GO-", "GO2"])
+        XCTAssertEqual(L.uniqueInitials([]), [])
+        let many = L.uniqueInitials(Array(repeating: "Same title here", count: 12))
+        XCTAssertEqual(Set(many).count, 12); XCTAssertEqual(many[11], "S12")
+        XCTAssertTrue(many.allSatisfy { $0.count == 3 })
+    }
+
+    func testRankRowsHaveUniqueInitials() {
+        let rows = L.rank([e("a", "Mac views: sonar", tokens: 5), e("b", "Mac views: stack", tokens: 9), e("c", "Mac views: skyline", tokens: 1)], metric: .tokens, now: now)
+        XCTAssertEqual(rows.map(\.initials), ["STA", "SON", "SKY"])
+    }
+
     func testOrdinals() {
         let cases = [1: "1ST", 2: "2ND", 3: "3RD", 4: "4TH", 11: "11TH", 12: "12TH", 13: "13TH",
                      21: "21ST", 22: "22ND", 23: "23RD", 60: "60TH", 101: "101ST", 112: "112TH"]

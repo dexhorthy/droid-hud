@@ -92,11 +92,12 @@ public enum HighScoresLayout {
         let top = sorted.first?.1
         var rows: [Row] = []
         rows.reserveCapacity(sorted.count)
+        let tags = uniqueInitials(sorted.map(\.0.title))
         for (i, item) in sorted.enumerated() {
             let rank: Int
             if i > 0, let prev = rows.last, prev.score == item.1 { rank = prev.rank } else { rank = i + 1 }
             rows.append(Row(rank: rank, entry: item.0, score: item.1,
-                            initials: initials(item.0.title),
+                            initials: tags[i],
                             isHigh: item.1 != nil && item.1 == top))
         }
         return rows
@@ -107,10 +108,45 @@ public enum HighScoresLayout {
     /// Three-letter arcade initials: first letters of the first three words,
     /// padded from the first word's letters, then with "-".
     public static func initials(_ title: String, count: Int = 3) -> String {
-        let words = title.uppercased()
+        initials(words: words(title), count: count)
+    }
+
+    /// Initials for a whole table, unique in table order. Titles that clash and share
+    /// leading words ("Mac views: radar", "Mac views: sonar") take initials from the words
+    /// after the shared ones; any still clashing swap their tail for a digit ("MV2").
+    public static func uniqueInitials(_ titles: [String], count: Int = 3) -> [String] {
+        let split = titles.map(words)
+        var out = split.map { initials(words: $0, count: count) }
+        for (_, group) in Dictionary(grouping: out.indices, by: { out[$0] }) where group.count > 1 {
+            let shared = sharedPrefixCount(group.map { split[$0] })
+            for i in group where split[i].count > shared {
+                out[i] = initials(words: Array(split[i].dropFirst(shared)), count: count)
+            }
+        }
+        var seen = Set<String>()
+        for i in out.indices {
+            if seen.contains(out[i]) {
+                var n = 2, candidate = out[i]
+                repeat {
+                    let digits = String(n)
+                    candidate = String(out[i].prefix(max(0, count - digits.count))) + digits
+                    n += 1
+                } while seen.contains(candidate)
+                out[i] = candidate
+            }
+            seen.insert(out[i])
+        }
+        return out
+    }
+
+    static func words(_ title: String) -> [String] {
+        title.uppercased()
             .split(whereSeparator: { !($0.isLetter || $0.isNumber) })
             .map { String($0.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }) }
             .filter { !$0.isEmpty }
+    }
+
+    static func initials(words: [String], count: Int) -> String {
         var out = String(words.prefix(count).compactMap(\.first))
         if out.count < count, let first = words.first {
             for ch in first.dropFirst() where out.count < count { out.append(ch) }
@@ -119,6 +155,12 @@ public enum HighScoresLayout {
         return String(out.prefix(count))
     }
 
+    static func sharedPrefixCount(_ lists: [[String]]) -> Int {
+        guard let first = lists.first else { return 0 }
+        var n = 0
+        while n < first.count, lists.allSatisfy({ $0.count > n && $0[n] == first[n] }) { n += 1 }
+        return n
+    }
     /// "1ST", "2ND", "3RD", "4TH", "11TH", "12TH", "13TH", "21ST", "112TH".
     public static func ordinal(_ n: Int) -> String {
         let tens = (n / 10) % 10
