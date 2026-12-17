@@ -11,6 +11,8 @@ public enum OverworldLayout {
     public static let stepPeriod: TimeInterval = 2.8
     /// Seconds of each step spent walking; the rest is standing at a house.
     public static let walkDuration: TimeInterval = 0.9
+    /// Walkers shown per town; the rest gather as a count badge in the town square.
+    public static let maxWalkers = 6
     /// Town for droids with no workstream.
     public static let wildsName = "Wilds"
 
@@ -66,7 +68,7 @@ public enum OverworldLayout {
 
     // MARK: Inside a town
 
-    public enum Landmark: String, CaseIterable, Sendable { case sign, inn, house1, house2, house3, ruin, gate }
+    public enum Landmark: String, CaseIterable, Sendable { case sign, inn, house1, house2, house3, ruin, gate, square }
 
     /// Landmark centres in unit coordinates of a town's map area (below its name).
     public static func unit(_ l: Landmark) -> CGPoint {
@@ -78,6 +80,7 @@ public enum OverworldLayout {
         case .house3: return CGPoint(x: 0.64, y: 0.56)
         case .ruin: return CGPoint(x: 0.88, y: 0.66)
         case .gate: return CGPoint(x: 0.5, y: 1)
+        case .square: return CGPoint(x: 0.43, y: 0.44)
         }
     }
 
@@ -134,8 +137,13 @@ public enum OverworldLayout {
         let done = group(.done)
         queue(Array(done.prefix(gateCap)), at: .gate, dx: spacing * 1.4, dy: -spacing * 0.5, perRow: gateCap, rows: 1)
         queue(Array(done.dropFirst(gateCap)), at: .gate, dx: -spacing * 1.4, dy: -spacing * 0.5, perRow: gateCap, rows: 1, flip: true)
-        for d in group(.working) {
+        let working = group(.working)
+        for d in working.prefix(maxWalkers) {
             out.sprites.append(walker(d, in: map, t: t, reduceMotion: reduceMotion, spacing: spacing))
+        }
+        if working.count > maxWalkers {
+            out.overflow[.square] = working.count - maxWalkers
+            out.overflowLabel[.square] = point(.square, in: map)
         }
         return out
     }

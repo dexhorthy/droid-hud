@@ -79,6 +79,16 @@ final class OverworldLayoutTests: XCTestCase {
         }
     }
 
+    func testCrowdedTownShowsSixWalkersAndABadge() {
+        let town = L.towns((0..<13).map { d("r\($0)", .working) } + [d("w", .waiting)])[0]
+        let p = L.place(town, in: map, t: 5, reduceMotion: false)
+        XCTAssertEqual(p.sprites.filter { $0.status == .working }.count, L.maxWalkers)
+        XCTAssertEqual(p.overflow[.square], 13 - L.maxWalkers)
+        XCTAssertEqual(p.overflowLabel[.square], L.point(.square, in: map))
+        let few = L.place(L.towns((0..<6).map { d("r\($0)", .working) })[0], in: map, t: 0, reduceMotion: true)
+        XCTAssertNil(few.overflow[.square])
+    }
+
     func testHitTestAndSummary() {
         XCTAssertEqual(L.hitTest([CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0)], at: CGPoint(x: 8, y: 1), radius: 7), 1)
         XCTAssertNil(L.hitTest([CGPoint(x: 0, y: 0)], at: CGPoint(x: 30, y: 0), radius: 7))

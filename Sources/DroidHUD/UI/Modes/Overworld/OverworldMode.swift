@@ -123,6 +123,8 @@ struct OverworldTownView: View {
             }
             .padding(.horizontal, DS.space(2))
             .frame(height: 18)
+            .contentShape(Rectangle())
+            .help("\(town.name) · \(OW.summary(town))")
             GeometryReader { geo in
                 let map = CGRect(x: 16, y: 14, width: max(1, geo.size.width - 32), height: max(1, geo.size.height - 20))
                 let animate = !ctx.reduceMotion && town.count(.working) > 0
@@ -183,6 +185,16 @@ struct OverworldTownView: View {
         for s in place.sprites { sprite(g, s, k: k) }
         for (l, n) in place.overflow {
             guard let p = place.overflowLabel[l] else { continue }
+            if l == .square {
+                // More walkers than the town shows: one badge with how many more are working.
+                let label = g.resolve(Text("+\(n)").font(DS.mono(8 * k)).foregroundColor(DS.status(.working)))
+                let sz = label.measure(in: CGSize(width: 100, height: 40))
+                let box = CGRect(x: p.x - sz.width / 2 - 4 * k, y: p.y - sz.height / 2 - 2 * k, width: sz.width + 8 * k, height: sz.height + 4 * k)
+                g.fill(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(DS.surface))
+                g.stroke(Path(roundedRect: box, cornerRadius: DS.Radius.sm), with: .color(DS.status(.working)), lineWidth: DS.Stroke.line)
+                g.draw(label, at: p)
+                continue
+            }
             g.draw(Text("+\(n)").font(DS.mono(8 * k)).foregroundColor(l == .sign ? DS.accent : DS.textFaint),
                    at: p, anchor: l == .gate && p.x < pt(.gate).x ? .trailing : .leading)
         }
