@@ -84,6 +84,8 @@ public final class FactoryClient: @unchecked Sendable {
     public let credentials: APICredentials
     let transport: HTTPTransport
     public var userAgent = "DroidHUD/1.0"
+    /// Tracks the server's clock from response `Date` headers.
+    public let serverClock = ServerClock()
 
     public init(credentials: APICredentials, transport: HTTPTransport = URLSessionTransport()) {
         self.credentials = credentials
@@ -102,7 +104,11 @@ public final class FactoryClient: @unchecked Sendable {
     func makeRequest(_ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil,
                      headers: [String: String] = [:]) throws -> URLRequest {
         guard !credentials.apiKey.isEmpty else { throw APIError.missingAPIKey }
-        var comps = URLComponents(url: credentials.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        // Built from the percent-encoded path so a segment escaped with `segment(_:)` is sent as is.
+        var comps = URLComponents(url: credentials.baseURL, resolvingAgainstBaseURL: false)!
+        var basePath = comps.percentEncodedPath
+        if basePath.hasSuffix("/") { basePath.removeLast() }
+        comps.percentEncodedPath = basePath + "/" + (path.addingPercentEncoding(withAllowedCharacters: Self.pathAllowed) ?? path)
         let items = query.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }.sorted { $0.name < $1.name }
         if !items.isEmpty { comps.queryItems = items }
         var req = URLRequest(url: comps.url!)
@@ -120,8 +126,18 @@ public final class FactoryClient: @unchecked Sendable {
         return req
     }
 
+    static let pathAllowed = CharacterSet.urlPathAllowed.union(CharacterSet(charactersIn: "%"))
+
+    /// Escapes an identifier for use as one path segment, so an id can never add segments,
+    /// a query or a fragment.
+    public static func segment(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn:
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")) ?? value
+    }
+
     func perform<T: Decodable>(_ req: URLRequest, as: T.Type = T.self) async throws -> T {
         let (data, response) = try await transport.send(req)
+        serverClock.record(response)
         try Self.check(response, data: data, path: req.url?.path ?? "")
         do {
             return try Self.decoder.decode(T.self, from: data)
@@ -139,10 +155,21 @@ public final class FactoryClient: @unchecked Sendable {
         case 403: throw APIError.forbidden(message.isEmpty ? path : message)
         case 404: throw APIError.notFound(path)
         case 429:
-            let retry = (response.value(forHTTPHeaderField: "Retry-After")).flatMap(TimeInterval.init)
-            throw APIError.rateLimited(retryAfter: retry)
+            throw APIError.rateLimited(retryAfter: retryAfter(response))
         default: throw APIError.server(status: status, message: message)
         }
+    }
+
+    /// `Retry-After` in seconds, from either form RFC 9110 allows: a number of seconds or an
+    /// HTTP date. A date is measured against the response's own `Date` header when present,
+    /// so a skewed local clock doesn't stretch or skip the wait.
+    static func retryAfter(_ response: HTTPURLResponse, now: Date = Date()) -> TimeInterval? {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces),
+              !raw.isEmpty else { return nil }
+        if let seconds = TimeInterval(raw) { return seconds.isFinite ? max(0, seconds) : nil }
+        guard let date = ServerClock.parseHTTPDate(raw) else { return nil }
+        let reference = response.value(forHTTPHeaderField: "Date").flatMap(ServerClock.parseHTTPDate) ?? now
+        return max(0, date.timeIntervalSince(reference))
     }
 
     static func errorMessage(from data: Data) -> String {
@@ -191,16 +218,18 @@ public final class FactoryClient: @unchecked Sendable {
             out.append(contentsOf: page.sessions)
             cursor = (page.pagination?.hasMore ?? false) ? page.pagination?.nextCursor : nil
             if let c = cursor, !seenCursors.insert(c).inserted { break }
+            // An empty page that still claims more would otherwise loop forever.
+            if page.sessions.isEmpty { break }
         } while cursor != nil && out.count < maxSessions
         return out
     }
 
     public func session(_ id: String) async throws -> Session {
-        try await get("api/v0/sessions/\(id)")
+        try await get("api/v0/sessions/\(Self.segment(id))")
     }
 
     public func children(of id: String, includeArchived: Bool = false) async throws -> [Session] {
-        let list: ChildSessionList = try await get("api/v0/sessions/\(id)/children", query: [
+        let list: ChildSessionList = try await get("api/v0/sessions/\(Self.segment(id))/children", query: [
             "includeAttention": "true", "includeUsage": "true", "includePresence": "true",
             "includeArchived": includeArchived ? "true" : nil,
         ])
@@ -208,28 +237,28 @@ public final class FactoryClient: @unchecked Sendable {
     }
 
     public func messages(of id: String, limit: Int = 20, cursor: String? = nil, role: String? = nil) async throws -> MessageList {
-        try await get("api/v0/sessions/\(id)/messages", query: ["limit": String(limit), "cursor": cursor, "role": role])
+        try await get("api/v0/sessions/\(Self.segment(id))/messages", query: ["limit": String(limit), "cursor": cursor, "role": role])
     }
 
     @discardableResult
     public func sendMessage(to id: String, text: String) async throws -> PostMessageResponse {
-        try await post("api/v0/sessions/\(id)/messages", body: PostMessageRequest(text: text), idempotent: true)
+        try await post("api/v0/sessions/\(Self.segment(id))/messages", body: PostMessageRequest(text: text), idempotent: true)
     }
 
     @discardableResult
     public func interrupt(_ id: String) async throws -> InterruptResponse {
         // The spec defines no request body for interrupt.
-        try await perform(try makeRequest("POST", "api/v0/sessions/\(id)/interrupt"))
+        try await perform(try makeRequest("POST", "api/v0/sessions/\(Self.segment(id))/interrupt"))
     }
 
     public func elicitations(of id: String) async throws -> [Elicitation] {
-        let list: ElicitationList = try await get("api/v0/sessions/\(id)/elicitations")
+        let list: ElicitationList = try await get("api/v0/sessions/\(Self.segment(id))/elicitations")
         return list.elicitations
     }
 
     @discardableResult
     public func answer(session id: String, requestId: String, with answer: ElicitationAnswer) async throws -> ElicitationAnswerResponse {
-        try await post("api/v0/sessions/\(id)/elicitations/\(requestId)", body: answer, idempotent: true)
+        try await post("api/v0/sessions/\(Self.segment(id))/elicitations/\(Self.segment(requestId))", body: answer, idempotent: true)
     }
 
     public func search(_ query: String, limit: Int = 20, updatedAfter: Date? = nil) async throws -> [SearchSessionResult] {
@@ -267,7 +296,8 @@ public final class FactoryClient: @unchecked Sendable {
     }
 
     public func computerMetrics(_ id: String, since: Date? = nil) async throws -> [ComputerMetricSample] {
-        try await get("api/v0/computers/\(id)/metrics", query: ["start": since.map { String($0.epochMillis) }])
+        // The spec documents `start` as an ISO 8601 date-time.
+        try await get("api/v0/computers/\(Self.segment(id))/metrics", query: ["start": since.map { Self.iso8601($0) }])
     }
 
     public func automations() async throws -> [Automation] {
@@ -276,12 +306,18 @@ public final class FactoryClient: @unchecked Sendable {
     }
 
     public func automationRuns(_ id: String, limit: Int = 10) async throws -> [AutomationRun] {
-        let list: AutomationRunList = try await get("api/v0/automations/\(id)/runs", query: ["limit": String(limit)])
+        let list: AutomationRunList = try await get("api/v0/automations/\(Self.segment(id))/runs", query: ["limit": String(limit)])
         return list.runs
     }
 
     public func automationRunStats(windowDays: Int = 7) async throws -> AutomationRunStats {
         try await get("api/v0/automations/run-stats", query: ["windowDays": String(windowDays)])
+    }
+
+    static func iso8601(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: date)
     }
 
     // MARK: Account

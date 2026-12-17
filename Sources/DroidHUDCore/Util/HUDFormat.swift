@@ -15,7 +15,8 @@ public enum HUDFormat {
 
     public static func relative(_ date: Date, now: Date = Date()) -> String {
         let delta = now.timeIntervalSince(date)
-        if delta < 0 { return "in " + shortAge(-delta) }
+        // A few seconds in the future is clock jitter, not a schedule.
+        if delta < 0 && -delta >= 5 { return "in " + shortAge(-delta) }
         let age = shortAge(delta)
         return age == "now" ? "just now" : "\(age) ago"
     }

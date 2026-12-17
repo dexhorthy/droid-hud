@@ -61,7 +61,8 @@ public struct SessionSettings: Codable, Hashable, Sendable {
     public var autonomyLevel: String?
     public var autonomyMode: String?
     public var archivedAt: String?
-    public var tags: [String]?
+    /// Objects (`name` plus `metadata`) in the spec, like the session's own tags.
+    public var tags: [SessionTag]?
     public var worktree: Worktree?
     public init(model: String? = nil, reasoningEffort: String? = nil, worktree: Worktree? = nil) {
         self.model = model; self.reasoningEffort = reasoningEffort; self.worktree = worktree
