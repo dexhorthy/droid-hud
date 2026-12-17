@@ -199,7 +199,7 @@ struct StarMapView: View {
         HStack(spacing: 8) {
             Text("Star map").dsLabel(p.text2)
             Spacer(minLength: 4)
-            Text("\(systemsCount) SYS · \(ctx.droids.count) DROIDS")
+            Text("\(systemsCount) SYS · \(ctx.droids.count) \(ctx.droids.count == 1 ? "DROID" : "DROIDS")")
                 .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit()
                 .lineLimit(1)
         }
