@@ -82,17 +82,17 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                       queued: "#88A8C8", needsInput: "#E0906E", idle: "#8A93A6", danger: "#E07A84",
                                       monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: true,
                                       border: "#4C566A", uppercaseLabels: true, flat: true)
-    public static let amberMono = HUDTheme(id: "amber-mono", name: "Amber Terminal", background: "#0D0A05", panel: "#15100A",
-                                           text: "#F2C66D", secondaryText: "#B8944E", accent: "#F2C66D", running: "#CFD98A",
-                                           queued: "#A89A80", needsInput: "#FF6A2B", idle: "#76623F", danger: "#FF5A5A",
+    public static let amberMono = HUDTheme(id: "amber-mono", name: "Amber Terminal", background: "#120C02", panel: "#1B1305",
+                                           text: "#FFC24D", secondaryText: "#C9933A", accent: "#FFC24D", running: "#E8E07A",
+                                           queued: "#B89A6A", needsInput: "#FF4F1A", idle: "#8A6A30", danger: "#FF4D8A",
                                            monospaced: true, scanlines: false, glow: false, cornerRadius: 2, prefersDark: true,
-                                           border: "#3A2E1A", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
+                                           border: "#5A4318", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
                                            uppercaseLabels: true, flat: true)
-    public static let greenMono = HUDTheme(id: "green-mono", name: "Green Phosphor", background: "#050B06", panel: "#0A140C",
-                                           text: "#A4F2B0", secondaryText: "#62B070", accent: "#A4F2B0", running: "#6EE07F",
-                                           queued: "#86ABA4", needsInput: "#FF8A3D", idle: "#457550", danger: "#FF6464",
+    public static let greenMono = HUDTheme(id: "green-mono", name: "Green Phosphor", background: "#020A03", panel: "#06140A",
+                                           text: "#8CFFA0", secondaryText: "#52C96A", accent: "#8CFFA0", running: "#C8FF8A",
+                                           queued: "#6FB8A8", needsInput: "#FF8A3D", idle: "#3F8A50", danger: "#FF6464",
                                            monospaced: true, scanlines: false, glow: false, cornerRadius: 2, prefersDark: true,
-                                           border: "#1C3321", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
+                                           border: "#235A30", fontFamily: "Geist Mono", monoFontFamily: "Geist Mono",
                                            uppercaseLabels: true, flat: true)
     public static let solarizedDark = HUDTheme(id: "solarized-dark", name: "Solarized Dark", background: "#002B36", panel: "#073642",
                                                text: "#EEE8D5", secondaryText: "#93A1A1", accent: "#EEE8D5", running: "#9DB022",
@@ -104,17 +104,17 @@ public struct HUDTheme: Codable, Hashable, Sendable, Identifiable {
                                                 queued: "#1C69A0", needsInput: "#B03F0E", idle: "#788787", danger: "#B8261F",
                                                 monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: false,
                                                 border: "#E4DCC4", uppercaseLabels: true, flat: true)
-    public static let rose = HUDTheme(id: "rose", name: "Rosé", background: "#191724", panel: "#1F1D2E",
-                                      text: "#E0DEF4", secondaryText: "#A6A2C0", accent: "#E0DEF4", running: "#9CCFD8",
-                                      queued: "#C4A7E7", needsInput: "#F2895C", idle: "#6E6A86", danger: "#EB6F92",
+    public static let rose = HUDTheme(id: "rose", name: "Rosé", background: "#1E1420", panel: "#281A2A",
+                                      text: "#F7D9E7", secondaryText: "#CDA2BA", accent: "#F7D9E7", running: "#9CCFD8",
+                                      queued: "#B9A7E7", needsInput: "#FF8A4C", idle: "#8F6A85", danger: "#FF5C8A",
                                       monospaced: false, scanlines: false, glow: false, cornerRadius: 6, prefersDark: true,
-                                      border: "#2E2A40", fontFamily: "Geist", monoFontFamily: "Geist Mono",
+                                      border: "#4A2E44", fontFamily: "Geist", monoFontFamily: "Geist Mono",
                                       uppercaseLabels: true, flat: true)
-    public static let graphite = HUDTheme(id: "graphite", name: "Graphite", background: "#1B1D21", panel: "#23262B",
-                                          text: "#E6E8EB", secondaryText: "#A0A6AE", accent: "#E6E8EB", running: "#7FB98A",
-                                          queued: "#8FA3BF", needsInput: "#F07A35", idle: "#6E747C", danger: "#EE6A62",
+    public static let graphite = HUDTheme(id: "graphite", name: "Graphite", background: "#151A21", panel: "#1D242E",
+                                          text: "#DCE4EE", secondaryText: "#9AA9BA", accent: "#DCE4EE", running: "#7FC69A",
+                                          queued: "#7FA6D8", needsInput: "#F07A35", idle: "#6F7F92", danger: "#EE6A62",
                                           monospaced: false, scanlines: false, glow: false, cornerRadius: 4, prefersDark: true,
-                                          border: "#33373D", monoFontFamily: "Geist Mono", uppercaseLabels: true, flat: true)
+                                          border: "#2E3B4B", monoFontFamily: "Geist Mono", uppercaseLabels: true, flat: true)
 
     /// The palettes beyond Factory and the accessible themes, in picker order.
     public static let palettes: [HUDTheme] = [.graphite, .nord, .solarizedDark, .solarizedLight, .rose, .warmPaper,
