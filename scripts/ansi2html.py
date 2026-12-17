@@ -112,10 +112,18 @@ def main():
     # DejaVu Sans Mono's block glyphs are 1.164em tall; matching it keeps charts and borders gapless.
     ap.add_argument("--line-height", type=float, default=16.3)
     ap.add_argument("--fg", default="#e5e5e5")
-    ap.add_argument("--bg", default="#0b0d14")
+    ap.add_argument("--bg", default="auto")
     a = ap.parse_args()
     text = open(a.capture, encoding="utf-8", errors="replace").read()
     lines = parse(text, a.rows)
+    if a.bg == "auto":
+        # The most common background is the theme's; use it for the window so the edges match.
+        counts = {}
+        for runs in lines:
+            for s, t in runs:
+                if "bg" in s:
+                    counts[s["bg"]] = counts.get(s["bg"], 0) + len(t)
+        a.bg = max(counts, key=counts.get) if counts else "#0b0d14"
     body = []
     for runs in lines:
         parts = "".join('<span style="%s">%s</span>' % (css(s, a.fg, a.bg), html.escape(t)) for s, t in runs)

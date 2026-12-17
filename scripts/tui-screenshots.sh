@@ -14,16 +14,16 @@ swift build --product droidhud >/dev/null
 bin="$PWD/.build/debug/droidhud"
 tm() { tmux -L droidhud-shots -f /dev/null "$@"; }
 
-# name cols rows theme bg "keys…"   (keys are tmux send-keys arguments, run one at a time with a pause)
+# name cols rows theme "keys…"   (keys are tmux send-keys arguments, run one at a time with a pause)
 shot() {
-  local name="$1" cols="$2" rows="$3" theme="$4" bg="$5"; shift 5
+  local name="$1" cols="$2" rows="$3" theme="$4"; shift 4
   tm new-session -d -s "$name" -x "$cols" -y "$rows" "env COLORTERM=truecolor TERM=xterm-256color $bin --demo --theme $theme top; sleep 60"
   sleep 5
   for k in "$@"; do tm send-keys -t "$name" "$k"; sleep 0.7; done
   sleep 0.6
   tm capture-pane -t "$name" -e -p > "$work/$name.ans"
   tm kill-session -t "$name"
-  python3 scripts/ansi2html.py "$work/$name.ans" --cols "$cols" --rows "$rows" --bg "$bg" \
+  python3 scripts/ansi2html.py "$work/$name.ans" --cols "$cols" --rows "$rows" \
     --title "droidhud top — ${cols}×${rows}" > "$work/$name.html" 2> "$work/$name.size"
   read -r w h < "$work/$name.size"
   "$chrome" --headless=new --no-sandbox --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
@@ -31,12 +31,13 @@ shot() {
   echo "$out/$name.png"
 }
 
-shot tui-overview   160 45 midnight  '#0B0D14'
-shot tui-answer     160 45 midnight  '#0B0D14' Enter
-shot tui-confirm    160 45 midnight  '#0B0D14' j a
-shot tui-detail     160 45 synthwave '#12002B' Tab v
-shot tui-phosphor   160 45 phosphor  '#020A04'
-shot tui-themes     140 40 amber     '#0F0800' t j j
-shot tui-filter     140 40 factory   '#0E0E0E' / i s : r u n n i n g
-shot tui-help       120 36 midnight  '#0B0D14' '?'
-shot tui-compact    100 30 midnight  '#0B0D14'
+shot tui-overview   160 45 factory
+shot tui-answer     160 45 factory       Enter
+shot tui-confirm    160 45 midnight      j a
+shot tui-detail     160 45 synthwave     Tab v
+shot tui-phosphor   160 45 phosphor
+shot tui-light      160 45 factory-light
+shot tui-themes     140 40 tron          t j
+shot tui-filter     140 40 amber         / i s : r u n n i n g
+shot tui-help       120 36 factory       '?'
+shot tui-compact    100 30 midnight
