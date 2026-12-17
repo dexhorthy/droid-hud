@@ -540,18 +540,32 @@ struct DeparturesStripPanel: View {
                 Image(systemName: "airplane.departure").font(.system(size: 9)).foregroundStyle(DS.textDim)
                 Text("DEPARTURES").dsLabel(DS.textDim, size: 9).lineLimit(1)
             }
-            HStack(spacing: 8) {
-                DeparturesClock(pages: pages, showPage: true)
-                if gateCalls > 0 {
-                    Text("\(gateCalls) CALL").dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1)
-                } else {
-                    Text("\(flights) FLT").dsLabel(DS.textFaint, size: 9).monospacedDigit().lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    DeparturesClock(pages: pages, showPage: true)
+                    countLabel
+                }
+                HStack(spacing: 8) {
+                    DeparturesClock(pages: pages, showPage: false)
+                    countLabel
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    DeparturesClock(pages: pages, showPage: false)
+                    countLabel
                 }
             }
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(DS.surface)
+    }
+
+    @ViewBuilder private var countLabel: some View {
+        if gateCalls > 0 {
+            Text("\(gateCalls) CALL").dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1).fixedSize()
+        } else {
+            Text("\(flights) FLT").dsLabel(DS.textFaint, size: 9).monospacedDigit().lineLimit(1).fixedSize()
+        }
     }
 }
 
