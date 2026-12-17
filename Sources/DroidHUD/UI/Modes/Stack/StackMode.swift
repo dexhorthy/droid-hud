@@ -10,6 +10,7 @@ enum StackMode {
 
 struct StackView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
     /// Droids seen so far, so only pieces that arrive later fall in; the first board appears settled.
     @State private var known: Set<String>?
@@ -51,7 +52,7 @@ struct StackView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(pal.bg)
         .onAppear { known = Set(ctx.droids.map(\.id)) }
         .onChange(of: ctx.droids.map(\.id)) { _, ids in
             guard let seen = known else { known = Set(ids); return }
@@ -73,12 +74,12 @@ struct StackView: View {
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
-            Text("Stack").dsLabel(DS.textDim)
+            Text("Stack").dsLabel(pal.text2, in: pal)
             Spacer(minLength: 0)
             if let d = hovered.flatMap({ byId[$0] }) {
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("\(ctx.droids.count) pcs").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text("\(ctx.droids.count) pcs").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
             }
         }
     }
@@ -86,10 +87,10 @@ struct StackView: View {
     private var stripLegend: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let d = hovered.flatMap({ byId[$0] }) {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text).lineLimit(1)
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Stack").dsLabel(DS.textDim)
+                Text("Stack").dsLabel(pal.text2, in: pal)
                 countsLine
             }
         }
@@ -101,9 +102,9 @@ struct StackView: View {
         let waiting = ctx.droids.filter { $0.status == .waiting }.count
         let working = ctx.droids.filter { $0.status == .working }.count
         return HStack(spacing: DS.space(2)) {
-            Text("\(ctx.droids.count) pcs").dsLabel(DS.textFaint, size: 9)
-            Text("\(working) run").dsLabel(DS.textFaint, size: 9)
-            if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
+            Text("\(ctx.droids.count) pcs").dsLabel(pal.faint, size: 9, in: pal)
+            Text("\(working) run").dsLabel(pal.faint, size: 9, in: pal)
+            if waiting > 0 { Text("\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal) }
         }
         .monospacedDigit()
         .lineLimit(1)
@@ -114,24 +115,24 @@ struct StackView: View {
         let limit = ctx.sizeClass == .large ? 14 : 9
         return VStack(alignment: .leading, spacing: DS.space(3)) {
             VStack(alignment: .leading, spacing: DS.space(1)) {
-                Text("Stack").dsLabel(DS.textDim)
+                Text("Stack").dsLabel(pal.text2, in: pal)
                 countsLine
             }
             VStack(alignment: .leading, spacing: DS.space(1)) {
-                Text("Next up").dsLabel(DS.textFaint, size: 9)
+                Text("Next up").dsLabel(pal.faint, size: 9, in: pal)
                 if sorted.isEmpty {
-                    Text("Well is empty").font(DS.sans(12)).foregroundStyle(DS.textDim)
+                    Text("Well is empty").font(pal.sans(12)).foregroundStyle(pal.text2)
                 }
                 ForEach(sorted.prefix(limit)) { d in
                     Button { ctx.open(d.id) } label: {
                         HStack(spacing: DS.space(2)) {
-                            PieceGlyph(kind: StackLayout.kind(for: d.id), color: Self.ink(d.status))
+                            PieceGlyph(kind: StackLayout.kind(for: d.id), color: ink(d.status))
                                 .frame(width: 18, height: 12)
-                            Text(d.title).font(DS.sans(12, weight: hovered == d.id ? .medium : .regular))
-                                .foregroundStyle(hovered == d.id ? DS.text : DS.textDim)
+                            Text(d.title).font(pal.sans(12, weight: hovered == d.id ? .medium : .regular))
+                                .foregroundStyle(hovered == d.id ? pal.text : pal.text2)
                                 .lineLimit(1).truncationMode(.tail)
                             Spacer(minLength: DS.space(1))
-                            Text(StackLayout.age(d.startedAt, now: ctx.now)).dsLabel(DS.textFaint, size: 9)
+                            Text(StackLayout.age(d.startedAt, now: ctx.now)).dsLabel(pal.faint, size: 9, in: pal)
                                 .monospacedDigit()
                         }
                         .frame(height: 22)
@@ -142,7 +143,7 @@ struct StackView: View {
                     .help("\(d.title) · \(d.status.label)")
                 }
                 if sorted.count > limit {
-                    Text("+\(sorted.count - limit) more").dsLabel(DS.textFaint, size: 9)
+                    Text("+\(sorted.count - limit) more").dsLabel(pal.faint, size: 9, in: pal)
                 }
             }
             Spacer(minLength: 0)
@@ -155,8 +156,8 @@ struct StackView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach([ModeStatus.waiting, .working, .error, .idle, .done], id: \.self) { s in
                 HStack(spacing: DS.space(2)) {
-                    Rectangle().strokeBorder(Self.ink(s), lineWidth: 1).frame(width: 7, height: 7)
-                    Text(s.label).dsLabel(DS.textFaint, size: 9)
+                    Rectangle().strokeBorder(ink(s), lineWidth: 1).frame(width: 7, height: 7)
+                    Text(s.label).dsLabel(pal.faint, size: 9, in: pal)
                 }
             }
         }
@@ -181,10 +182,10 @@ struct StackView: View {
             }
             .overlay(alignment: horizontal ? .trailing : .top) {
                 if ctx.droids.isEmpty {
-                    Text("Empty well").dsLabel(DS.textFaint, size: 9)
+                    Text("Empty well").dsLabel(pal.faint, size: 9, in: pal)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if board.overflow {
-                    Text("Top out").dsLabel(DS.accent, size: 9).padding(DS.space(1))
+                    Text("Top out").dsLabel(pal.accent, size: 9, in: pal).padding(DS.space(1))
                 }
             }
             .contentShape(Rectangle())
@@ -204,7 +205,7 @@ struct StackView: View {
     private func draw(_ gc: GraphicsContext, _ g: StackGeometry, now: Date) {
         let f = g.frame
         // Well: sunken floor, walls and floor as 1pt hairlines, open at the spawn end.
-        gc.fill(Path(f), with: .color(DS.sunken))
+        gc.fill(Path(f), with: .color(pal.sunken))
         var walls = Path()
         if horizontal {
             walls.move(to: CGPoint(x: f.maxX, y: f.minY)); walls.addLine(to: CGPoint(x: f.minX, y: f.minY))
@@ -213,7 +214,7 @@ struct StackView: View {
             walls.move(to: CGPoint(x: f.minX, y: f.minY)); walls.addLine(to: CGPoint(x: f.minX, y: f.maxY))
             walls.addLine(to: CGPoint(x: f.maxX, y: f.maxY)); walls.addLine(to: CGPoint(x: f.maxX, y: f.minY))
         }
-        gc.stroke(walls, with: .color(DS.line), lineWidth: 1)
+        gc.stroke(walls, with: .color(pal.line), lineWidth: 1)
         // Column guides every cell, faint.
         if g.board.cell >= 8 {
             var guides = Path()
@@ -222,7 +223,7 @@ struct StackView: View {
                 if horizontal { guides.move(to: CGPoint(x: f.minX, y: r.minY)); guides.addLine(to: CGPoint(x: f.maxX, y: r.minY)) }
                 else { guides.move(to: CGPoint(x: r.minX, y: f.minY)); guides.addLine(to: CGPoint(x: r.minX, y: f.maxY)) }
             }
-            gc.stroke(guides, with: .color(DS.line.opacity(0.4)), lineWidth: 0.5)
+            gc.stroke(guides, with: .color(pal.line.opacity(0.4)), lineWidth: 0.5)
         }
         let byId = self.byId
         var clipped = gc
@@ -233,7 +234,7 @@ struct StackView: View {
             if let t = spawns[p.id], !ctx.reduceMotion {
                 lift = StackLayout.dropLift(elapsed: now.timeIntervalSince(t), distance: Double(g.board.rows - p.bottom))
             }
-            let ink = Self.ink(d.status)
+            let ink = ink(d.status)
             let fresh = StackLayout.freshness(lastActivity: d.lastActivity, now: ctx.now)
             let isHover = hovered == p.id
             let s = g.board.cell
@@ -258,7 +259,7 @@ struct StackView: View {
                 if minY { edges.move(to: CGPoint(x: ir.minX, y: ir.minY)); edges.addLine(to: CGPoint(x: ir.maxX, y: ir.minY)) }
                 if maxY { edges.move(to: CGPoint(x: ir.minX, y: ir.maxY)); edges.addLine(to: CGPoint(x: ir.maxX, y: ir.maxY)) }
             }
-            clipped.fill(body, with: .color(d.status == .waiting ? DS.accent.opacity(0.14) : DS.text.opacity(isHover ? 0.1 : 0.04)))
+            clipped.fill(body, with: .color(d.status == .waiting ? pal.accent.opacity(0.14) : pal.text.opacity(isHover ? 0.1 : 0.04)))
             clipped.stroke(edges, with: .color(ink.opacity(d.status == .working ? fresh : 1)),
                            style: StrokeStyle(lineWidth: isHover ? 1.5 : 1, lineCap: .square))
             // Status mark in the piece's first cell when cells are big enough to read.
@@ -280,11 +281,11 @@ struct StackView: View {
         }
     }
 
-    static func ink(_ s: ModeStatus) -> Color {
+    func ink(_ s: ModeStatus) -> Color {
         switch s {
-        case .working: return DS.textDim
-        case .idle, .done: return DS.textFaint
-        default: return DS.status(s)
+        case .working: return pal.text2
+        case .idle, .done: return pal.faint
+        default: return pal.status(s)
         }
     }
 }

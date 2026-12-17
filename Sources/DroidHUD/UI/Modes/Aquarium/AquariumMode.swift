@@ -17,6 +17,7 @@ private final class AquariumBox {
 
 struct AquariumView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var box = AquariumBox()
     @State private var hovered: String?
 
@@ -49,7 +50,7 @@ struct AquariumView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -60,14 +61,14 @@ struct AquariumView: View {
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
-            Text("Aquarium").dsLabel(DS.textDim)
+            Text("Aquarium").dsLabel(pal.text2, in: pal)
             Spacer(minLength: 0)
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1).fixedSize()
             } else {
-                Text("\(ctx.droids.count) fish").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text("\(ctx.droids.count) fish").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
             }
         }
     }
@@ -75,15 +76,15 @@ struct AquariumView: View {
     private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text).lineLimit(1)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text).lineLimit(1)
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1)
             } else {
                 HStack(spacing: DS.space(2)) {
-                    Text("Aquarium").dsLabel(DS.textDim)
-                    Text("\(ctx.droids.count)").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                    Text("Aquarium").dsLabel(pal.text2, in: pal)
+                    Text("\(ctx.droids.count)").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
                 }
                 Text(waiting > 0 ? "\(waiting) at the glass" : "\(working) swimming")
-                    .dsLabel(waiting > 0 ? DS.accent : DS.textFaint, size: 9).monospacedDigit().lineLimit(1)
+                    .dsLabel(waiting > 0 ? pal.accent : pal.faint, size: 9, in: pal).monospacedDigit().lineLimit(1)
             }
         }
     }
@@ -91,15 +92,15 @@ struct AquariumView: View {
     private var footer: some View {
         HStack(spacing: DS.space(2)) {
             if let d = hoveredDroid {
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9)
-                if let w = d.workstream { Text(w).dsLabel(DS.textFaint, size: 9) }
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal)
+                if let w = d.workstream { Text(w).dsLabel(pal.faint, size: 9, in: pal) }
             } else {
-                Text("\(working) swimming").dsLabel(DS.textFaint, size: 9)
-                if waiting > 0 { Text("\(waiting) at the glass").dsLabel(DS.accent, size: 9) }
+                Text("\(working) swimming").dsLabel(pal.faint, size: 9, in: pal)
+                if waiting > 0 { Text("\(waiting) at the glass").dsLabel(pal.accent, size: 9, in: pal) }
             }
             Spacer(minLength: 0)
             if ctx.sizeClass == .large {
-                Text("Top = done · floor = error · front = needs you").dsLabel(DS.textFaint, size: 9)
+                Text("Top = done · floor = error · front = needs you").dsLabel(pal.faint, size: 9, in: pal)
             }
         }
         .monospacedDigit().lineLimit(1)
@@ -119,7 +120,7 @@ struct AquariumView: View {
                 }
             }
             .overlay {
-                if ctx.droids.isEmpty { Text("Empty tank").dsLabel(DS.textFaint, size: 9) }
+                if ctx.droids.isEmpty { Text("Empty tank").dsLabel(pal.faint, size: 9, in: pal) }
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
@@ -159,13 +160,13 @@ struct AquariumView: View {
         let glass = CGRect(x: t.left, y: t.surfaceY - min(6, t.inset * 2), width: t.right - t.left,
                            height: t.size.height - t.surfaceY + min(6, t.inset * 2) - 0.5)
         gc.fill(Path(CGRect(x: glass.minX, y: t.surfaceY, width: glass.width, height: t.sandY - t.surfaceY)),
-                with: .color(DS.sunken))
+                with: .color(pal.sunken))
         var water = Path()
         water.move(to: CGPoint(x: t.left, y: t.surfaceY)); water.addLine(to: CGPoint(x: t.right, y: t.surfaceY))
-        gc.stroke(water, with: .color(DS.lineStrong), lineWidth: 1)
+        gc.stroke(water, with: .color(pal.lineStrong), lineWidth: 1)
         var sand = Path()
         sand.move(to: CGPoint(x: t.left, y: t.sandY)); sand.addLine(to: CGPoint(x: t.right, y: t.sandY))
-        gc.stroke(sand, with: .color(DS.line), lineWidth: 1)
+        gc.stroke(sand, with: .color(pal.line), lineWidth: 1)
         var grains = Path()
         let gw = t.right - t.left
         for i in 0..<Int(gw / 9) {
@@ -173,8 +174,8 @@ struct AquariumView: View {
             let y = t.sandY + 3 + CGFloat(AquariumSim.seed("h\(i)")) * max(1, t.size.height - t.sandY - 6)
             grains.addRect(CGRect(x: x, y: y, width: 1, height: 1))
         }
-        gc.fill(grains, with: .color(DS.textFaint.opacity(0.6)))
-        gc.stroke(Path(roundedRect: glass, cornerRadius: DS.Radius.sm), with: .color(DS.line), lineWidth: 1)
+        gc.fill(grains, with: .color(pal.faint.opacity(0.6)))
+        gc.stroke(Path(roundedRect: glass, cornerRadius: DS.Radius.sm), with: .color(pal.line), lineWidth: 1)
 
         // A few static weeds and a rock, so the tank has a floor.
         var weeds = Path()
@@ -190,7 +191,7 @@ struct AquariumView: View {
                                control2: CGPoint(x: x - dx * 2, y: t.sandY - h * 0.65))
             }
         }
-        gc.stroke(weeds, with: .color(DS.line), lineWidth: 1)
+        gc.stroke(weeds, with: .color(pal.line), lineWidth: 1)
 
         for f in fish { drawFish(gc, f) }
     }
@@ -198,7 +199,7 @@ struct AquariumView: View {
     private func drawFish(_ gc: GraphicsContext, _ f: AquariumFish) {
         let isHover = hovered == f.id
         let status = ModeStatus(rawValue: f.status.rawValue) ?? .idle
-        let ink: Color = isHover ? DS.text : Self.ink(status)
+        let ink: Color = isHover ? pal.text : ink(status)
         let len = f.drawLength
         let h = len * 0.38
         let face = f.facing >= 0 ? 1.0 : -1.0
@@ -219,8 +220,8 @@ struct AquariumView: View {
         fin.addLine(to: CGPoint(x: -len * 0.5, y: -h * 0.55))
         fin.addLine(to: CGPoint(x: -len * 0.5, y: h * 0.55))
         fin.closeSubpath()
-        if status == .waiting { gcf.fill(body, with: .color(DS.accent.opacity(0.14))) }
-        else { gcf.fill(body, with: .color(DS.sunken)) }
+        if status == .waiting { gcf.fill(body, with: .color(pal.accent.opacity(0.14))) }
+        else { gcf.fill(body, with: .color(pal.sunken)) }
         let lw: CGFloat = isHover ? 1.5 : 1
         gcf.stroke(body, with: .color(ink), lineWidth: lw)
         gcf.stroke(fin, with: .color(ink), lineWidth: lw)
@@ -242,23 +243,23 @@ struct AquariumView: View {
         if status == .waiting {
             let r = len * 0.62
             gc.stroke(Path(ellipseIn: CGRect(x: f.x - r, y: f.y - r * 0.62, width: 2 * r, height: r * 1.24)),
-                      with: .color(DS.accent), lineWidth: 1)
+                      with: .color(pal.accent), lineWidth: 1)
         }
         if status == .working, let p = f.progress, len >= 18 {
             // Progress as a 2pt bar under the fish.
             let w = len * 0.7
             let y = f.y + h + 3
-            gc.fill(Path(CGRect(x: f.x - w / 2, y: y, width: w, height: 1)), with: .color(DS.line))
+            gc.fill(Path(CGRect(x: f.x - w / 2, y: y, width: w, height: 1)), with: .color(pal.line))
             gc.fill(Path(CGRect(x: f.x - w / 2, y: y - 0.5, width: w * CGFloat(p), height: 2)),
-                    with: .color(DS.status(.working)))
+                    with: .color(pal.status(.working)))
         }
     }
 
-    static func ink(_ s: ModeStatus) -> Color {
+    func ink(_ s: ModeStatus) -> Color {
         switch s {
-        case .working: return DS.textDim
-        case .idle, .done: return DS.textFaint
-        default: return DS.status(s)
+        case .working: return pal.text2
+        case .idle, .done: return pal.faint
+        default: return pal.status(s)
         }
     }
 }

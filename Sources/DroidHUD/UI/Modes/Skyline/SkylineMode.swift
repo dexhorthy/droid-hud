@@ -10,6 +10,7 @@ enum SkylineMode {
 
 struct SkylineView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var metrics: SkylineMetrics {
@@ -49,7 +50,7 @@ struct SkylineView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -58,14 +59,14 @@ struct SkylineView: View {
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
-            Text("Skyline").dsLabel(DS.textDim)
+            Text("Skyline").dsLabel(pal.text2, in: pal)
             Spacer(minLength: 0)
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1).fixedSize()
             } else {
-                Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
             }
         }
     }
@@ -73,17 +74,17 @@ struct SkylineView: View {
     private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let d = hoveredDroid {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text).lineLimit(1)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text).lineLimit(1)
                 detail(d)
             } else {
                 HStack(spacing: DS.space(2)) {
-                    Text("Skyline").dsLabel(DS.textDim)
-                    Text("\(ctx.droids.count)").dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                    Text("Skyline").dsLabel(pal.text2, in: pal)
+                    Text("\(ctx.droids.count)").dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
                 }
                 let waiting = ctx.droids.filter { $0.status == .waiting }.count
                 let working = ctx.droids.filter { $0.status == .working }.count
                 Text(waiting > 0 ? "\(waiting) need you" : "\(working) building")
-                    .dsLabel(waiting > 0 ? DS.accent : DS.textFaint, size: 9).monospacedDigit().lineLimit(1)
+                    .dsLabel(waiting > 0 ? pal.accent : pal.faint, size: 9, in: pal).monospacedDigit().lineLimit(1)
             }
         }
     }
@@ -91,9 +92,9 @@ struct SkylineView: View {
     private func detail(_ d: ModeDroid) -> some View {
         let work = SkylineLayout.work(inputs.first { $0.id == d.id }!, now: ctx.now)
         return HStack(spacing: DS.space(2)) {
-            Text(d.status.label).dsLabel(Self.ink(d.status), size: 9)
-            Text(SkylineLayout.tokens(work) + " tok").dsLabel(DS.textFaint, size: 9)
-            Text(SkylineLayout.age(from: d.startedAt, now: ctx.now)).dsLabel(DS.textFaint, size: 9)
+            Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal)
+            Text(SkylineLayout.tokens(work) + " tok").dsLabel(pal.faint, size: 9, in: pal)
+            Text(SkylineLayout.age(from: d.startedAt, now: ctx.now)).dsLabel(pal.faint, size: 9, in: pal)
         }
         .monospacedDigit().lineLimit(1)
     }
@@ -102,9 +103,9 @@ struct SkylineView: View {
         let waiting = ctx.droids.filter { $0.status == .waiting }.count
         let working = ctx.droids.filter { $0.status == .working }.count
         return HStack(spacing: DS.space(2)) {
-            Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(DS.textFaint, size: 9)
-            if ctx.sizeClass != .column { Text("\(working) building").dsLabel(DS.textFaint, size: 9) }
-            if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
+            Text(ctx.droids.count == 1 ? "1 tower" : "\(ctx.droids.count) towers").dsLabel(pal.faint, size: 9, in: pal)
+            if ctx.sizeClass != .column { Text("\(working) building").dsLabel(pal.faint, size: 9, in: pal) }
+            if waiting > 0 { Text("\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal) }
         }
         .monospacedDigit().lineLimit(1)
     }
@@ -114,7 +115,7 @@ struct SkylineView: View {
             if let d = hoveredDroid { detail(d) } else { counts }
             Spacer(minLength: 0)
             if ctx.sizeClass == .large {
-                Text("Height = tokens · moon = done").dsLabel(DS.textFaint, size: 9).lineLimit(1)
+                Text("Height = tokens · moon = done").dsLabel(pal.faint, size: 9, in: pal).lineLimit(1)
             }
         }
     }
@@ -135,7 +136,7 @@ struct SkylineView: View {
                                             rows: ctx.sizeClass == .strip ? 1 : nil)
             Canvas { gc, _ in draw(gc, scene: scene, full: full) }
                 .overlay {
-                    if ctx.droids.isEmpty { Text("Lights out").dsLabel(DS.textFaint, size: 9) }
+                    if ctx.droids.isEmpty { Text("Lights out").dsLabel(pal.faint, size: 9, in: pal) }
                 }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
@@ -159,7 +160,7 @@ struct SkylineView: View {
         for s in SkylineLayout.stars(in: starField, density: ctx.sizeClass == .strip ? 0.0016 : 0.0009) {
             stars.addRect(CGRect(x: s.x.rounded(), y: s.y.rounded(), width: 1, height: 1))
         }
-        gc.fill(stars, with: .color(DS.textFaint.opacity(0.5)))
+        gc.fill(stars, with: .color(pal.faint.opacity(0.5)))
 
         // Moon: lit share = droids done.
         if ctx.sizeClass != .strip && !ctx.droids.isEmpty {
@@ -170,34 +171,34 @@ struct SkylineView: View {
             lit.clip(to: disc)
             let f = SkylineLayout.moonFill(inputs)
             lit.fill(Path(CGRect(x: c.x + r - 2 * r * f, y: c.y - r, width: 2 * r * f, height: 2 * r)),
-                     with: .color(DS.textDim.opacity(0.35)))
-            gc.stroke(disc, with: .color(DS.textFaint), lineWidth: 1)
+                     with: .color(pal.text2.opacity(0.35)))
+            gc.stroke(disc, with: .color(pal.faint), lineWidth: 1)
         }
 
         for row in scene.rows {
             var ground = Path()
             ground.move(to: CGPoint(x: row.minX, y: row.ground - 0.5))
             ground.addLine(to: CGPoint(x: row.maxX, y: row.ground - 0.5))
-            gc.stroke(ground, with: .color(DS.line), lineWidth: 1)
+            gc.stroke(ground, with: .color(pal.line), lineWidth: 1)
         }
 
         let labels = ctx.sizeClass == .large || ctx.sizeClass == .regular
         for b in scene.buildings {
             let isHover = hovered == b.id
-            let outline: Color = b.status == .waiting ? DS.accent : b.status == .error ? DS.status(.error)
-                : isHover ? DS.text : DS.lineStrong
+            let outline: Color = b.status == .waiting ? pal.accent : b.status == .error ? pal.status(.error)
+                : isHover ? pal.text : pal.lineStrong
             let width: CGFloat = isHover ? 1.5 : 1
             let built = b.floors == 0 ? b.body
                 : bodySlice(b, floors: b.builtFloors, metrics: m)
             // Finished floors are solid; unbuilt floors are a dashed scaffold outline.
-            gc.fill(Path(built), with: .color(DS.surface))
+            gc.fill(Path(built), with: .color(pal.surface))
             gc.stroke(Path(built.insetBy(dx: 0.5, dy: 0.5)), with: .color(outline), lineWidth: width)
             if built.minY > b.body.minY + 0.5 {
                 let scaffold = CGRect(x: b.body.minX, y: b.body.minY, width: b.body.width, height: built.minY - b.body.minY)
-                gc.stroke(Path(scaffold.insetBy(dx: 0.5, dy: 0.5)), with: .color(DS.textFaint),
+                gc.stroke(Path(scaffold.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.faint),
                           style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
             }
-            drawRoof(gc, b, top: b.body.minY, color: b.builtFloors < b.floors ? DS.textFaint : outline)
+            drawRoof(gc, b, top: b.body.minY, color: b.builtFloors < b.floors ? pal.faint : outline)
             if b.hasCrane { drawCrane(gc, b, top: built.minY) }
 
             // Windows.
@@ -212,23 +213,23 @@ struct SkylineView: View {
                     }
                 }
             }
-            let litColor: Color = b.status == .waiting ? DS.accent.opacity(0.8)
-                : b.status == .done || b.status == .idle ? DS.textFaint : DS.textDim
+            let litColor: Color = b.status == .waiting ? pal.accent.opacity(0.8)
+                : b.status == .done || b.status == .idle ? pal.faint : pal.text2
             gc.fill(lit, with: .color(litColor))
-            gc.fill(alert, with: .color(DS.status(.error)))
+            gc.fill(alert, with: .color(pal.status(.error)))
 
             // Needs you: a steady beacon on the roof, ringed.
             if b.hasBeacon {
                 let top = roofTip(b)
                 let dot = CGRect(x: top.x - 2, y: top.y - 6, width: 4, height: 4)
-                gc.fill(Path(ellipseIn: dot), with: .color(DS.accent))
-                gc.stroke(Path(ellipseIn: dot.insetBy(dx: -2.5, dy: -2.5)), with: .color(DS.accent), lineWidth: 1)
+                gc.fill(Path(ellipseIn: dot), with: .color(pal.accent))
+                gc.stroke(Path(ellipseIn: dot.insetBy(dx: -2.5, dy: -2.5)), with: .color(pal.accent), lineWidth: 1)
             }
 
             if labels, b.lot.width >= 30, let d = byId[b.id] {
                 let chars = max(2, Int(b.lot.width / 6))
-                let t = Text(Self.short(d.title, chars)).font(DS.mono(8))
-                    .foregroundStyle(isHover ? DS.text : DS.textFaint)
+                let t = Text(Self.short(d.title, chars)).font(pal.mono(8))
+                    .foregroundStyle(isHover ? pal.text : pal.faint)
                 gc.draw(t, at: CGPoint(x: b.lot.midX, y: b.lot.maxY + 6))
             }
         }
@@ -259,7 +260,7 @@ struct SkylineView: View {
         case .setback:
             let w = b.body.width * 0.6
             let r = CGRect(x: b.body.midX - w / 2, y: tip.y, width: w, height: top - tip.y)
-            gc.fill(Path(r), with: .color(DS.surface))
+            gc.fill(Path(r), with: .color(pal.surface))
             p.addRect(r.insetBy(dx: 0.5, dy: 0.5))
         case .spire:
             p.move(to: CGPoint(x: b.body.minX + b.body.width * 0.25, y: top))
@@ -283,16 +284,16 @@ struct SkylineView: View {
         p.addLine(to: CGPoint(x: x + jib, y: top - h))
         p.move(to: CGPoint(x: x + jib * 0.8, y: top - h))
         p.addLine(to: CGPoint(x: x + jib * 0.8, y: top - h + 5))
-        gc.stroke(p, with: .color(DS.status(.working)), lineWidth: 1)
+        gc.stroke(p, with: .color(pal.status(.working)), lineWidth: 1)
     }
 
     static func short(_ s: String, _ n: Int) -> String { s.count > n ? String(s.prefix(n - 1)) + "…" : s }
 
-    static func ink(_ s: ModeStatus) -> Color {
+    func ink(_ s: ModeStatus) -> Color {
         switch s {
-        case .working: return DS.textDim
-        case .idle, .done: return DS.textFaint
-        default: return DS.status(s)
+        case .working: return pal.text2
+        case .idle, .done: return pal.faint
+        default: return pal.status(s)
         }
     }
 }

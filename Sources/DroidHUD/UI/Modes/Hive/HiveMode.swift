@@ -10,6 +10,7 @@ enum HiveMode {
 
 struct HiveView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var shape: HiveShape {
@@ -67,22 +68,22 @@ struct HiveView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
 
     private func header(_ droids: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
-            Text("Hive").dsLabel(DS.textDim)
+            Text("Hive").dsLabel(pal.text2, in: pal)
             Spacer(minLength: 0)
             if let d = hovered.flatMap({ id in droids.first { $0.id == id } }) {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1).fixedSize()
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1).fixedSize()
             } else {
                 Text("\(droids.count) / \(HiveLayout.capacity(for: droids.count)) cells")
-                    .dsLabel(DS.textFaint, size: 9).monospacedDigit()
+                    .dsLabel(pal.faint, size: 9, in: pal).monospacedDigit()
             }
         }
     }
@@ -90,10 +91,10 @@ struct HiveView: View {
     private func caption(_ droids: [ModeDroid]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let d = hovered.flatMap({ id in droids.first { $0.id == id } }) {
-                Text(d.title).font(DS.sans(12, weight: .medium)).foregroundStyle(DS.text).lineLimit(1)
-                Text(d.status.label).dsLabel(Self.ink(d.status), size: 9).lineLimit(1)
+                Text(d.title).font(pal.sans(12, weight: .medium)).foregroundStyle(pal.text).lineLimit(1)
+                Text(d.status.label).dsLabel(ink(d.status), size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Hive").dsLabel(DS.textDim)
+                Text("Hive").dsLabel(pal.text2, in: pal)
                 footer(droids)
             }
         }
@@ -103,9 +104,9 @@ struct HiveView: View {
         let waiting = droids.filter { $0.status == .waiting }.count
         let working = droids.filter { $0.status == .working }.count
         return HStack(spacing: DS.space(2)) {
-            Text("\(droids.count) cells").dsLabel(DS.textFaint, size: 9)
-            Text("\(working) busy").dsLabel(DS.textFaint, size: 9)
-            if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
+            Text("\(droids.count) cells").dsLabel(pal.faint, size: 9, in: pal)
+            Text("\(working) busy").dsLabel(pal.faint, size: 9, in: pal)
+            if waiting > 0 { Text("\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal) }
         }
         .monospacedDigit().lineLimit(1)
     }
@@ -114,8 +115,8 @@ struct HiveView: View {
         HStack(spacing: DS.space(3)) {
             ForEach([ModeStatus.waiting, .working, .error, .idle, .done], id: \.self) { s in
                 HStack(spacing: 4) {
-                    HexShape().stroke(Self.ink(s), lineWidth: 1).frame(width: 8, height: 9)
-                    Text(s.label).dsLabel(DS.textFaint, size: 9).lineLimit(1).fixedSize()
+                    HexShape().stroke(ink(s), lineWidth: 1).frame(width: 8, height: 9)
+                    Text(s.label).dsLabel(pal.faint, size: 9, in: pal).lineLimit(1).fixedSize()
                 }
             }
         }
@@ -133,7 +134,7 @@ struct HiveView: View {
                 Canvas { gc, _ in draw(gc, grid: grid, droids: droids, time: tl.date.timeIntervalSinceReferenceDate) }
             }
             .overlay {
-                if droids.isEmpty { Text("Empty hive").dsLabel(DS.textFaint, size: 9) }
+                if droids.isEmpty { Text("Empty hive").dsLabel(pal.faint, size: 9, in: pal) }
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
@@ -159,14 +160,14 @@ struct HiveView: View {
             let hex = Self.hexPath(c, r - inset)
             if i < grid.capacity { empty.addPath(hex) } else { frame.addPath(hex) }
         }
-        gc.stroke(frame, with: .color(DS.line.opacity(0.5)), lineWidth: 0.5)
-        gc.stroke(empty, with: .color(DS.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+        gc.stroke(frame, with: .color(pal.line.opacity(0.5)), lineWidth: 0.5)
+        gc.stroke(empty, with: .color(pal.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
 
         let showLabels = r >= 26
         for (i, d) in droids.enumerated() where i < grid.centers.count {
             let c = grid.centers[i]
             let hex = Self.hexPath(c, r - inset)
-            let ink = Self.ink(d.status)
+            let ink = ink(d.status)
             let isHover = hovered == d.id
             // Honey: a flat fill rising from the cell floor with the droid's progress.
             let level = HiveLayout.fillLevel(progress: d.progress, startedAt: d.startedAt, now: ctx.now,
@@ -175,8 +176,8 @@ struct HiveView: View {
             let fillRect = CGRect(x: c.x - r, y: c.y + (r - inset) - h * level, width: 2 * r, height: h * level)
             var inner = gc
             inner.clip(to: hex)
-            let honey: Color = d.status == .waiting ? DS.accent.opacity(0.16)
-                : d.status == .error ? DS.status(.error).opacity(0.12) : DS.text.opacity(d.status == .done ? 0.05 : 0.09)
+            let honey: Color = d.status == .waiting ? pal.accent.opacity(0.16)
+                : d.status == .error ? pal.status(.error).opacity(0.12) : pal.text.opacity(d.status == .done ? 0.05 : 0.09)
             inner.fill(Path(fillRect), with: .color(honey))
             if level < 1 {
                 var meniscus = Path()
@@ -184,7 +185,7 @@ struct HiveView: View {
                 meniscus.addLine(to: CGPoint(x: fillRect.maxX, y: fillRect.minY))
                 inner.stroke(meniscus, with: .color(ink.opacity(0.35)), lineWidth: 0.5)
             }
-            if isHover { inner.fill(hex, with: .color(DS.text.opacity(0.06))) }
+            if isHover { inner.fill(hex, with: .color(pal.text.opacity(0.06))) }
             gc.stroke(hex, with: .color(d.status == .working || d.status == .waiting || d.status == .error ? ink : ink.opacity(0.8)),
                       lineWidth: isHover ? 1.5 : 1)
             // Working and recently active: one short arc runs round the cell wall, once every 2.8s.
@@ -193,7 +194,7 @@ struct HiveView: View {
                 let pts = HiveLayout.perimeterRun(start: start, length: 0.18, center: c, radius: r - inset)
                 var arc = Path()
                 arc.addLines(pts)
-                gc.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: 1.5, lineCap: .butt))
+                gc.stroke(arc, with: .color(pal.status(.working)), style: StrokeStyle(lineWidth: 1.5, lineCap: .butt))
             }
             // Glyph so status reads without colour.
             let gy = showLabels ? c.y - r * 0.3 : c.y
@@ -215,10 +216,10 @@ struct HiveView: View {
             if showLabels {
                 let maxChars = max(3, Int(r * 1.4 / 5.6))
                 let label = Text(HiveLayout.truncate(d.title, maxChars: maxChars))
-                    .font(DS.mono(9)).foregroundStyle(isHover ? DS.text : DS.textDim)
+                    .font(pal.mono(9)).foregroundStyle(isHover ? pal.text : pal.text2)
                 gc.draw(label, at: CGPoint(x: c.x, y: c.y + r * 0.12))
                 let age = Text(HiveLayout.ageLabel(from: d.startedAt, to: ctx.now).uppercased())
-                    .font(DS.mono(8)).foregroundStyle(DS.textFaint)
+                    .font(pal.mono(8)).foregroundStyle(pal.faint)
                 gc.draw(age, at: CGPoint(x: c.x, y: c.y + r * 0.42))
             }
         }
@@ -231,11 +232,11 @@ struct HiveView: View {
         return p
     }
 
-    static func ink(_ s: ModeStatus) -> Color {
+    func ink(_ s: ModeStatus) -> Color {
         switch s {
-        case .working: return DS.textDim
-        case .idle, .done: return DS.textFaint
-        default: return DS.status(s)
+        case .working: return pal.text2
+        case .idle, .done: return pal.faint
+        default: return pal.status(s)
         }
     }
 }
