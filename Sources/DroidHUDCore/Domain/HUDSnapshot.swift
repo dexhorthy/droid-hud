@@ -121,9 +121,12 @@ public struct DroidWorkstream: Codable, Hashable, Sendable, Identifiable {
         status == .running || status == .pending || needsInput || progress.isBusy
     }
 
-    /// The orchestrator's status, or "agents working" when it is idle but its agents aren't.
+    /// The orchestrator's status, or what its agents are doing when it is idle but they aren't.
     public func activityLabel(_ progress: WorkstreamProgress) -> String {
-        status != .running && progress.working > 0 ? "agents working" : status.rawValue
+        guard status != .running else { return status.rawValue }
+        if progress.working > 0 { return "agents working" }
+        if progress.waiting > 0 { return "agents waiting" }
+        return status.rawValue
     }
 }
 

@@ -33,6 +33,8 @@ final class LiveDataTests: XCTestCase {
         XCTAssertEqual(HUDStats(snapshot: snap, now: now).activeWorkstreams, 1)
         XCTAssertEqual(busy.activityLabel(snap.progress(of: busy)), "agents working")
         XCTAssertEqual(done.activityLabel(snap.progress(of: done)), "idle")
+        XCTAssertEqual(done.activityLabel(WorkstreamProgress(total: 1, waiting: 1)), "agents waiting")
+        XCTAssertTrue(done.isActive(WorkstreamProgress(total: 1, waiting: 1)))
     }
 
     func testDemoTokenAnalyticsMatchesAPIOrder() async throws {
