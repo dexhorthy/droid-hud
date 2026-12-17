@@ -60,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
             .sink { [weak hud] corner in hud?.snap(to: corner) }
             .store(in: &cancellables)
 
+        openRequestedWindows()
         if let step = Self.requestedOnboardingStep() {
             showOnboarding(at: step)
         } else if OnboardingPolicy.shouldShow(completed: store.settings.onboardingCompleted, isFirstLaunch: store.isFirstLaunch,
@@ -72,6 +73,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
     private struct HotkeyChoice: Equatable {
         var enabled: Bool
         var toggle: HUDHotkey
+    }
+
+    /// `--show=popover,dashboard,settings,palette` opens those windows at launch, for screenshots and QA.
+    private func openRequestedWindows() {
+        guard let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--show=") }) else { return }
+        let names = arg.dropFirst("--show=".count).split(separator: ",").map(String.init)
+        // The status item button has no window frame until the first layout pass.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self else { return }
+            for name in names {
+                switch name {
+                case "dashboard": self.showDashboard()
+                case "settings": self.showSettings()
+                case "palette": self.showPalette()
+                case "popover": self.statusItem?.showPopover()
+                default: break
+                }
+            }
+        }
     }
 
     /// `--onboarding` opens the first-run window at the start; `--onboarding-step=<name>` at a step.
