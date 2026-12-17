@@ -282,6 +282,7 @@ func runMain() async {
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
     let client = makeClient(o)
+    if cmd != "watch" { client.retryPolicy = .oneShot }
     var lopts = LoaderOptions()
     lopts.maxSessions = o.limit
     lopts.includeSubagents = o.subagents

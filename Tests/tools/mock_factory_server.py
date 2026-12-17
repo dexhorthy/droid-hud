@@ -11,7 +11,12 @@ documented operation, or send undocumented query parameters, get a 404/400 and a
 listed at GET /__violations, so a test can fail on them.
 
 `X-Mock-Fault: 429` (or 500, 503) on a request makes the server answer with that
-status, which lets a test check error handling without a real outage.
+status, which lets a test check error handling without a real outage. A client that
+can't add headers (the CLI) can arm faults instead: POST /__fault with
+{"status": 503, "count": 2, "path": "/api/v0/sessions"} fails the next 2 requests whose
+path starts with "path" (any path when omitted; count -1, the default, means until
+cleared). A 429 carries "Retry-After: 7" unless the spec sets "retry_after".
+POST /__fault with {} clears it. GET /__requests lists the requests seen so far.
 """
 import argparse
 import json
@@ -45,7 +50,22 @@ def load(path):
 
 OPS = load(os.path.join(FIXTURES, "contract", "operations.json"))["operations"]
 VIOLATIONS = []
+REQUESTS = []
+FAULT = {}
 LOCK = threading.Lock()
+
+
+def take_fault(path):
+    with LOCK:
+        if not FAULT or not path.startswith(FAULT.get("path", "")):
+            return None
+        status, retry_after = int(FAULT["status"]), FAULT.get("retry_after")
+        count = int(FAULT.get("count", -1))
+        if count > 0:
+            FAULT["count"] = count - 1
+            if count == 1:
+                FAULT.clear()
+        return status, retry_after
 
 
 def match(method, raw_path):
@@ -89,14 +109,14 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("MOCK_VERBOSE"):
             sys.stderr.write("mock: " + fmt % args + "\n")
 
-    def reply(self, status, obj):
+    def reply(self, status, obj, retry_after=None):
         data = json.dumps(obj).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Date", formatdate(usegmt=True))
         if status == 429:
-            self.send_header("Retry-After", "7")
+            self.send_header("Retry-After", retry_after or "7")
         self.end_headers()
         self.wfile.write(data)
 
@@ -105,6 +125,18 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/__violations":
             with LOCK:
                 return self.reply(200, {"violations": list(VIOLATIONS)})
+        if parsed.path == "/__requests":
+            with LOCK:
+                return self.reply(200, {"requests": list(REQUESTS)})
+        if parsed.path == "/__fault" and method == "POST":
+            length = int(self.headers.get("Content-Length") or 0)
+            spec = json.loads(self.rfile.read(length) or b"{}") if length else {}
+            with LOCK:
+                FAULT.clear()
+                FAULT.update(spec)
+            return self.reply(200, {"fault": spec})
+        with LOCK:
+            REQUESTS.append(f"{method} {self.path}")
         if not (self.headers.get("Authorization") or "").startswith("Bearer "):
             return self.reply(401, {"detail": "Missing bearer token"})
         op = match(method, parsed.path)
@@ -118,9 +150,10 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     VIOLATIONS.append(f"{op['operationId']}: undocumented query parameter {name}")
                 return self.reply(400, {"detail": f"unknown query parameter {name}"})
-        fault = self.headers.get("X-Mock-Fault")
+        header = self.headers.get("X-Mock-Fault")
+        fault = (int(header), None) if header else take_fault(parsed.path)
         if fault:
-            return self.reply(int(fault), {"detail": f"injected {fault}"})
+            return self.reply(fault[0], {"detail": f"injected {fault[0]}"}, retry_after=fault[1])
         length = int(self.headers.get("Content-Length") or 0)
         if length:
             self.rfile.read(length)
