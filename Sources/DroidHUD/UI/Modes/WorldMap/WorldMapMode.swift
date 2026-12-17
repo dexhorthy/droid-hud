@@ -59,16 +59,16 @@ struct WorldMapView: View {
             }
 
             if !ctx.droids.isEmpty && pins.isEmpty && homeless.isEmpty == false && sc != .strip {
-                Text("NO MACHINES REPORTED").dsLabel(p.text3)
-                    .position(x: map.midX, y: map.midY)
+                emptyLabel("NO MACHINES REPORTED", at: CGPoint(x: map.midX, y: map.midY))
             }
             if ctx.droids.isEmpty {
-                Text("NO MACHINES ONLINE").dsLabel(p.text3).position(x: map.midX, y: map.midY)
+                emptyLabel(sc == .strip ? "NO MACHINES" : "NO MACHINES ONLINE", at: CGPoint(x: map.midX, y: map.midY))
             }
             if sc != .strip { header(pins: pins) }
             switch sc {
             case .strip: stripChips(pins, homeless: homeless, byId: byId, x: mapArea.maxX + 12)
-            case .column, .regular: machineList(pins, homeless: homeless, byId: byId, top: mapArea.maxY + 8)
+            case .column, .regular:
+                if !ctx.droids.isEmpty { machineList(pins, homeless: homeless, byId: byId, top: mapArea.maxY + 8) }
             case .large: legend(homeless: homeless.count)
             case .compact: EmptyView()
             }
@@ -161,12 +161,22 @@ struct WorldMapView: View {
 
     // MARK: Chrome
 
+    private func machines(_ n: Int) -> String { "\(n) \(n == 1 ? "MACHINE" : "MACHINES")" }
+
+    private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
+        Text(s).dsLabel(p.text3)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
+            .position(pt)
+    }
+
     private func header(pins: [WorldMapLayout.Pin]) -> some View {
         HStack(spacing: 8) {
             Text("World map").dsLabel(p.text2).lineLimit(1)
             Spacer(minLength: 4)
             if sc != .column {
-                Text(sc == .compact ? "\(pins.count) MACHINES" : "\(pins.count) MACHINES · \(ctx.droids.count) DROIDS")
+                Text(sc == .compact ? machines(pins.count) : machines(pins.count) + " · \(ctx.droids.count) \(ctx.droids.count == 1 ? "DROID" : "DROIDS")")
                     .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
             }
         }
