@@ -1,0 +1,188 @@
+name: Release
+
+# Push a tag like v0.2.0 (scripts/release.sh makes one) to build every artifact and open a
+# draft GitHub release. Run it by hand to build the artifacts without releasing anything.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to stamp into the test build (no release is created)
+        required: true
+        default: 0.0.0-dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Work out the version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$EVENT" == "push" ]]; then version="${REF_NAME#v}"; else version="${INPUT_VERSION#v}"; fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a release version"; exit 1
+          fi
+          prerelease=false; [[ "$version" == *-* ]] && prerelease=true
+          if [[ "$EVENT" == "push" ]] && ! scripts/release-notes.sh "$version" > /dev/null; then
+            echo "::error::Add a '## [$version]' section to CHANGELOG.md before tagging (scripts/release.sh does it)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Building Droid HUD $version (prerelease: $prerelease)" >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    name: macOS app and CLI
+    needs: version
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: swift --version
+      - name: Stamp version
+        run: scripts/set-version.sh "$VERSION"
+      - name: Test
+        run: swift test --parallel
+      - name: Build the app (universal)
+        run: UNIVERSAL=1 scripts/bundle-app.sh
+      - name: Sign and notarize the app
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/sign-notarize.sh app "dist/Droid HUD.app"
+      - name: Zip the app
+        run: |
+          cd dist
+          rm -f DroidHUD.zip
+          ditto -c -k --keepParent "Droid HUD.app" "DroidHUD-${VERSION}.zip"
+      - name: Build the disk image
+        run: scripts/make-dmg.sh "$VERSION"
+      - name: Sign and notarize the disk image
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/sign-notarize.sh dmg "dist/DroidHUD-${VERSION}.dmg"
+      - name: Package the CLI (universal)
+        run: scripts/package-cli.sh "$VERSION"
+      - name: Verify artifacts
+        run: |
+          app="dist/Droid HUD.app"
+          plutil -lint "$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+          lipo -archs "$app/Contents/MacOS/DroidHUD" | grep -q arm64
+          lipo -archs "$app/Contents/MacOS/DroidHUD" | grep -q x86_64
+          codesign --verify --deep --strict "$app"
+          hdiutil imageinfo "dist/DroidHUD-${VERSION}.dmg" > /dev/null
+          tar -xzf "dist/droidhud-${VERSION}-macos-universal.tar.gz" -C "$RUNNER_TEMP" droidhud
+          test "$("$RUNNER_TEMP/droidhud" version)" = "droidhud ${VERSION}"
+          "$RUNNER_TEMP/droidhud" --demo --no-color status > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          if-no-files-found: error
+          path: |
+            dist/DroidHUD-*.dmg
+            dist/DroidHUD-*.zip
+            dist/droidhud-*-macos-universal.tar.gz
+
+  linux-cli:
+    name: Linux CLI
+    needs: version
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp version
+        run: scripts/set-version.sh "$VERSION"
+      - name: Package the CLI
+        run: scripts/package-cli.sh "$VERSION"
+      - name: Smoke test
+        run: |
+          mkdir -p /tmp/cli && tar -xzf "dist/droidhud-${VERSION}-linux-x86_64.tar.gz" -C /tmp/cli
+          /tmp/cli/droidhud --demo --no-color status > /dev/null
+          /tmp/cli/droidhud --demo --json needs > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          if-no-files-found: error
+          path: dist/droidhud-*-linux-*.tar.gz
+
+  release:
+    name: Draft GitHub release
+    needs: [version, macos, linux-cli]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Homebrew cask and formula
+        run: scripts/render-homebrew.sh "$VERSION" dist
+      - name: Checksums
+        run: |
+          cd dist
+          cp homebrew/droid-hud.rb homebrew/droidhud.rb .
+          sha256sum DroidHUD-*.dmg DroidHUD-*.zip droidhud-*.tar.gz droid-hud.rb droidhud.rb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Release notes
+        run: |
+          {
+            scripts/release-notes.sh "$VERSION"
+            echo
+            echo "## Install"
+            echo
+            echo "- **App:** download \`DroidHUD-${VERSION}.dmg\`, open it and drag Droid HUD into Applications."
+            echo "- **Homebrew:** \`brew install --cask dexhorthy/tap/droid-hud\` and \`brew install dexhorthy/tap/droidhud\`."
+            echo "- **CLI only:** \`droidhud-${VERSION}-macos-universal.tar.gz\` or \`droidhud-${VERSION}-linux-x86_64.tar.gz\`."
+            echo
+            echo "Check downloads with \`shasum -a 256 -c SHA256SUMS.txt\`."
+          } > "$RUNNER_TEMP/notes.md"
+      - name: Create the draft release
+        run: |
+          flags=(--draft --verify-tag --title "Droid HUD ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md")
+          [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+          gh release create "$TAG" "${flags[@]}" \
+            dist/DroidHUD-*.dmg dist/DroidHUD-*.zip dist/droidhud-*.tar.gz \
+            dist/droid-hud.rb dist/droidhud.rb dist/SHA256SUMS.txt
+          echo "Draft release created: review and publish it on GitHub." >> "$GITHUB_STEP_SUMMARY"
