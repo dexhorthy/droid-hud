@@ -178,6 +178,12 @@ public final class DemoWorld: @unchecked Sendable {
             }
         }
         if profile == .realWaiting, let id = order.first(where: { sessions[$0]?.title == RealFleet.waitingTitle }) { askQuestion(id) }
+        if profile == .realWaiting, let id = order.first(where: { sessions[$0]?.title == RealFleet.errorTitle }),
+           let offline = computers.first(where: { $0.name == RealFleet.offlineMachine }) {
+            // Views show a running droid on an offline computer as errored; frozen so it never finishes.
+            sessions[id]?.computerId = offline.id
+            frozen.insert(id)
+        }
     }
 
     private func populateAutomations(now: EpochMillis) {
@@ -431,7 +437,7 @@ public final class DemoWorld: @unchecked Sendable {
                     usage.factoryCredits = k.factoryCredits
                     k.usage = usage
                     let comp = computers.first { $0.id == k.computerId }
-                    k.computer = comp.map { SessionComputerRef(id: $0.id, name: $0.name, status: $0.status, providerStatus: $0.providerStatus, isOnline: true) }
+                    k.computer = comp.map { SessionComputerRef(id: $0.id, name: $0.name, status: $0.status, providerStatus: $0.providerStatus, isOnline: $0.isOnline(now: clock())) }
                     return k
                 }
                 return ok(ChildSessionList(sessions: kids))

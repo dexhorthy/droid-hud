@@ -76,7 +76,11 @@ final class DroidTitlesTests: XCTestCase {
         XCTAssertEqual(fleet.filter { $0.status == .done }.count, 2)
         XCTAssertEqual(fleet.filter { $0.status == .waiting }.count, 0)
         XCTAssertEqual(Set(fleet.compactMap(\.workstream)).count, 6)
-        XCTAssertEqual(ModeDroid.realFleet(waiting: true).filter { $0.status == .waiting }.count, 1)
+        let waiting = ModeDroid.realFleet(waiting: true)
+        XCTAssertEqual(waiting.filter { $0.status == .waiting }.count, 1)
+        XCTAssertEqual(waiting.filter { $0.status == .error }.map(\.title), [RealFleet.errorTitle])
+        XCTAssertEqual(waiting.filter { $0.status == .working }.count, 10)
+        XCTAssertEqual(fleet.filter { $0.status == .error }.count, 0)
         XCTAssertEqual(ModeDroid.realFleet(), fleet, "identical on every run")
     }
 
@@ -108,7 +112,10 @@ final class DroidTitlesTests: XCTestCase {
         let loader = SnapshotLoader(client: DemoTransport.client(world: world))
         var snap = try await loader.load(includeFleet: false, previous: nil)
         XCTAssertEqual(snap.sessions.filter(\.needsInput).map(\.title), [RealFleet.waitingTitle])
+        func errored() -> [String] { snap.sessions.filter { ModeStatus(session: $0) == .error }.map(\.title) }
+        XCTAssertEqual(errored(), [RealFleet.errorTitle])
         for _ in 0..<40 { snap = try await loader.load(includeFleet: false, previous: snap) }
         XCTAssertEqual(snap.sessions.filter(\.needsInput).count, 1)
+        XCTAssertEqual(errored(), [RealFleet.errorTitle], "the offline droid stays errored")
     }
 }

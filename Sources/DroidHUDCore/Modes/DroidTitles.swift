@@ -120,7 +120,7 @@ public enum DemoProfile: String, CaseIterable, Sendable {
     /// Shaped like Dexter's real fleet on a calm day: 26 droids, 12 working, 12 idle, 2 done, nobody waiting,
     /// 6 workstreams whose droid titles share a long prefix.
     case real
-    /// `real` with one droid waiting on you.
+    /// `real` with one droid waiting on you and one stuck on an offline computer.
     case realWaiting = "real-waiting"
 
     /// From `--demo-profile=<id>` or `--demo-profile <id>`; nil when absent or unknown.
@@ -186,6 +186,10 @@ public enum RealFleet {
     ]
     /// The droid that waits on you in `DemoProfile.realWaiting`.
     public static let waitingTitle = "Payments v3: ledger backfill for EU accounts"
+    /// The working droid that errors in `DemoProfile.realWaiting`: its computer is offline.
+    public static let errorTitle = "Mac views: Isometric Colony and Hive cleanup"
+    /// The offline computer `errorTitle` runs on.
+    public static let offlineMachine = "gpu-box"
 }
 
 extension ModeDroid {
@@ -195,10 +199,12 @@ extension ModeDroid {
         func add(_ title: String, working: Bool, workstream: String?) {
             let i = out.count
             let done = !working && RealFleet.doneTitles.contains(title)
-            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting : (working ? .working : (done ? .done : .idle))
+            let status: ModeStatus = waiting && title == RealFleet.waitingTitle ? .waiting
+                : waiting && title == RealFleet.errorTitle ? .error
+                : (working ? .working : (done ? .done : .idle))
             out.append(ModeDroid(
                 id: String(format: "real-%02d", i + 1), title: title, status: status, workstream: workstream,
-                machine: i % 3 == 0 ? "factory-cloud-1" : "dex-macbook-pro",
+                machine: status == .error ? RealFleet.offlineMachine : (i % 3 == 0 ? "factory-cloud-1" : "dex-macbook-pro"),
                 startedAt: demoNow.addingTimeInterval(-Double(1_800 + (i * 1_291) % 10_800)),
                 lastActivity: demoNow.addingTimeInterval(-Double(working ? (i * 37) % 120 : 900 + (i * 613) % 7_200)),
                 progress: working ? Double(20 + (i * 29) % 70) / 100 : (done ? 1 : nil),
