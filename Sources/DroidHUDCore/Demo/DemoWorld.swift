@@ -34,6 +34,8 @@ public final class DemoWorld: @unchecked Sendable {
     private var automations: [Automation] = []
     private var runs: [String: [AutomationRun]] = [:]
     private var nextId = 1
+    /// Demo-only progress per session (0...1). The API has no progress field, so view modes get it from here in demo mode.
+    private var progress: [String: Double] = [:]
 
     public init(seed: UInt64 = 42, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.rng = SplitMix64(seed: seed)
@@ -146,6 +148,11 @@ public final class DemoWorld: @unchecked Sendable {
                         tags: tags, factoryCredits: Double(rng.next() % 400_000) + 8_000)
         if status == .idle { s.completedAt = updated }
         s.usage = Self.seedUsage(rng: &rng)
+        switch status {
+        case .idle: progress[id] = 1
+        case .running: progress[id] = Double(rng.next() % 80 + 5) / 100
+        default: progress[id] = 0
+        }
         if chance(0.4) {
             let n = Int(rng.next() % 9000) + 100
             s.artifacts = [SessionArtifact(id: "pr-\(n)", url: "https://github.com/\(repo)/pull/\(n)", title: "PR #\(n)", provider: "github", kind: "pull_request")]
@@ -201,6 +208,12 @@ public final class DemoWorld: @unchecked Sendable {
         u.cacheReadTokens += (input * 2.5).rounded()
         return u
     }
+    /// Demo progress (0...1) for every session: 1 once finished, rising each tick while running.
+    public func progressBySession() -> [String: Double] {
+        lock.lock(); defer { lock.unlock() }
+        return progress
+    }
+
     /// Moves the world forward one tick.
     public func advance() {
         lock.lock(); defer { lock.unlock() }
@@ -220,8 +233,11 @@ public final class DemoWorld: @unchecked Sendable {
                 s.messageCount = (s.messageCount ?? 0) + Int(rng.next() % 3)
                 s.factoryCredits = (s.factoryCredits ?? 0) + Double(rng.next() % 4_000)
                 s.usage = Self.grow(s.usage ?? TokenUsage(), rng: &rng)
+                // Never reaches 1 while running; finishing sets it to 1.
+                progress[id] = min(0.97, (progress[id] ?? 0) + Double(rng.next() % 40 + 10) / 1000)
                 if !isOrchestrator && chance(0.08) {
                     s.status = .idle; s.completedAt = now
+                    progress[id] = 1
                     if s.artifacts == nil, let root = s.sessionSettings?.worktree?.repoRoot,
                        let repo = Self.repos.first(where: { root.hasSuffix("/" + ($0.split(separator: "/").last.map(String.init) ?? "")) }) {
                         let n = Int(rng.next() % 9000) + 100
@@ -236,7 +252,10 @@ public final class DemoWorld: @unchecked Sendable {
             case .pending:
                 if chance(0.5) { s.status = .running; s.updatedAt = now }
             case .idle, .unknown:
-                if chance(isOrchestrator ? 0.01 : 0.025) { s.status = .pending; s.updatedAt = now; s.completedAt = nil }
+                if chance(isOrchestrator ? 0.01 : 0.025) {
+                    s.status = .pending; s.updatedAt = now; s.completedAt = nil
+                    progress[id] = 0
+                }
             }
             sessions[id] = s
         }

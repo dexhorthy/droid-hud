@@ -34,4 +34,31 @@ final class DemoUsageTests: XCTestCase {
         }
         XCTAssertGreaterThan(grew, 0)
     }
+
+    func testDemoProgressRisesWhileWorkingAndIsFullWhenDone() async throws {
+        let world = DemoWorld(seed: 5)
+        let client = DemoTransport.client(world: world)
+        let sessions = try await client.listSessions(limit: 100).sessions
+        let p0 = world.progressBySession()
+        for s in sessions {
+            let p = try XCTUnwrap(p0[s.id], "\(s.title ?? s.id) has no progress")
+            XCTAssertTrue((0...1).contains(p))
+            if s.status == .idle && s.completedAt != nil { XCTAssertEqual(p, 1) }
+            if s.status == .running { XCTAssertLessThan(p, 1) }
+        }
+        world.advance()
+        let p1 = world.progressBySession()
+        let after = try await client.listSessions(limit: 100).sessions
+        let wasRunning = Set(sessions.filter { $0.status == .running && $0.attention == nil }.map(\.id))
+        var rose = 0
+        for s in after where wasRunning.contains(s.id) && s.status == .running {
+            XCTAssertGreaterThanOrEqual(p1[s.id]!, p0[s.id]!)
+            if p1[s.id]! > p0[s.id]! { rose += 1 }
+        }
+        XCTAssertGreaterThan(rose, 0)
+
+        let droid = ModeDroid(id: "a", title: "A", status: .working, tokens: 5).with(progress: 0.4)
+        XCTAssertEqual(droid.progress, 0.4)
+        XCTAssertEqual(droid.tokens, 5)
+    }
 }
