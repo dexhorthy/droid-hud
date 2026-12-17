@@ -11,6 +11,7 @@ enum CardHandMode {
 
 struct CardHandView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -37,7 +38,7 @@ struct CardHandView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Hand").dsLabel(DS.textDim)
+                    Text("Hand").dsLabel(pal.text2, in: pal)
                     field(droids)
                     summary(droids).frame(width: 170, alignment: .trailing)
                 }
@@ -52,7 +53,7 @@ struct CardHandView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -60,12 +61,12 @@ struct CardHandView: View {
     private func header(_ droids: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Card hand").dsLabel(DS.textDim).lineLimit(1)
+                Text("Card hand").dsLabel(pal.text2, in: pal).lineLimit(1)
                 Spacer(minLength: DS.space(1))
                 summary(droids)
             }
@@ -79,16 +80,16 @@ struct CardHandView: View {
         let hand = droids.filter { CardHandLayout.zone($0.status) == .hand }.count
         return HStack(spacing: DS.space(2)) {
             if isStrip, let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
                 if narrow || isStrip {
-                    Text("\(droids.count)").dsLabel(DS.textDim, size: 9).monospacedDigit()
+                    Text("\(droids.count)").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 } else {
-                    Text("\(board) board").dsLabel(DS.textDim, size: 9).monospacedDigit()
-                    Text("\(hand) hand").dsLabel(DS.textDim, size: 9).monospacedDigit()
+                    Text("\(board) board").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
+                    Text("\(hand) hand").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 }
                 if waiting > 0 {
-                    Text(narrow ? "\(waiting) play" : "\(waiting) playable").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text(narrow ? "\(waiting) play" : "\(waiting) playable").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
                 }
             }
         }
@@ -100,15 +101,15 @@ struct CardHandView: View {
             ForEach([ModeStatus.working, .waiting, .idle, .error], id: \.self) { s in
                 HStack(spacing: DS.space(1)) {
                     Canvas { g, size in
-                        Self.glyph(s, in: &g, at: CGPoint(x: size.width / 2, y: size.height / 2), radius: 2.5, time: 0)
+                        Self.glyph(s, in: &g, at: CGPoint(x: size.width / 2, y: size.height / 2), radius: 2.5, time: 0, pal: pal)
                     }
                     .frame(width: 10, height: 10)
-                    Text(s.label).dsLabel(DS.textDim, size: 9).lineLimit(1)
+                    Text(s.label).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
             if ctx.sizeClass == .large {
-                Text("○ cost = tokens · □ attack = progress or age · ◇ health = freshness").dsLabel(DS.textFaint, size: 9).lineLimit(1)
+                Text("○ cost = tokens · □ attack = progress or age · ◇ health = freshness").dsLabel(pal.faint, size: 9, in: pal).lineLimit(1)
             }
         }
     }
@@ -142,7 +143,7 @@ struct CardHandView: View {
                         .help("\(d.title) · \(d.status.label)")
                 }
                 if droids.isEmpty {
-                    Text("No cards in play").dsLabel(DS.textDim)
+                    Text("No cards in play").dsLabel(pal.text2, in: pal)
                         .frame(width: isStrip ? max(geo.size.width - layout.grave.width, 0) : geo.size.width,
                                height: isStrip ? geo.size.height : layout.boardArea.height)
                 }
@@ -157,16 +158,16 @@ struct CardHandView: View {
             let y = layout.boardArea.maxY + 4
             var line = Path()
             line.move(to: CGPoint(x: 0, y: y)); line.addLine(to: CGPoint(x: size.width, y: y))
-            g.stroke(line, with: .color(DS.line), lineWidth: 0.5)
+            g.stroke(line, with: .color(pal.line), lineWidth: 0.5)
             if layout.board.isEmpty && !droids.isEmpty && layout.boardArea.height > 20 {
-                g.draw(Text("BOARD EMPTY").font(DS.mono(9)).foregroundColor(DS.textFaint),
+                g.draw(Text("BOARD EMPTY").font(pal.mono(9)).foregroundColor(pal.faint),
                        at: CGPoint(x: layout.boardArea.midX, y: layout.boardArea.midY))
             }
         } else if !layout.hand.isEmpty && !layout.board.isEmpty {
             let x = (layout.handArea.maxX + layout.boardArea.minX) / 2
             var line = Path()
             line.move(to: CGPoint(x: x, y: 2)); line.addLine(to: CGPoint(x: x, y: size.height - 2))
-            g.stroke(line, with: .color(DS.line), lineWidth: 0.5)
+            g.stroke(line, with: .color(pal.line), lineWidth: 0.5)
         }
         // Graveyard: a face-down pile with the count of finished droids.
         let gr = layout.grave
@@ -174,17 +175,17 @@ struct CardHandView: View {
             for k in (0..<min(layout.graveCount, 3)).reversed() {
                 let r = gr.offsetBy(dx: CGFloat(k) * -1.5, dy: CGFloat(k) * -1.5)
                 let shape = Path(roundedRect: r, cornerRadius: min(3, r.width / 8))
-                g.fill(shape, with: .color(DS.surface))
-                g.stroke(shape, with: .color(DS.line), lineWidth: 1)
+                g.fill(shape, with: .color(pal.surface))
+                g.stroke(shape, with: .color(pal.line), lineWidth: 1)
             }
         } else {
-            g.stroke(Path(roundedRect: gr, cornerRadius: min(3, gr.width / 8)), with: .color(DS.line),
+            g.stroke(Path(roundedRect: gr, cornerRadius: min(3, gr.width / 8)), with: .color(pal.line),
                      style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
         }
-        let count = Text(verbatim: "\(layout.graveCount)").font(DS.mono(gr.width >= 30 ? 12 : 9)).foregroundColor(DS.textDim)
+        let count = Text(verbatim: "\(layout.graveCount)").font(pal.mono(gr.width >= 30 ? 12 : 9)).foregroundColor(pal.text2)
         g.draw(count, at: CGPoint(x: gr.midX, y: gr.midY))
         if gr.width >= 40 {
-            g.draw(Text("GRAVE").font(DS.mono(8)).foregroundColor(DS.textFaint), at: CGPoint(x: gr.midX, y: gr.maxY - 7))
+            g.draw(Text("GRAVE").font(pal.mono(8)).foregroundColor(pal.faint), at: CGPoint(x: gr.midX, y: gr.maxY - 7))
         }
         // Cards; the hovered card is drawn again last so its outline is never covered.
         // Overlapping cards (the hand, and the board in a strip) show only the part the next card leaves uncovered.
@@ -205,24 +206,24 @@ struct CardHandView: View {
         let w = r.width
         let shape = Path(roundedRect: r, cornerRadius: min(3, w / 8))
         let isHovered = d.id == hovered
-        g.fill(shape, with: .color(d.status == .idle ? DS.sunken : DS.surface))
-        let stroke: Color = isHovered ? DS.text : d.status == .waiting ? DS.accent : d.status == .idle ? DS.line : DS.lineStrong
+        g.fill(shape, with: .color(d.status == .idle ? pal.sunken : pal.surface))
+        let stroke: Color = isHovered ? pal.text : d.status == .waiting ? pal.accent : d.status == .idle ? pal.line : pal.lineStrong
         g.stroke(shape, with: .color(stroke), lineWidth: isHovered ? 1.5 : 1)
         let s = CardHandLayout.stats(status: d.status, progress: d.progress, tokens: d.tokens, startedAt: d.startedAt,
                                      lastActivity: d.lastActivity, now: ctx.now)
-        let numberColor = d.status == .idle ? DS.textDim : DS.text
+        let numberColor = d.status == .idle ? pal.text2 : pal.text
         guard w >= 26 else {
-            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.midY), radius: max(min(w * 0.14, 3.5), 1.5), time: time)
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.midY), radius: max(min(w * 0.14, 3.5), 1.5), time: time, pal: pal)
             return
         }
         let inset: CGFloat = w >= 56 ? 5 : 3
-        let font = DS.mono(w >= 56 ? 9 : 8)
+        let font = pal.mono(w >= 56 ? 9 : 8)
         let badge: CGFloat = w >= 56 ? 13 : 10
         // Cost: a circle at the top left.
         let cost = CGRect(x: r.minX + inset, y: r.minY + inset, width: badge, height: badge)
         let showsCost = visible >= badge + inset
         if showsCost {
-            g.stroke(Path(ellipseIn: cost), with: .color(DS.lineStrong), lineWidth: 1)
+            g.stroke(Path(ellipseIn: cost), with: .color(pal.lineStrong), lineWidth: 1)
             g.draw(Text(verbatim: s.cost.map(String.init) ?? "–").font(font).foregroundColor(numberColor), at: CGPoint(x: cost.midX, y: cost.midY))
         }
         // A mostly covered card shows a spine: cost on top if it fits, status glyph under it,
@@ -232,32 +233,32 @@ struct CardHandView: View {
                 let r0 = min(visible * 0.22, 3)
                 let x = r.minX + min(visible / 2, inset + badge / 2)
                 let y = showsCost ? cost.maxY + r0 * 2 + 6 : r.minY + inset + r0 * 2
-                Self.glyph(d.status, in: &g, at: CGPoint(x: x, y: y), radius: r0, time: time)
+                Self.glyph(d.status, in: &g, at: CGPoint(x: x, y: y), radius: r0, time: time, pal: pal)
             }
             return
         }
-        let titleColor = d.status == .waiting ? DS.accent : DS.textDim
+        let titleColor = d.status == .waiting ? pal.accent : pal.text2
         if w >= 56 {
-            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.minY + r.height * 0.36), radius: min(w * 0.07, 4), time: time)
-            let text = Text(d.title).font(DS.mono(8)).foregroundColor(titleColor)
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.minY + r.height * 0.36), radius: min(w * 0.07, 4), time: time, pal: pal)
+            let text = Text(d.title).font(pal.mono(8)).foregroundColor(titleColor)
             g.draw(text, in: CGRect(x: r.minX + inset, y: r.minY + r.height * 0.5, width: w - inset * 2, height: 22))
         } else if w >= 34 {
             // Narrow cards trade the centred art for the title, so a row of cards never reads as identical:
             // the glyph moves to the top right corner, opposite the cost.
-            Self.glyph(d.status, in: &g, at: CGPoint(x: r.maxX - inset - 3, y: cost.midY), radius: 2.5, time: time)
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.maxX - inset - 3, y: cost.midY), radius: 2.5, time: time, pal: pal)
             let top = cost.maxY + 3
             let bottom = r.maxY - inset - badge - 2
             if bottom - top >= 8 {
                 let lines: CGFloat = bottom - top >= 17 ? 2 : 1
-                let text = Text(d.title).font(DS.mono(7)).foregroundColor(titleColor)
+                let text = Text(d.title).font(pal.mono(7)).foregroundColor(titleColor)
                 g.draw(text, in: CGRect(x: r.minX + inset, y: top, width: w - inset * 2, height: min(bottom - top, lines * 9)))
             }
         } else {
-            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.midY), radius: min(w * 0.07, 4), time: time)
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.midY), radius: min(w * 0.07, 4), time: time, pal: pal)
         }
         // Attack in a square at the bottom left, health in a diamond at the bottom right.
         let atk = CGRect(x: r.minX + inset, y: r.maxY - inset - badge, width: badge, height: badge)
-        g.stroke(Path(atk), with: .color(DS.lineStrong), lineWidth: 1)
+        g.stroke(Path(atk), with: .color(pal.lineStrong), lineWidth: 1)
         g.draw(Text(verbatim: "\(s.attack)").font(font).foregroundColor(numberColor), at: CGPoint(x: atk.midX, y: atk.midY))
         let hc = CGPoint(x: r.maxX - inset - badge / 2, y: r.maxY - inset - badge / 2)
         let half = badge / 2 + 1
@@ -265,15 +266,15 @@ struct CardHandView: View {
         diamond.move(to: CGPoint(x: hc.x, y: hc.y - half)); diamond.addLine(to: CGPoint(x: hc.x + half, y: hc.y))
         diamond.addLine(to: CGPoint(x: hc.x, y: hc.y + half)); diamond.addLine(to: CGPoint(x: hc.x - half, y: hc.y))
         diamond.closeSubpath()
-        g.stroke(diamond, with: .color(d.status == .error ? DS.status(.error) : DS.lineStrong), lineWidth: 1)
-        g.draw(Text(verbatim: "\(s.health)").font(font).foregroundColor(d.status == .error ? DS.status(.error) : numberColor),
+        g.stroke(diamond, with: .color(d.status == .error ? pal.status(.error) : pal.lineStrong), lineWidth: 1)
+        g.draw(Text(verbatim: "\(s.health)").font(font).foregroundColor(d.status == .error ? pal.status(.error) : numberColor),
                at: hc)
     }
 
     /// Status glyphs from the design language; they read without colour.
-    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double) {
+    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double, pal: DS.Palette) {
         let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let color = DS.status(s)
+        let color = pal.status(s)
         switch s {
         case .working:
             g.fill(dot, with: .color(color))
