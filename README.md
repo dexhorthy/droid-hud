@@ -4,7 +4,13 @@ A native macOS heads-up display for every Factory droid you have running. It liv
 
 It ships with a terminal twin, `droidhud`, that runs anywhere Swift runs (including Linux) and uses the same engine.
 
-> Screenshots to come. The app has not yet been run on a Mac; see [Status](#status).
+> Screenshots to come. The app has not yet been run on a Mac; see [Status](#status). Until then, here are **mockups** rendered from demo data with the app's real theme colors (HTML replicas, not app screenshots; regenerate with `python3 design/mockups/build.py`):
+
+| HUD panel | Menu bar popover |
+| --- | --- |
+| ![HUD panel mockup](design/mockups/hud-panel-midnight.png) | ![Menu bar popover mockup](design/mockups/menubar-popover.png) |
+
+More: [dashboard](design/mockups/dashboard.png), [all six themes](design/mockups/hud-themes.png), [notification](design/mockups/notification.png).
 
 ## What it does
 
