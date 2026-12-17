@@ -9,6 +9,7 @@ enum ModeRegistry {
         FogOfWarMode.descriptor,
         HighScoresMode.descriptor,
         InitiativeMode.descriptor,
+        IsometricColonyMode.descriptor,
         ListMode.descriptor,
         OrbitsMode.descriptor,
         PartyMode.descriptor,
