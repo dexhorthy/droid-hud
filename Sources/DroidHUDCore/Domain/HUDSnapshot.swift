@@ -205,17 +205,13 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
     /// One pass over the sessions rather than a search per agent, which took seconds for
     /// hundreds of workstreams over a 10k-session fleet.
     public func agents(of ws: DroidWorkstream) -> [DroidSession] {
-        let wanted = Set(ws.agentIds)
-        guard !wanted.isEmpty else { return [] }
-        let byId = Dictionary(sessions.lazy.filter { wanted.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return ws.agentIds.compactMap { byId[$0] }
+        ws.agentIds.compactMap(session(_:))
     }
 
     /// Agents of every workstream in one pass, keyed by workstream id. Views that list
     /// many workstreams should use this instead of calling `agents(of:)` per row.
     public func agentsByWorkstream() -> [String: [DroidSession]] {
-        let byId = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return Dictionary(workstreams.map { ws in (ws.id, ws.agentIds.compactMap { byId[$0] }) }, uniquingKeysWith: { a, _ in a })
+        Dictionary(workstreams.map { ws in (ws.id, ws.agentIds.compactMap(session(_:))) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// `progress(of:)` for every workstream in one pass, keyed by workstream id.
