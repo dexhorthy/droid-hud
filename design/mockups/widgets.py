@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Mockups of Droid HUD's widgets and Control Center control (HTML -> PNG via headless Chrome).
+"""Mockups of Droid HUD's widgets and Control Center controls (HTML -> PNG via headless Chrome).
 
 Uses the same demo snapshot, theme palette and helpers as build.py, and mirrors
-WidgetSnapshot.make (Sources/DroidHUDCore/Integrations/WidgetSnapshot.swift) for what each
-widget shows. Run: python3 design/mockups/widgets.py [widgets-desktop widgets-themes]
+WidgetSnapshot.make and WidgetDroid.timeLabel (Sources/DroidHUDCore/Integrations/WidgetSnapshot.swift)
+for what each widget shows. Run: python3 design/mockups/widgets.py [widgets-desktop widgets-themes]
 """
 import sys
 
 import build as B
 
-T0 = B.THEMES["midnight"]
 DAY_START = B.NOW - (B.NOW % 86400)  # UTC midnight, like the demo export
 SMALL, MEDIUM_W, LARGE_H, H = 170, 364, 382, 170
 
@@ -43,9 +42,11 @@ HIST = B.history(24)
 ACTIVE = [n + r + q for _, n, r, q in HIST]
 NEEDS_LINE = [n for _, n, _, _ in HIST]
 QUIET = sum(1 for s in B.SESSIONS if B.is_stalled(s))
+STATE_LABEL = {"needsInput": "Needs input", "running": "Running", "queued": "Queued", "idle": "Idle", "archived": "Archived"}
 
 
 def subtitle(s):
+    """WidgetDroid.subtitle: "web · Needs permission"."""
     if s["state"] == "needsInput":
         kind = (s.get("attention") or {}).get("kind")
         detail = {"permission": "Needs permission", "ask-user": "Has a question"}.get(kind, "Needs you")
@@ -54,118 +55,114 @@ def subtitle(s):
     else:
         detail = None
     parts = [p for p in (s.get("repo"), detail) if p]
-    return " · ".join(parts) if parts else s["state"].capitalize()
+    return " · ".join(parts) if parts else STATE_LABEL[s["state"]]
 
 
-def timer(s):
+def time_label(s):
+    """WidgetDroid.timeLabel: "waiting 18m", "running 2h", "updated 5m ago"."""
+    def age(sec):
+        return "<1m" if sec < 60 else B.short_age(sec)
     if s["state"] == "needsInput":
-        return B.clock(waited(s)), "needs"
-    if s["state"] in ("running", "queued"):
-        return B.clock(B.NOW - s["_created"]), "sec"
-    return "", "sec"
+        return "waiting " + age(waited(s))
+    if s["state"] == "running":
+        return "running " + age(B.NOW - s["_created"])
+    if s["state"] == "queued":
+        return "queued " + age(B.NOW - s["_created"])
+    return "updated " + B.relative(s["_updated"])
 
 
 CSS = """
-.w{position:absolute;border-radius:22px;overflow:hidden;font-family:var(--font);color:var(--text);
-  box-shadow:0 12px 34px rgba(0,0,0,.35),inset 0 0 0 .5px rgba(255,255,255,.14);padding:14px}
-.w .bg{position:absolute;inset:0;background:var(--bg)}
-.w .bg2{position:absolute;inset:0}
+.w{position:absolute;border-radius:20px;overflow:hidden;font-family:var(--font);color:var(--text);
+  background:var(--bg);border:1px solid var(--border);padding:14px}
 .w .in{position:relative;height:100%;display:flex;flex-direction:column}
-.hd{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--sec)}
-.tag{margin-left:auto;font-size:9px;font-weight:500;text-transform:none;letter-spacing:0}
-.big{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
-.lbl{font-size:11px;font-weight:600;color:var(--sec);line-height:1.15}
+.hd{display:flex;align-items:center;gap:5px;font:400 10px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--sec)}
+.tag{margin-left:auto;font:400 9px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase}
+.big{font-size:44px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.lbl{font:400 9px/1.25 var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--sec)}
 .tt{font-size:11px;font-weight:500;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mini{font-size:10px}
-.tile b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.05}
-.tile span{font-size:9px;font-weight:500;color:var(--sec);text-transform:uppercase}
+.tile b{display:block;font-size:22px;font-weight:400;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.05}
+.tile span{font:400 9px/1.4 var(--mono);letter-spacing:.6px;color:var(--sec);text-transform:uppercase}
 .dr{display:flex;align-items:center;gap:6px}
 .dr .d{width:7px;height:7px;border-radius:50%;flex:none}
 .dr .tx{min-width:0;flex:1}
 .dr .t1{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dr .t2{font-size:10px;color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dr .tm{font-size:10px;font-variant-numeric:tabular-nums;flex:none}
-.bar{height:3px;border-radius:2px;background:var(--sec14);overflow:hidden;margin-top:3px}
-.cap{position:absolute;font:600 12px/1.2 %UI%;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.cc{position:absolute;border-radius:18px;background:rgba(40,40,52,.55);backdrop-filter:blur(30px) saturate(170%);
-  box-shadow:0 18px 40px rgba(0,0,0,.4),inset 0 0 0 .5px rgba(255,255,255,.2);padding:12px;color:#fff;font-family:%UI%}
-.ctl{border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:12px;font-weight:600}
-.ctl .circ{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.dr .tm{font-size:10px;font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}
+.bar{height:3px;border-radius:1px;overflow:hidden;margin-top:4px}
+.cc{position:absolute;border-radius:18px;background:#101010;border:1px solid #2E2C2B;padding:12px;color:#F4F1EF;font-family:%UI%}
+.ctl{border-radius:12px;background:#1A1918;border:1px solid #2E2C2B;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:12px;font-weight:500}
+.ctl .circ{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
 """.replace("%UI%", B.UI_FONT)
 
 
 def spark(t, w, h):
+    """ActivitySparkline drawn flat: the active line, and needs-you dashed on the same scale."""
     hi = max(max(ACTIVE), 1)
     def pts(vals):
-        return [(i * w / (len(vals) - 1), h - v / hi * (h - 2) - 1) for i, v in enumerate(vals)]
-    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts(ACTIVE))
-    need = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts(NEEDS_LINE))
-    gid = "wg" + t["id"] + str(w)
+        return " ".join(f"{i * w / (len(vals) - 1):.1f},{h - v / hi * (h - 2) - 1:.1f}" for i, v in enumerate(vals))
     return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="display:block;overflow:visible">'
-            f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{t["running"]}" stop-opacity=".35"/>'
-            f'<stop offset="1" stop-color="{t["running"]}" stop-opacity="0"/></linearGradient></defs>'
-            f'<polygon points="0,{h} {line} {w},{h}" fill="url(#{gid})"/>'
-            f'<polyline points="{line}" fill="none" stroke="{t["running"]}" stroke-width="1.5" stroke-linejoin="round"/>'
-            f'<polyline points="{need}" fill="none" stroke="{t["needsInput"]}" stroke-width="1" stroke-dasharray="2 2"/></svg>')
+            f'<polyline points="{pts(ACTIVE)}" fill="none" stroke="{t["running"]}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<polyline points="{pts(NEEDS_LINE)}" fill="none" stroke="{t["needsInput"]}" stroke-width="1" stroke-dasharray="2 2"/></svg>')
 
 
 def shell(t, x, y, w, h, inner):
-    bg2 = f"linear-gradient(135deg,{B.rgba(t['accent'], .18)},transparent 50%)"
-    scan = ('<div style="position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px)"></div>'
-            if t["scanlines"] else "")
     return (f'<div class="w" style="{B.theme_vars(t)}left:{x}px;top:{y}px;width:{w}px;height:{h}px">'
-            f'<div class="bg"></div><div class="bg2" style="background:{bg2}"></div>{scan}<div class="in">{inner}</div></div>')
+            f'<div class="in">{inner}</div></div>')
 
 
 def head(t, title, tag="Demo"):
-    return (f'<div class="hd">{B.icon("radiowaves", 11, t["accent"], 1.5)}<span>{B.esc(title)}</span>'
-            f'<span class="tag" style="color:{t["accent"]}">{B.esc(tag)}</span></div>')
-
-
-def glowc(t, c):
-    return f"text-shadow:0 0 8px {B.rgba(c, .7)};" if t["glow"] else ""
+    tag_html = f'<span class="tag" style="color:{t["accent"]}">{B.esc(tag)}</span>' if tag else ""
+    return f'<div class="hd">{B.icon("radiowaves", 11, t["accent"], 1.5)}<span>{B.esc(title)}</span>{tag_html}</div>'
 
 
 def small(t, x, y):
     first = DROIDS[0]
     c = t["needsInput"]
     inner = (head(t, "Droid HUD") + '<div style="flex:1"></div>'
-             f'<div style="display:flex;align-items:baseline;gap:5px"><span class="big" style="color:{c};{glowc(t, c)}">{NEEDS}</span>'
+             f'<div style="display:flex;align-items:baseline;gap:6px"><span class="big" style="color:{c}">{NEEDS}</span>'
              f'<span class="lbl">need<br>you</span></div>'
-             f'<div class="tt" style="margin-top:4px">{B.esc(first["title"])}</div>'
-             f'<div class="mini" style="color:{c};margin-top:2px">waiting {B.short_age(waited(first))}</div>')
+             f'<div class="tt" style="margin-top:6px">{B.esc(first["title"])}</div>'
+             f'<div class="mini" style="color:{c};margin-top:3px">{time_label(first)}</div>')
     return shell(t, x, y, SMALL, H, inner)
 
 
 def row(t, s, sub=True):
-    tm, kind = timer(s)
-    color = t["needsInput"] if kind == "needs" else t["secondaryText"]
+    needs = s["state"] == "needsInput"
+    if s["state"] in ("needsInput", "running", "queued"):
+        right = (f'<span class="tm" style="color:{t["needsInput"] if needs else t["secondaryText"]};'
+                 f'font-weight:{600 if needs else 400}">{time_label(s)}</span>')
+    elif s.get("pullRequests"):
+        right = f'<span class="tm" style="color:{t["secondaryText"]}">{B.icon("pr", 10, t["secondaryText"])} {len(s["pullRequests"])}</span>'
+    else:
+        right = ""
     dot = B.state_color(t, s["state"])
-    sh = f"box-shadow:0 0 5px {B.rgba(dot, .8)};" if t["glow"] else ""
     sub_html = f'<div class="t2">{B.esc(subtitle(s))}</div>' if sub else ""
-    return (f'<div class="dr"><span class="d" style="background:{dot};{sh}"></span><div class="tx">'
-            f'<div class="t1">{B.esc(s["title"])}</div>{sub_html}</div>'
-            f'<span class="tm" style="color:{color};font-weight:{600 if kind == "needs" else 400}">{tm}</span></div>')
+    return (f'<div class="dr"><span class="d" style="background:{dot}"></span><div class="tx">'
+            f'<div class="t1">{B.esc(s["title"])}</div>{sub_html}</div>{right}</div>')
 
 
 def tile(t, n, label, color):
-    return f'<div class="tile"><b style="color:{color if n else t["secondaryText"]};{glowc(t, color) if n else ""}">{n}</b><span>{label}</span></div>'
+    return f'<div class="tile"><b style="color:{color if n else t["secondaryText"]}">{n}</b><span>{label}</span></div>'
 
 
 def credits_line(t, w):
     frac = min(1, CREDITS_TODAY / BUDGET)
-    return (f'<div class="mini" style="display:flex;gap:4px;align-items:center;white-space:nowrap">{B.icon("bolt-circle", 11, t["accent"], 1.3)}'
-            f'<span>{B.credits(CREDITS_TODAY)}</span><span style="color:var(--sec)">today</span></div>'
-            f'<div class="bar" style="width:{w}px"><div style="width:{frac * 100:.0f}%;height:100%;background:{t["accent"]}"></div></div>')
+    return (f'<div class="mini" style="display:flex;gap:4px;align-items:center;white-space:nowrap;font-weight:500">'
+            f'{B.icon("bolt-circle", 11, t["accent"], 1.3)}'
+            f'<span style="font-variant-numeric:tabular-nums">{B.credits(CREDITS_TODAY)}</span><span style="color:var(--sec)">today</span></div>'
+            f'<div class="bar" style="width:{w}px;background:{B.rgba(t["secondaryText"], .25)}">'
+            f'<div style="width:{frac * 100:.0f}%;height:100%;background:{t["accent"]}"></div></div>')
 
 
 def medium(t, x, y):
-    left = (head(t, "Droids") + '<div style="display:flex;gap:14px;margin-top:8px">'
+    left = (head(t, "Droids") + '<div style="display:flex;gap:14px;margin-top:10px">'
             + tile(t, NEEDS, "need you", t["needsInput"]) + tile(t, RUNNING, "running", t["running"]) + '</div>'
-            f'<div style="margin:8px 0 6px">{spark(t, 128, 22)}</div>' + credits_line(t, 128))
-    rows = "".join(row(t, s, sub=False) for s in DROIDS[:4])
+            f'<div style="margin:10px 0 8px">{spark(t, 128, 22)}</div>' + credits_line(t, 128))
+    rows = DROIDS[:4]
+    body = "".join(row(t, s, sub=len(rows) <= 3) for s in rows)
     inner = (f'<div style="display:flex;gap:12px;height:100%"><div style="width:128px;flex:none">{left}</div>'
-             f'<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:9px;padding-top:2px">{rows}</div></div>')
+             f'<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding-top:1px">{body}</div></div>')
     return shell(t, x, y, MEDIUM_W, H, inner)
 
 
@@ -173,11 +170,12 @@ def large(t, x, y):
     tiles = (tile(t, NEEDS, "need you", t["needsInput"]) + tile(t, RUNNING, "running", t["running"])
              + tile(t, QUEUED, "queued", t["queued"]) + tile(t, FINISHED_HOUR, "done 1h", t["text"])
              + (tile(t, QUIET, "quiet", t["danger"]) if QUIET else ""))
-    rows = "".join(row(t, s) for s in DROIDS[:7])
+    # DroidBoardView asks for 7 rows, but only 5 two-line rows fit in a systemLarge widget at these sizes.
+    rows = "".join(row(t, s) for s in DROIDS[:5])
     ws = sum(1 for w in B.SNAP["workstreams"] if w.get("status") == "running" or w.get("needsActionCount"))
-    inner = (head(t, "Droid HUD · Demo", "") + f'<div style="display:flex;gap:16px;margin-top:8px">{tiles}</div>'
-             f'<div style="margin:8px 0">{spark(t, MEDIUM_W - 28, 34)}</div>'
-             f'<div style="height:1px;background:var(--sec14);margin-bottom:8px"></div>'
+    inner = (head(t, "Droid HUD") + f'<div style="display:flex;gap:18px;margin-top:10px">{tiles}</div>'
+             f'<div style="margin:10px 0">{spark(t, MEDIUM_W - 30, 34)}</div>'
+             f'<div style="height:1px;background:var(--border);margin-bottom:9px"></div>'
              f'<div style="display:flex;flex-direction:column;gap:6px;flex:1;overflow:hidden">{rows}</div>'
              f'<div style="display:flex;align-items:flex-end;margin-top:6px"><div>{credits_line(t, 200)}</div>'
              f'<span class="mini" style="margin-left:auto;color:var(--sec);display:flex;gap:4px;align-items:center">'
@@ -188,58 +186,71 @@ def large(t, x, y):
 def watch(t, x, y):
     s = next(d for d in DROIDS if d["state"] == "running")
     c = t["running"]
-    inner = (head(t, "Watching", "") + '<div style="flex:1"></div>'
-             f'<div style="display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:{c};{glowc(t, c)}">'
+    inner = (head(t, "Watching") + '<div style="flex:1"></div>'
+             f'<div style="display:flex;gap:6px;align-items:center;font-size:12px;font-weight:600;color:{c}">'
              f'{B.icon("bolt", 13, c, 1.2)}Running</div>'
-             f'<div class="tt" style="font-size:13px;font-weight:600;margin-top:4px;-webkit-line-clamp:3">{B.esc(s["title"])}</div>'
-             f'<div class="mini" style="color:var(--sec);margin-top:3px">running {B.short_age(B.NOW - s["_created"])}</div>')
+             f'<div class="tt" style="font-size:13px;font-weight:600;margin-top:5px;-webkit-line-clamp:3">{B.esc(s["title"])}</div>'
+             f'<div class="mini" style="color:var(--sec);margin-top:4px">{time_label(s)}</div>')
     return shell(t, x, y, SMALL, H, inner)
 
 
 def control_center(x, y):
-    t = T0
+    t = B.DARK
+    label = f"{NEEDS} need{'s' if NEEDS == 1 else ''} you" if NEEDS else "All quiet"
     return (f'<div class="cc" style="left:{x}px;top:{y}px;width:300px">'
-            f'<div style="font-size:11px;font-weight:600;opacity:.7;margin:0 2px 8px">Control Center (macOS 26)</div>'
+            f'<div style="margin:2px 2px 10px">{B.mono_caption("Control Center · macOS 26", t["secondaryText"], 9)}</div>'
             f'<div style="display:flex;flex-direction:column;gap:8px">'
-            f'<div class="ctl"><span class="circ" style="background:{t["needsInput"]}">{B.icon("excl-bubble", 16, "#1a1a1a", 1.2)}</span>'
-            f'<div><div>{NEEDS} need you</div><div style="font-size:10px;font-weight:400;opacity:.7">Next Droid</div></div></div>'
-            f'<div class="ctl"><span class="circ" style="background:rgba(255,255,255,.22)">{B.icon("rect2", 15, "#fff", 1.3)}</span>'
-            f'<div><div>Droid HUD</div><div style="font-size:10px;font-weight:400;opacity:.7">Toggle the HUD</div></div></div></div></div>')
+            f'<div class="ctl"><span class="circ" style="background:{t["needsInput"]}">{B.icon("excl-bubble", 16, "#111111", 1.2)}</span>'
+            f'<div><div>{label}</div><div style="font-size:10px;font-weight:400;color:{t["secondaryText"]};margin-top:2px">Next Droid</div></div></div>'
+            f'<div class="ctl"><span class="circ" style="background:#2E2C2B">{B.icon("rect2", 15, "#F4F1EF", 1.3)}</span>'
+            f'<div><div>Droid HUD</div><div style="font-size:10px;font-weight:400;color:{t["secondaryText"]};margin-top:2px">Toggle Droid HUD</div></div></div></div></div>')
 
 
 def build_desktop():
-    W, Hh = 1240, 760
-    t = T0
-    x0, y0, gap = 40, 70, 20
+    W, Hh = 1240, 580
+    t = B.DARK
+    x0, y0, gap = 40, 84, 20
     parts = [
         small(t, x0, y0), watch(t, x0 + SMALL + gap + 4, y0),
-        medium(t, x0, y0 + H + gap),
+        medium(t, x0, y0 + H + gap + 26),
         large(t, x0 + MEDIUM_W + 40, y0),
-        control_center(x0 + 2 * MEDIUM_W + 90, y0 + 20),
+        control_center(x0 + 2 * MEDIUM_W + 90, y0),
     ]
     caps = [
-        f'<div class="cap" style="left:{x0}px;top:{y0 - 22}px">Needs You · Watch a Droid (small)</div>',
-        f'<div class="cap" style="left:{x0}px;top:{y0 + 2 * H + gap + 10}px">Droid Fleet (medium)</div>',
-        f'<div class="cap" style="left:{x0 + MEDIUM_W + 40}px;top:{y0 - 22}px">Droid Board (large)</div>',
+        B.caption(x0, y0 - 22, "Needs You · Watch a Droid (small)"),
+        B.caption(x0, y0 + H + gap + 4, "Droid Fleet (medium)"),
+        B.caption(x0 + MEDIUM_W + 40, y0 - 22, "Droid Board (large)"),
+        B.caption(x0 + 2 * MEDIUM_W + 90, y0 - 22, "Controls"),
+        B.caption(x0, y0 + LARGE_H + 30, "Widgets · Factory Dark theme (default)"),
     ]
-    desk = B.fake_windows([(820, 360, 380, 330, True), (520, 480, 300, 240, False)])
-    body = f'<div class="desktop">{desk}</div>{B.mac_menubar(W)}{"".join(parts)}{"".join(caps)}'
-    return B.page(W, Hh, body, css=CSS, label_pos="bottom:12px;left:12px"), (W, Hh)
+    body = f'<div class="desktop"></div>{B.mac_menubar(W, app="Finder")}{"".join(parts)}{"".join(caps)}'
+    return B.page(W, Hh, body, css=CSS, label_pos="bottom:20px;left:40px"), (W, Hh)
+
+
+def theme_column(t, x, y, w, tagline):
+    pad = (w - (SMALL + 16 + MEDIUM_W)) // 2
+    stage = (f'<div style="position:relative;height:{H + 80}px;background:{B.SUNKEN};border:1px solid {B.HAIR};border-radius:4px">'
+             f'<div style="position:absolute;left:14px;top:14px">{B.mono_caption("Small · Medium", B.MUTED)}</div>'
+             f'{small(t, pad, 48)}{medium(t, pad + SMALL + 16, 48)}</div>')
+    head_ = (f'<div class="row" style="margin-top:22px;align-items:baseline;gap:12px">'
+             f'<span style="font:400 24px/1 {B.UI_FONT};letter-spacing:-.02em;color:{B.INK}">{B.esc(t["name"])}</span>'
+             f'{B.mono_caption(t["id"] + tagline, B.MUTED)}</div>')
+    return f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px">{stage}{head_}</div>'
 
 
 def build_themes():
-    ids = ["phosphor", "synthwave", "factory", "paper"]
-    W, Hh = 2 * (SMALL + MEDIUM_W + 60) + 40, 2 * (H + 60) + 70
-    cells = []
-    for i, tid in enumerate(ids):
-        t = B.THEMES[tid]
-        col, rw = i % 2, i // 2
-        x, y = 30 + col * (SMALL + MEDIUM_W + 70), 60 + rw * (H + 60)
-        cells.append(small(t, x, y) + medium(t, x + SMALL + 16, y)
-                     + f'<div class="cap" style="left:{x}px;top:{y + H + 8}px">{B.esc(t["name"])}</div>')
-    title = f'<div class="cap" style="left:30px;top:22px;font-size:16px">Widgets follow the HUD theme</div>'
-    body = f'<div class="desktop"></div>{title}{"".join(cells)}'
-    return B.page(W, Hh, body, css=CSS, label_pos="top:16px;right:16px"), (W, Hh)
+    W, Hh = 1300, 560
+    col_w = 590
+    title = (f'<div style="position:absolute;left:40px;top:40px;width:900px">{B.mono_caption("Droid HUD · Widgets", B.MUTED)}'
+             f'<div style="margin-top:14px;font:300 40px/1.05 {B.UI_FONT};letter-spacing:-.02em;color:{B.INK}">Widgets follow the HUD theme</div>'
+             f'<div style="margin-top:12px;font:400 14px/1.45 {B.UI_FONT};color:{B.MUTED2}">'
+             f'Same palette, type and hairlines as the HUD. Orange only for droids waiting on you.</div></div>')
+    cols = theme_column(B.DARK, 40, 170, col_w, " · default") + theme_column(B.LIGHT, 40 + col_w + 40, 170, col_w, "")
+    others = [B.THEMES[i]["name"] for i in B.THEME_ORDER if i not in ("factory", "factory-light")]
+    foot = (f'<div style="position:absolute;left:40px;right:40px;top:{Hh - 58}px;padding-top:14px;border-top:1px dashed {B.HAIR2}">'
+            f'{B.mono_caption("Also in the theme menu: " + " · ".join(others), B.MUTED2)}</div>')
+    body = f'<div style="position:absolute;inset:0;background:{B.PAGE}"></div>{title}{cols}{foot}'
+    return B.page(W, Hh, body, css=CSS, label_pos="top:40px;right:40px"), (W, Hh)
 
 
 BUILDERS = {"widgets-desktop": build_desktop, "widgets-themes": build_themes}

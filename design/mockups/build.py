@@ -405,16 +405,6 @@ def editor_window(x, y, w, h, first=1, current=None):
             f'<div class="code">{"".join(rows)}</div></div>')
 
 
-def fake_windows(specs):
-    """Plain flat windows for other mockup scripts (widgets.py): (x, y, w, h, dark) each."""
-    out = []
-    for (x, y, w, h, dark) in specs:
-        bg, tb, line = ("#101010", "#161616", "#2E2C2B") if dark else (RAISED, PAGE, HAIR)
-        out.append(f'<div class="win" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;background:{bg};border-color:{line}">'
-                   f'<div class="tb" style="background:{tb};border-color:{line}"><i></i><i></i><i></i></div></div>')
-    return "".join(out)
-
-
 # ---------------------------------------------------------------- HUD components
 
 def pulsing_dot(t, state, size=9):
