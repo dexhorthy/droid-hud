@@ -1,0 +1,439 @@
+import DroidHUDCore
+import Foundation
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
+
+// droidhud — the Droid HUD in your terminal. Shares the core with the macOS app.
+
+let usage = """
+droidhud — a heads-up display for your Factory droids
+
+USAGE
+  droidhud [status] [filter…]        Snapshot of every droid (default)
+  droidhud watch [filter…]           Live, auto-refreshing HUD with an event feed
+  droidhud needs                     Only droids waiting on you, with their prompts
+  droidhud workstreams               Workstreams and their agents
+  droidhud show <id>                 One session in detail, with recent messages
+  droidhud search <query>            Search across session messages
+  droidhud reply <id> <text…>        Send a message to a session
+  droidhud approve <id> [option]     Answer a permission prompt (default: proceed_once)
+  droidhud deny <id>                 Deny a permission prompt / dismiss a question
+  droidhud answer <id> <text…>       Answer a droid's question
+  droidhud interrupt <id>            Stop a running droid
+  droidhud automations               Automations, schedules and recent runs
+  droidhud computers                 Computers and their health
+  droidhud stats                     Fleet statistics
+  droidhud export [json|csv|md]      Export a snapshot to stdout
+  droidhud whoami                    Show the key's identity and API health
+
+OPTIONS
+  --demo            Use the built-in simulated account (no key needed)
+  --no-color        Disable ANSI colors
+  --subagents       Include subagent sessions
+  --limit N         Max sessions to fetch (default 150)
+  --interval S      Refresh interval for watch (default: adaptive)
+
+The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
+Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
+"""
+
+struct Options {
+    var demo = false
+    var color = isatty(STDOUT_FILENO) != 0 && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
+    var subagents = false
+    var limit = 150
+    var interval: Double?
+    var positional: [String] = []
+}
+
+func parse(_ args: [String]) -> Options {
+    var o = Options()
+    var i = 0
+    while i < args.count {
+        let a = args[i]
+        switch a {
+        case "--demo": o.demo = true
+        case "--no-color": o.color = false
+        case "--subagents": o.subagents = true
+        case "--limit": i += 1; o.limit = Int(args[safe: i] ?? "") ?? o.limit
+        case "--interval": i += 1; o.interval = Double(args[safe: i] ?? "")
+        case "-h", "--help", "help": print(usage); exit(0)
+        default: o.positional.append(a)
+        }
+        i += 1
+    }
+    return o
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
+
+// MARK: Styling
+
+struct Style {
+    let on: Bool
+    func c(_ code: String, _ s: String) -> String { on ? "\u{1B}[\(code)m\(s)\u{1B}[0m" : s }
+    func bold(_ s: String) -> String { c("1", s) }
+    func dim(_ s: String) -> String { c("2", s) }
+    func green(_ s: String) -> String { c("32", s) }
+    func yellow(_ s: String) -> String { c("33", s) }
+    func blue(_ s: String) -> String { c("34", s) }
+    func magenta(_ s: String) -> String { c("35", s) }
+    func cyan(_ s: String) -> String { c("36", s) }
+    func red(_ s: String) -> String { c("31", s) }
+    func state(_ st: DroidState, _ s: String) -> String {
+        switch st {
+        case .needsInput: return c("1;33", s)
+        case .running: return green(s)
+        case .queued: return blue(s)
+        case .idle, .archived: return dim(s)
+        }
+    }
+}
+
+func pad(_ s: String, _ n: Int) -> String {
+    let t = HUDFormat.truncate(s, n)
+    return t + String(repeating: " ", count: max(0, n - t.count))
+}
+
+func terminalWidth() -> Int {
+    var w = winsize()
+    if ioctl(STDOUT_FILENO, UInt(TIOCGWINSZ), &w) == 0, w.ws_col > 20 { return Int(w.ws_col) }
+    return 100
+}
+
+// MARK: Rendering
+
+func row(_ s: DroidSession, _ st: Style, width: Int, now: Date) -> String {
+    let age = s.isActive ? HUDFormat.clock(now.timeIntervalSince(s.createdAt)) : HUDFormat.relative(s.updatedAt, now: now)
+    let meta = [s.repo, HUDFormat.model(s.model)].compactMap { $0 }.joined(separator: " · ")
+    let titleWidth = max(16, width - 56)
+    var line = "\(st.state(s.state, s.state.glyph)) \(pad(s.title, titleWidth)) \(st.state(s.state, pad(s.state.label, 9))) "
+    line += st.dim(pad(age, 9)) + " " + st.dim(pad(meta, 26)) + " " + st.dim(String(s.id.prefix(8)))
+    return line
+}
+
+func renderStatus(_ snap: HUDSnapshot, _ st: Style, query: SessionQuery, now: Date = Date(), history: ActivityHistory? = nil) -> String {
+    let width = terminalWidth()
+    let stats = HUDStats(snapshot: snap, now: now)
+    var out = ""
+    let title = st.bold(st.magenta("◢◤ DROID HUD"))
+    let line = [stats.needsInput > 0 ? st.yellow("◆ \(stats.needsInput) need you") : nil,
+                st.green("● \(stats.running) running"), stats.queued > 0 ? st.blue("◌ \(stats.queued) queued") : nil,
+                st.dim("○ \(stats.idle) idle"), st.dim("⚡ \(HUDFormat.credits(stats.totalCredits))")]
+        .compactMap { $0 }.joined(separator: "  ")
+    out += "\(title)  \(line)\n"
+    if let h = history, h.samples.count > 1 {
+        let spark = Sparkline.render(h.buckets(40, window: 600, now: now) { Double($0.active) })
+        out += st.dim("activity 10m ") + st.green(spark) + "\n"
+    }
+    out += st.dim(String(repeating: "─", count: min(width, 120))) + "\n"
+
+    let visible = query.filter(snap.sessions, context: .init(workstreamTitles: Dictionary(snap.workstreams.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })))
+    let needs = visible.filter(\.needsInput)
+    if !needs.isEmpty {
+        out += st.bold(st.yellow("NEEDS YOU")) + "\n"
+        for s in needs {
+            out += row(s, st, width: width, now: now) + "\n"
+            for e in s.elicitations.prefix(2) {
+                out += "    " + st.yellow("↳ ") + HUDFormat.truncate(e.headline, width - 8) + "\n"
+            }
+        }
+        out += "\n"
+    }
+    let wsIds = Set(snap.workstreams.map(\.id))
+    var shownInWs = Set<String>()
+    let rest = visible.filter { !$0.needsInput }
+    for ws in snap.workstreams {
+        let members = rest.filter { $0.id == ws.id || $0.workstreamId == ws.id }
+        guard !members.isEmpty else { continue }
+        let badge = ws.needsInput ? st.yellow(" ◆ \(ws.needsActionCount) waiting") : ""
+        out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + "\n"
+        for s in members.sorted(by: SessionSort.attention.areInIncreasingOrder) {
+            out += "  " + row(s, st, width: width - 2, now: now) + "\n"
+            shownInWs.insert(s.id)
+        }
+        out += "\n"
+    }
+    let others = rest.filter { !shownInWs.contains($0.id) && !wsIds.contains($0.id) }
+    if !others.isEmpty {
+        out += st.bold("SESSIONS") + "\n"
+        for s in others { out += row(s, st, width: width, now: now) + "\n" }
+    }
+    if visible.isEmpty { out += st.dim("No sessions match.") + "\n" }
+    return out
+}
+
+func renderEvent(_ e: HUDEvent, _ st: Style) -> String {
+    let time = String(ISO8601DateFormatter().string(from: e.date).dropFirst(11).prefix(8))
+    let color: (String) -> String
+    switch e.kind {
+    case .needsInput: color = st.yellow
+    case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline: color = st.green
+    case .automationFailed, .computerOffline, .connectionLost: color = st.red
+    default: color = st.cyan
+    }
+    return st.dim(time) + " " + color(e.kind.label) + " " + e.title + (e.detail.map { st.dim(" — " + $0) } ?? "")
+}
+
+// MARK: Commands
+
+func makeClient(_ o: Options) -> FactoryClient {
+    if o.demo { return DemoTransport.client(world: DemoWorld(seed: UInt64(Date().timeIntervalSince1970))) }
+    guard let resolved = CredentialResolver.resolve(keychainKey: nil) else {
+        FileHandle.standardError.write(Data("No API key. Set FACTORY_API_KEY, write ~/.config/droid-hud/config.json, or try --demo.\n".utf8))
+        exit(2)
+    }
+    return FactoryClient(credentials: resolved.credentials)
+}
+
+func fail(_ error: Error) -> Never {
+    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    exit(1)
+}
+
+func resolveId(_ prefix: String?, in client: FactoryClient, loader: SnapshotLoader) async -> String {
+    guard let prefix, !prefix.isEmpty else { fail(APIError.notFound("missing session id")) }
+    if prefix.count >= 36 { return prefix }
+    let snap = (try? await loader.load(includeFleet: false, previous: nil)) ?? .empty
+    let matches = snap.sessions.filter { $0.id.hasPrefix(prefix) }
+    if matches.count == 1 { return matches[0].id }
+    if matches.isEmpty { fail(APIError.notFound("no session starts with \(prefix)")) }
+    fail(APIError.notFound("\(prefix) is ambiguous: \(matches.map { String($0.id.prefix(12)) }.joined(separator: ", "))"))
+}
+
+func runMain() async {
+    var o = parse(Array(CommandLine.arguments.dropFirst()))
+    let st = Style(on: o.color)
+    let command = o.positional.first ?? "status"
+    let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami"]
+    let cmd = knownCommands.contains(command) ? command : "status"
+    let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
+    o.positional = args
+    let client = makeClient(o)
+    var lopts = LoaderOptions()
+    lopts.maxSessions = o.limit
+    lopts.includeSubagents = o.subagents
+    let loader = SnapshotLoader(client: client, options: lopts)
+
+    do {
+        switch cmd {
+        case "status":
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            print(renderStatus(snap, st, query: SessionQuery(args.joined(separator: " "))), terminator: "")
+
+        case "needs":
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            if snap.needsInput.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
+            for s in snap.needsInput {
+                print(st.bold(st.yellow("◆ \(s.title)")) + st.dim("  \(s.id)"))
+                for e in s.elicitations {
+                    switch e {
+                    case .permission(let p):
+                        for t in p.toolUses { print("  wants to: " + st.bold(t.summary) + (t.impactLevel.map { st.dim(" [\($0) impact]") } ?? "")) }
+                        print("  options: " + p.options.map { "\($0.label) (\($0.value))" }.joined(separator: ", "))
+                    case .askUser(let a):
+                        for q in a.questions {
+                            print("  " + st.bold(q.question))
+                            for (i, opt) in q.options.enumerated() { print("    \(i + 1). \(opt)") }
+                        }
+                    case .unknown(let t, _): print("  pending \(t)")
+                    }
+                }
+                if s.elicitations.isEmpty { print("  " + (s.attention?.kind?.label ?? "Waiting")) }
+                print("")
+            }
+
+        case "watch":
+            var prev: HUDSnapshot?
+            var history = ActivityHistory()
+            var feed: [HUDEvent] = []
+            let scheduler = PollScheduler()
+            var failures = 0
+            let query = SessionQuery(args.joined(separator: " "))
+            while true {
+                let now = Date()
+                var status = ""
+                do {
+                    let snap = try await loader.load(includeFleet: prev == nil || Int(now.timeIntervalSince1970) % 60 < 6, previous: prev)
+                    feed = (EventDiffer.diff(from: prev, to: snap).reversed() + feed).prefix(8).map { $0 }
+                    history.record(ActivitySample(snapshot: snap))
+                    prev = snap
+                    failures = 0
+                    status = st.green("● live") + st.dim(" · updated \(String(ISO8601DateFormatter().string(from: now).dropFirst(11).prefix(8)))")
+                } catch {
+                    failures += 1
+                    status = st.red("○ \(error)")
+                }
+                var screen = "\u{1B}[H\u{1B}[2J"
+                if let prev { screen += renderStatus(prev, st, query: query, now: now, history: history) }
+                screen += "\n" + st.bold("EVENTS") + "  " + status + "\n"
+                screen += feed.isEmpty ? st.dim("Waiting for something to happen…\n") : feed.map { renderEvent($0, st) }.joined(separator: "\n") + "\n"
+                screen += st.dim("Ctrl-C to quit")
+                print(screen)
+                let active = prev?.sessions.contains { $0.isActive } ?? false
+                let delay = o.interval ?? scheduler.nextDelay(anyActive: active, hudVisible: true, consecutiveFailures: failures)
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+
+        case "workstreams":
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            if snap.workstreams.isEmpty { print(st.dim("No workstreams.")); return }
+            for ws in snap.workstreams {
+                print(st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt)) · \(ws.id)"))
+                if let p = ws.preview { print("  " + st.dim("“" + HUDFormat.truncate(p, 100) + "”")) }
+                for a in snap.agents(of: ws) { print("  " + row(a, st, width: terminalWidth() - 2, now: Date())) }
+                print("")
+            }
+
+        case "show":
+            let id = await resolveId(args.first, in: client, loader: loader)
+            let s = try await client.session(id)
+            let msgs = try await client.messages(of: id, limit: 12)
+            let d = SnapshotBuilder.build({ var i = SnapshotBuilder.Inputs(); i.sessions = [s]; return i }()).sessions[0]
+            print(st.bold(d.title))
+            print(st.dim("id       ") + d.id)
+            print(st.dim("status   ") + st.state(d.state, d.state.label))
+            print(st.dim("created  ") + HUDFormat.relative(d.createdAt) + st.dim("   updated ") + HUDFormat.relative(d.updatedAt))
+            if let m = d.model { print(st.dim("model    ") + m + (d.reasoningEffort.map { st.dim(" (\($0))") } ?? "")) }
+            if let r = d.repo { print(st.dim("repo     ") + r + (d.branch.map { st.dim(" @ \($0)") } ?? "")) }
+            print(st.dim("messages ") + "\(d.messageCount)" + st.dim("   credits ") + HUDFormat.credits(d.credits))
+            for pr in d.pullRequests { print(st.dim("PR       ") + pr) }
+            if let url = FactoryLinks.session(id) { print(st.dim("open     ") + url.absoluteString) }
+            print("\n" + st.bold("RECENT MESSAGES"))
+            for m in msgs.messages.reversed() where !m.isToolResultOnly {
+                let who = m.role == "user" ? st.cyan("you  ") : st.magenta("droid")
+                print("\(who) " + st.dim(HUDFormat.relative(Date(epochMillis: m.createdAt)).padding(toLength: 9, withPad: " ", startingAt: 0)) + HUDFormat.truncate(m.plainText, terminalWidth() - 18))
+            }
+
+        case "search":
+            let q = args.joined(separator: " ")
+            guard !q.isEmpty else { print("usage: droidhud search <query>"); exit(2) }
+            let results = try await client.search(q, limit: 20)
+            if results.isEmpty { print(st.dim("No matches for “\(q)”.")); return }
+            for r in results {
+                print(st.bold(String(r.sessionId.prefix(8))) + st.dim("  \(HUDFormat.relative(Date(epochMillis: r.updatedAt)))"))
+                for h in r.hits.prefix(3) { print("  " + HUDFormat.truncate(HUDFormat.cleanSnippet(h.snippet), terminalWidth() - 4)) }
+            }
+
+        case "reply", "answer":
+            let id = await resolveId(args.first, in: client, loader: loader)
+            let text = args.dropFirst().joined(separator: " ")
+            guard !text.isEmpty else { print("usage: droidhud \(cmd) <id> <text>"); exit(2) }
+            if cmd == "answer", case .askUser(let a)? = try await client.elicitations(of: id).first(where: { $0.kind == .askUser }) {
+                let items = a.questions.map { q -> ElicitationAnswerItem in
+                    let chosen = Int(text).flatMap { q.options[safe: $0 - 1] } ?? text
+                    return ElicitationAnswerItem(index: q.index, question: q.question, answer: chosen)
+                }
+                try await client.answer(session: id, requestId: a.requestId, with: .answers(items))
+                print(st.green("✓ Answered."))
+            } else {
+                let res = try await client.sendMessage(to: id, text: text)
+                print(st.green("✓ Sent.") + st.dim(" droid is \(res.status.rawValue)"))
+            }
+
+        case "approve", "deny":
+            let id = await resolveId(args.first, in: client, loader: loader)
+            let pending = try await client.elicitations(of: id)
+            guard let e = pending.first else { print(st.dim("Nothing pending for that session.")); return }
+            if cmd == "deny" {
+                if case .askUser = e { try await client.answer(session: id, requestId: e.requestId, with: .cancel) }
+                else { try await client.answer(session: id, requestId: e.requestId, with: .option("cancel")) }
+                print(st.yellow("✗ Denied."))
+            } else {
+                guard case .permission(let p) = e else { print("That droid asked a question; use `droidhud answer`."); exit(2) }
+                let value = args[safe: 1] ?? "proceed_once"
+                guard p.options.contains(where: { $0.value == value }) else {
+                    print("Option must be one of: " + p.options.map(\.value).joined(separator: ", ")); exit(2)
+                }
+                try await client.answer(session: id, requestId: p.requestId, with: .option(value))
+                print(st.green("✓ Approved: ") + (p.toolUses.first?.summary ?? ""))
+            }
+
+        case "interrupt":
+            let id = await resolveId(args.first, in: client, loader: loader)
+            let res = try await client.interrupt(id)
+            print(st.yellow("■ Interrupted.") + st.dim(" droid is \(res.status.rawValue)"))
+
+        case "automations":
+            let snap = try await loader.load(includeFleet: true, previous: nil)
+            if let s = snap.runStats {
+                let spark = Sparkline.render(s.daily.map { Double($0.total) })
+                print(st.bold("Runs, last \(s.windowDays)d: ") + "\(s.totalRuns)  " + st.green(spark))
+            }
+            for a in snap.automations {
+                let auto = a.automation
+                let dot = auto.isActive ? st.green("●") : st.dim("○")
+                let runs = a.recentRuns.prefix(10).map { r -> String in
+                    switch r.outcome { case .success?: return st.green("▮"); case .failure?: return st.red("▮"); default: return st.blue("▯") }
+                }.joined()
+                let next = auto.nextExpectedRunAt.map { " · next " + HUDFormat.relative(Date(epochMillis: $0)) } ?? ""
+                print("\(dot) \(st.bold(auto.name))  " + st.dim(CronDescriber.describe(auto.schedule) + next) + "  " + runs)
+                if let fail = a.recentRuns.first(where: { $0.outcome == .failure }), let msg = fail.errorMessage ?? fail.failureReason {
+                    print("    " + st.red("last failure: ") + HUDFormat.truncate(msg, 90))
+                }
+            }
+            if snap.automations.isEmpty { print(st.dim("No automations.")) }
+
+        case "computers":
+            let snap = try await loader.load(includeFleet: true, previous: nil)
+            if snap.computers.isEmpty { print(st.dim("No computers registered.")); return }
+            for c in snap.computers {
+                let online = c.isOnline()
+                let dot = !c.isHealthy ? st.red("✗") : (online ? st.green("●") : st.dim("○"))
+                let disk = c.disk.map { " · disk " + HUDFormat.percent($0.usedFraction) } ?? ""
+                print("\(dot) \(st.bold(c.name))  " + st.dim("\(c.providerType ?? "?") · \(c.providerStatus ?? c.status ?? "unknown")\(disk)"))
+            }
+
+        case "stats":
+            let snap = try await loader.load(includeFleet: true, previous: nil)
+            let s = HUDStats(snapshot: snap)
+            let rows: [(String, String)] = [
+                ("Sessions", "\(s.total)  (\(s.summaryLine))"),
+                ("Workstreams", "\(s.workstreams)  (\(s.activeWorkstreams) active)"),
+                ("Finished last hour", "\(s.finishedLastHour)"),
+                ("Active today", "\(s.activeToday)"),
+                ("Credits (listed sessions)", HUDFormat.credits(s.totalCredits)),
+                ("Credits today", HUDFormat.credits(s.creditsToday)),
+                ("Messages", "\(s.totalMessages)"),
+                ("Open PRs linked", "\(s.openPullRequests)"),
+                ("Top models", s.topModels.map { "\($0.name) ×\($0.count)" }.joined(separator: ", ")),
+                ("Top repos", s.topRepos.map { "\($0.name) ×\($0.count)" }.joined(separator: ", ")),
+                ("Computers online", "\(s.computersOnline)/\(s.computersTotal)"),
+                ("Automations active", "\(s.automationsActive)" + (s.automationSuccessRate.map { "  (\(HUDFormat.percent($0)) success)" } ?? "")),
+                ("Longest running", s.longestRunning.map { "\($0.title) — \(HUDFormat.duration($0.elapsed()))" } ?? "—"),
+            ]
+            for (k, v) in rows { print(st.dim(pad(k, 26)) + v) }
+
+        case "export":
+            let format = ExportFormat(rawValue: args.first == "md" ? "markdown" : (args.first ?? "json")) ?? .json
+            let snap = try await loader.load(includeFleet: true, previous: nil)
+            print(try SnapshotExporter.export(snap, as: format))
+
+        case "whoami":
+            async let me = client.whoami()
+            async let health = client.health()
+            let (m, h) = try await (me, health)
+            print(st.dim("principal ") + m.userId + (m.isServiceAccount ? st.dim(" (service account)") : ""))
+            print(st.dim("org       ") + (m.orgId ?? "—"))
+            print(st.dim("api       ") + client.credentials.baseURL.absoluteString + "  " + (h.isOK ? st.green("healthy") : st.red(h.status)))
+
+        default:
+            print(usage)
+        }
+    } catch {
+        fail(error)
+    }
+}
+
+let done = DispatchSemaphore(value: 0)
+Task {
+    await runMain()
+    done.signal()
+}
+done.wait()
