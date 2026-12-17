@@ -98,6 +98,60 @@ final class RadarLayoutTests: XCTestCase {
         }
     }
 
+    func testSectorsWeightedByCountWithAFloor() {
+        let w = RadarLayout.sectorWidths([12, 7, 3, 2, 1, 1])
+        XCTAssertEqual(w.reduce(0, +), RadarLayout.twoPi, accuracy: 1e-9)
+        for x in w { XCTAssertGreaterThanOrEqual(x, RadarLayout.minSector - 1e-9) }
+        XCTAssertGreaterThan(w[0], w[1])
+        XCTAssertGreaterThan(w[1], w[2])
+        XCTAssertEqual(w[4], RadarLayout.minSector, accuracy: 1e-9)
+        // Too many groups for the floor: equal shares that still fill the circle.
+        let many = RadarLayout.sectorWidths(Array(repeating: 1, count: 20))
+        XCTAssertEqual(many.reduce(0, +), RadarLayout.twoPi, accuracy: 1e-9)
+        XCTAssertEqual(RadarLayout.sectorWidths([]), [])
+        XCTAssertEqual(RadarLayout.sectorWidths([5]).first!, RadarLayout.twoPi, accuracy: 1e-9)
+    }
+
+    func testLabelsNeverOverlapEachOtherRimLabelsOrBlips() {
+        var rng = SystemRandomNumberGenerator()
+        let bounds = CGRect(x: 0, y: 0, width: 296, height: 330)
+        let c = CGPoint(x: 148, y: 165)
+        for _ in 0..<50 {
+            let blips = (0..<26).map { _ in
+                RadarLayout.point(bearing: Double.random(in: 0..<RadarLayout.twoPi, using: &rng),
+                                  range: Double.random(in: 0.12...1, using: &rng), center: c, radius: 130)
+            }
+            let reserved = (0..<6).map { i in
+                let p = RadarLayout.point(bearing: Double(i), range: 1, center: c, radius: 130)
+                return CGRect(x: p.x - 35, y: p.y - 7, width: 70, height: 14)
+            }
+            let reqs = blips.prefix(8).enumerated().map { i, p in
+                RadarLabelRequest(id: "\(i)", anchor: p, size: CGSize(width: CGFloat.random(in: 40...150, using: &rng), height: 15),
+                                  outwardRight: p.x >= c.x)
+            }
+            let placed = RadarLayout.placeLabels(Array(reqs), reserved: reserved, obstacles: blips, bounds: bounds)
+            for (i, a) in placed.enumerated() {
+                XCTAssertTrue(bounds.contains(a.rect))
+                for r in reserved { XCTAssertFalse(a.rect.intersects(r)) }
+                for b in placed[(i + 1)...] { XCTAssertFalse(a.rect.intersects(b.rect)) }
+                for p in blips { XCTAssertFalse(a.rect.contains(p)) }
+                // Each label stays beside its own blip.
+                let anchor = reqs.first { $0.id == a.id }!.anchor
+                XCTAssertLessThanOrEqual(abs(a.rect.midY - anchor.y), 3 * 18 + 1)
+                XCTAssertLessThanOrEqual(min(abs(a.rect.minX - anchor.x), abs(a.rect.maxX - anchor.x)), 8)
+                XCTAssertEqual(a.leader, abs(a.rect.midY - anchor.y) > 24)
+            }
+        }
+    }
+
+    func testForcedLabelIsAlwaysPlacedAndOthersDrop() {
+        let bounds = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let blocked = [CGRect(x: 0, y: 0, width: 100, height: 100)]
+        let a = RadarLabelRequest(id: "a", anchor: CGPoint(x: 50, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true)
+        let b = RadarLabelRequest(id: "b", anchor: CGPoint(x: 50, y: 50), size: CGSize(width: 20, height: 10), outwardRight: true, forced: true)
+        XCTAssertEqual(RadarLayout.placeLabels([a, b], reserved: blocked, obstacles: [], bounds: bounds).map(\.id), ["b"])
+    }
+
     func testBearingIsStableAsDroidAges() {
         let early = RadarLayout.picture([contact("a", "w", ago: 10), contact("b", "w", ago: 20)], now: now)
         let later = RadarLayout.picture([contact("a", "w", ago: 500), contact("b", "w", ago: 20)], now: now)

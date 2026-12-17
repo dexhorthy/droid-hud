@@ -132,7 +132,8 @@ enum RadarGlyph {
             g.fill(Path(ellipseIn: box), with: .color(c))
             g.stroke(Path(ellipseIn: box.insetBy(dx: -r * 0.7, dy: -r * 0.7)), with: .color(c), lineWidth: DS.Stroke.line)
         case .idle:
-            g.stroke(Path(ellipseIn: box.insetBy(dx: 0.5, dy: 0.5)), with: .color(c), lineWidth: DS.Stroke.line)
+            // Hollow still means idle; text3 keeps the ring visible on dark scopes.
+            g.stroke(Path(ellipseIn: box.insetBy(dx: 0.5, dy: 0.5)), with: .color(pal.text3.opacity(opacity)), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(box.insetBy(dx: 0.5, dy: 0.5)), with: .color(c), lineWidth: DS.Stroke.line)
         case .done:
@@ -145,16 +146,25 @@ enum RadarGlyph {
     }
 }
 
-/// Text resolved to fit `maxWidth`, cutting the tail with an ellipsis. Nil when not even a few
-/// characters fit.
-func radarFit(_ s: String, font: Font, color: Color, maxWidth: CGFloat, in g: GraphicsContext) -> GraphicsContext.ResolvedText? {
-    var chars = Array(s)
+/// Text resolved to fit `maxWidth`, cutting the tail (or the middle, so names that share a start
+/// stay distinct) with an ellipsis. Nil when not even a few characters fit.
+func radarFit(_ s: String, font: Font, color: Color, maxWidth: CGFloat, middle: Bool = false,
+              in g: GraphicsContext) -> GraphicsContext.ResolvedText? {
+    let all = Array(s)
+    var keep = all.count
     var t = g.resolve(Text(s).font(font).foregroundColor(color))
     while t.measure(in: CGSize(width: 2000, height: 40)).width > maxWidth {
-        guard chars.count > 4 else { return nil }
-        chars.removeLast()
-        while chars.last == " " { chars.removeLast() }
-        t = g.resolve(Text(String(chars) + "…").font(font).foregroundColor(color))
+        keep -= 1
+        guard keep >= 4 else { return nil }
+        let cut: String
+        if middle {
+            let head = (keep + 1) / 2, tail = keep - head
+            cut = String(all.prefix(head)).trimmingCharacters(in: .whitespaces) + "…"
+                + String(all.suffix(tail)).trimmingCharacters(in: .whitespaces)
+        } else {
+            cut = String(all.prefix(keep)).trimmingCharacters(in: .whitespaces) + "…"
+        }
+        t = g.resolve(Text(cut).font(font).foregroundColor(color))
     }
     return t
 }
@@ -167,6 +177,8 @@ struct RadarScope: View {
     let picture: RadarPicture
     @Binding var hovered: String?
     let pass: RadarPass?
+    /// Workstream under the pointer near the rim, so a truncated rim name shows in full.
+    @State private var hoveredSector: String?
 
     private func geometry(_ size: CGSize) -> (center: CGPoint, radius: CGFloat) {
         // Extra vertical margin leaves room for rim labels above and below the scope.
@@ -198,14 +210,21 @@ struct RadarScope: View {
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let p): hovered = RadarLayout.hitTest(points, at: p, tolerance: 10)
-                case .ended: hovered = nil
+                case .active(let p):
+                    hovered = RadarLayout.hitTest(points, at: p, tolerance: 10)
+                    let polar = RadarLayout.polar(of: p, center: center, radius: radius)
+                    hoveredSector = hovered == nil && (0.85...1.15).contains(polar.range)
+                        ? picture.sectors.first { RadarLayout.normalize(polar.bearing - $0.start) < $0.end - $0.start }
+                            .map { $0.name ?? "No workstream" }
+                        : nil
+                case .ended: hovered = nil; hoveredSector = nil
                 }
             }
             .gesture(SpatialTapGesture().onEnded { v in
                 if let id = RadarLayout.hitTest(points, at: v.location, tolerance: 10) { ctx.open(id) }
             })
-            .help(hovered.flatMap { id in ctx.droids.first { $0.id == id } }.map { "\($0.title) · \($0.status.label)" } ?? "")
+            .help(hovered.flatMap { id in ctx.droids.first { $0.id == id } }.map { "\($0.title) · \($0.status.label)" }
+                  ?? hoveredSector ?? "")
         }
     }
 
@@ -261,12 +280,22 @@ struct RadarScope: View {
         g.stroke(Path(ellipseIn: CGRect(x: center.x - hub, y: center.y - hub, width: hub * 2, height: hub * 2)),
                  with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         guard picture.sectors.count > 1 else { return }
+        // Alternate sectors get a faint fill so neighbouring workstreams separate at a glance.
+        for (i, s) in picture.sectors.enumerated() where i % 2 == 1 {
+            var wedge = Path()
+            wedge.addArc(center: center, radius: radius, startAngle: .radians(s.start - .pi / 2),
+                         endAngle: .radians(s.end - .pi / 2), clockwise: false)
+            wedge.addArc(center: center, radius: hub, startAngle: .radians(s.end - .pi / 2),
+                         endAngle: .radians(s.start - .pi / 2), clockwise: true)
+            wedge.closeSubpath()
+            g.fill(wedge, with: .color(pal.hover.opacity(0.6)))
+        }
         var dividers = Path()
         for s in picture.sectors {
             dividers.move(to: RadarLayout.point(bearing: s.start, range: RadarScale.innerFraction, center: center, radius: radius))
             dividers.addLine(to: RadarLayout.point(bearing: s.start, range: 1, center: center, radius: radius))
         }
-        g.stroke(dividers, with: .color(pal.line), style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3]))
+        g.stroke(dividers, with: .color(pal.lineStrong), lineWidth: DS.hairline)
     }
 
     /// Workstream names sit on the rim at each sector's middle, knocked out of the line like a
@@ -275,7 +304,7 @@ struct RadarScope: View {
         for s in picture.sectors {
             let arc = CGFloat(s.end - s.start) * radius
             guard let t = radarFit(s.name ?? "No workstream", font: pal.sans(10, weight: .medium), color: pal.text2,
-                                   maxWidth: min(max(arc * 0.9, 64), radius * 0.85), in: g) else { continue }
+                                   maxWidth: min(max(arc * 0.9, 64), radius * 0.85), middle: true, in: g) else { continue }
             let sz = t.measure(in: CGSize(width: 2000, height: 40))
             var p = RadarLayout.point(bearing: s.mid, range: 1, center: center, radius: radius)
             p.x = min(max(p.x, bounds.minX + sz.width / 2 + 3), bounds.maxX - sz.width / 2 - 3)
@@ -317,7 +346,10 @@ struct RadarScope: View {
         let plots = Dictionary(picture.plots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var peers: [String?: [String]] = [:]
         for d in ctx.droids { peers[d.workstream, default: []].append(d.title) }
-        let maxW = min(150, radius * 1.05)
+        let maxW = min(140, radius * 0.8)
+        var texts: [String: GraphicsContext.ResolvedText] = [:]
+        var requests: [RadarLabelRequest] = []
+        var anchors: [String: CGPoint] = [:]
         for id in ids {
             guard let d = droids[id], let plot = plots[id] else { continue }
             let title = RadarLayout.shortTitle(d.title, peers: peers[d.workstream] ?? [])
@@ -325,22 +357,23 @@ struct RadarScope: View {
             guard let t = radarFit(title, font: pal.sans(11, weight: .medium), color: color, maxWidth: maxW, in: g) else { continue }
             let sz = t.measure(in: CGSize(width: 2000, height: 40))
             let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
-            let preferRight = p.x <= center.x
-            // Beside the blip first, then just above or below it.
-            let slots: [(right: Bool, dy: CGFloat)] = [(preferRight, 0), (!preferRight, 0),
-                                                       (preferRight, -sz.height), (preferRight, sz.height)]
-            for slot in slots {
-                var x = slot.right ? p.x + 8 : p.x - 8 - sz.width
-                x = min(max(x, bounds.minX), bounds.maxX - sz.width)
-                let y = p.y + slot.dy
-                let rect = CGRect(x: x - 2, y: y - sz.height / 2 - 1, width: sz.width + 4, height: sz.height + 2)
-                let hitsBlip = rect.insetBy(dx: 2, dy: 1).contains(p)
-                guard !hitsBlip, !taken.contains(where: { $0.intersects(rect) }) || id == hovered else { continue }
-                taken.append(rect)
-                g.fill(Path(roundedRect: rect, cornerRadius: DS.Radius.sm), with: .color(pal.sunken.opacity(0.85)))
-                g.draw(t, at: CGPoint(x: x, y: y), anchor: .leading)
-                break
+            texts[id] = t
+            anchors[id] = p
+            requests.append(RadarLabelRequest(id: id, anchor: p, size: CGSize(width: sz.width + 4, height: sz.height + 2),
+                                              outwardRight: p.x >= center.x, forced: id == hovered))
+        }
+        let obstacles = picture.plots.map { RadarLayout.point(bearing: $0.bearing, range: $0.range, center: center, radius: radius) }
+        for placed in RadarLayout.placeLabels(requests, reserved: taken, obstacles: obstacles, bounds: bounds) {
+            guard let t = texts[placed.id], let p = anchors[placed.id] else { continue }
+            let rect = placed.rect
+            if placed.leader {
+                let end = CGPoint(x: min(max(p.x, rect.minX), rect.maxX), y: p.y < rect.minY ? rect.minY : rect.maxY)
+                var leader = Path(); leader.move(to: p); leader.addLine(to: end)
+                g.stroke(leader, with: .color(pal.lineStrong), lineWidth: DS.hairline)
             }
+            taken.append(rect)
+            g.fill(Path(roundedRect: rect, cornerRadius: DS.Radius.sm), with: .color(pal.sunken.opacity(0.85)))
+            g.draw(t, at: CGPoint(x: rect.minX + 2, y: rect.midY), anchor: .leading)
         }
     }
 }
@@ -381,7 +414,8 @@ struct RadarCalloutView: View {
                                 .font(pal.mono(10)).monospacedDigit().foregroundStyle(pal.text2)
                         }
                     }
-                    Text(d.title).font(pal.sans(large ? 15 : 13, weight: .medium)).foregroundStyle(pal.text)
+                    Text(RadarLayout.shortTitle(d.title, peers: ctx.droids.filter { $0.workstream == d.workstream }.map(\.title)))
+                        .font(pal.sans(large ? 15 : 13, weight: .medium)).foregroundStyle(pal.text)
                         .lineLimit(large ? 3 : 2).truncationMode(.tail).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let ws = d.workstream {

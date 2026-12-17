@@ -34,7 +34,7 @@ public struct RadarScale: Equatable {
     /// Fraction of the radius kept clear around the centre so fresh blips never sit on the hub.
     public static let innerFraction = 0.12
     /// Ink at the rim relative to the hub; stale contacts recede but stay visible.
-    public static let rimInk = 0.4
+    public static let rimInk = 0.5
 
     public let maxAge: TimeInterval
 
@@ -121,10 +121,52 @@ public enum RadarCallout: Equatable {
     case latest
 }
 
+/// A blip label waiting for a place: the blip it names and the label's measured size.
+public struct RadarLabelRequest: Equatable {
+    public let id: String
+    public let anchor: CGPoint
+    public let size: CGSize
+    /// True when outward (away from the scope's centre) is to the right of the blip.
+    public let outwardRight: Bool
+    public let forced: Bool
+
+    public init(id: String, anchor: CGPoint, size: CGSize, outwardRight: Bool, forced: Bool = false) {
+        self.id = id; self.anchor = anchor; self.size = size; self.outwardRight = outwardRight; self.forced = forced
+    }
+}
+
+public struct RadarLabelPlacement: Equatable {
+    public let id: String
+    public let rect: CGRect
+    /// Moved far enough from its blip that a leader line should connect them.
+    public let leader: Bool
+}
+
 public enum RadarLayout {
     public static let twoPi = Double.pi * 2
 
-    /// Lays out every contact. Groups get sectors sized by how many droids they hold; inside a
+    /// Smallest sector, so a one-droid workstream still has room for its blip and name.
+    public static let minSector = Double.pi / 6
+
+    /// Sector angles for groups of these sizes: proportional to droid count, but never under
+    /// `minSector` (or an equal share, when there are too many groups for that). Sums to 2π
+    /// unless every group sits at the minimum.
+    public static func sectorWidths(_ counts: [Int]) -> [Double] {
+        guard !counts.isEmpty else { return [] }
+        let floor = min(minSector, twoPi / Double(counts.count))
+        var pinned = Set<Int>()
+        while true {
+            let free = counts.indices.filter { !pinned.contains($0) }
+            let freeAngle = twoPi - Double(pinned.count) * floor
+            let freeDroids = free.reduce(0) { $0 + max(counts[$1], 0) }
+            let share: (Int) -> Double = { freeDroids > 0 ? freeAngle * Double(max(counts[$0], 0)) / Double(freeDroids) : floor }
+            let under = free.filter { share($0) < floor }
+            if under.isEmpty { return counts.indices.map { pinned.contains($0) ? floor : share($0) } }
+            pinned.formUnion(under)
+        }
+    }
+
+    /// Lays out every contact. Groups get sectors weighted by how many droids they hold; inside a
     /// sector droids are spread evenly in a stable, id-hashed order, so a droid keeps its
     /// bearing while it ages outward.
     public static func picture(_ contacts: [RadarContact], now: Date, scale: RadarScale? = nil) -> RadarPicture {
@@ -142,26 +184,24 @@ public enum RadarLayout {
             default: return false
             }
         }
-        // Each sector gets one slot per droid plus a one-slot gap, so lone droids still get room.
-        let slots = order.reduce(0) { $0 + groups[$1]!.count + 1 }
-        let slot = twoPi / Double(slots)
-        // Start half a slot west of north so the first gap straddles the top label.
-        var cursor = -slot / 2
+        let widths = sectorWidths(order.map { groups[$0]!.count })
+        var cursor = 0.0
         var sectors: [RadarSector] = []
         var plots: [RadarPlot] = []
-        for name in order {
+        for (name, width) in zip(order, widths) {
             let members = groups[name]!.sorted { (hash($0.id), $0.id) < (hash($1.id), $1.id) }
-            let start = cursor + slot / 2
-            let width = slot * Double(members.count)
+            let start = cursor
             sectors.append(RadarSector(name: name, start: normalize(start), end: normalize(start) + width))
+            // Spaced so no droid sits on a sector boundary.
+            let step = width / Double(members.count + 1)
             for (i, c) in members.enumerated() {
                 let age = c.age(at: now)
                 plots.append(RadarPlot(id: c.id,
-                                       bearing: normalize(start + slot * (Double(i) + 0.5)),
+                                       bearing: normalize(start + step * Double(i + 1)),
                                        range: scale.fraction(forAge: age),
                                        age: age))
             }
-            cursor += width + slot
+            cursor += width
         }
         return RadarPicture(scale: scale, sectors: sectors, plots: plots)
     }
@@ -190,6 +230,37 @@ public enum RadarLayout {
         }
         if let done = freshest(droids.filter { $0.status == .done }) { return (done.id, .finished) }
         return freshest(droids).map { ($0.id, .latest) }
+    }
+
+    /// Places blip labels beside their blips. Each label tries the outward side first, then the
+    /// inward side, each level with its blip and then a step above or below. A label may not
+    /// leave `bounds`, overlap a `reserved` rect (rim and ring labels), another label, or any blip
+    /// in `obstacles`. A label with nowhere to go is dropped, unless it is `forced` (the hovered
+    /// droid), which takes its first candidate anyway. Placed labels moved more than `leaderAfter`
+    /// from their blip ask for a leader line.
+    public static func placeLabels(_ requests: [RadarLabelRequest], reserved: [CGRect], obstacles: [CGPoint],
+                                   bounds: CGRect, gap: CGFloat = 7, leaderAfter: CGFloat = 24) -> [RadarLabelPlacement] {
+        var taken = reserved
+        var out: [RadarLabelPlacement] = []
+        for r in requests {
+            let w = r.size.width, h = r.size.height, step = h + 3
+            var candidates: [(rect: CGRect, shift: CGFloat)] = []
+            for right in [r.outwardRight, !r.outwardRight] {
+                for dy in [0, -step, step, -2 * step, 2 * step, -3 * step, 3 * step] {
+                    let x = right ? r.anchor.x + gap : r.anchor.x - gap - w
+                    candidates.append((CGRect(x: x, y: r.anchor.y + dy - h / 2, width: w, height: h), abs(dy)))
+                }
+            }
+            let fits: (CGRect) -> Bool = { rect in
+                bounds.contains(rect)
+                    && !taken.contains { $0.intersects(rect) }
+                    && !obstacles.contains { rect.contains($0) }
+            }
+            guard let pick = candidates.first(where: { fits($0.rect) }) ?? (r.forced ? candidates.first : nil) else { continue }
+            taken.append(pick.rect)
+            out.append(RadarLabelPlacement(id: r.id, rect: pick.rect, leader: pick.shift > leaderAfter))
+        }
+        return out
     }
 
     /// Ids that are new in `new` or whose value changed since `old`.
