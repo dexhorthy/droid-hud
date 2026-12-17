@@ -261,6 +261,14 @@ public enum DeparturesBoard {
         return (items + perPage - 1) / perPage
     }
 
+    /// Rows to put on each page so pages share the rows evenly (24 rows in 19 slots: 12 and 12, not 19 and 5).
+    /// The page count stays `pageCount(items:perPage: capacity)`.
+    public static func balancedPerPage(items: Int, capacity: Int) -> Int {
+        guard capacity > 0, items > 0 else { return max(0, capacity) }
+        let pages = pageCount(items: items, perPage: capacity)
+        return (items + pages - 1) / pages
+    }
+
     /// Which page shows at `now`. Every board on screen flips together.
     public static func page(at now: Date, pages: Int) -> Int {
         guard pages > 1 else { return 0 }

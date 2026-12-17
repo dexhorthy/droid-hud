@@ -238,9 +238,10 @@ struct DeparturesCanvas: View {
     private func pageRows(_ rows: [DepartureRow], perPage: Int, now: Date) -> [DepartureRow?] {
         let pages = DeparturesBoard.pageCount(items: rows.count, perPage: perPage)
         let page = DeparturesBoard.page(at: now, pages: pages)
+        let filled = DeparturesBoard.balancedPerPage(items: rows.count, capacity: perPage)
         return (0..<perPage).map { slot in
-            let i = page * perPage + slot
-            return i < rows.count ? rows[i] : nil
+            let i = page * filled + slot
+            return slot < filled && i < rows.count ? rows[i] : nil
         }
     }
 
@@ -502,7 +503,7 @@ struct DeparturesHeader: View {
                     .dsLabel(DS.accent, size: 9).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 4)
-            DeparturesClock(pages: pages, showPage: !narrow)
+            DeparturesClock(pages: pages, showPage: true)
         }
         .padding(.horizontal, 8)
     }
