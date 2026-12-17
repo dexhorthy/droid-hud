@@ -12,6 +12,8 @@ enum VersusMode {
 private typealias VS = VersusLayout
 
 struct VersusView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     var body: some View {
@@ -19,13 +21,13 @@ struct VersusView: View {
         let p1 = f.p1.map { ctx.droids[$0] }, p2 = f.p2.map { ctx.droids[$0] }
         let fighterIds = Set([p1?.id, p2?.id].compactMap { $0 })
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             switch ctx.sizeClass {
             case .strip:
                 HStack(spacing: DS.space(3)) {
                     VersusTopBar(p1: p1, p2: p2, ctx: ctx, dense: true)
                         .frame(width: min(ctx.size.width * 0.62, 760))
-                    Rectangle().fill(DS.line).frame(width: DS.hairline)
+                    Rectangle().fill(palette.line).frame(width: DS.hairline)
                     VersusRoster(ctx: ctx, fighters: fighterIds, minTile: 18, maxTile: 36, showMonogram: true)
                 }
                 .padding(.horizontal, DS.space(3)).padding(.vertical, DS.space(2))
@@ -62,26 +64,27 @@ struct VersusView: View {
 
     private var rosterHeader: some View {
         HStack {
-            Text("Select droid").dsLabel(DS.textDim, size: 9)
+            Text("Select droid").dsLabel(palette.text2, size: 9, in: palette)
             Spacer(minLength: 0)
-            Text("\(ctx.droids.count)").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+            Text("\(ctx.droids.count)").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
         }
         .padding(.bottom, 4)
-        .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.Stroke.hairline) }
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.Stroke.hairline) }
     }
 
     private func versusRule(_ timer: String) -> some View {
         HStack(spacing: DS.space(2)) {
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
-            Text("VS").dsLabel(DS.text, size: 10)
-            Text("\(timer) min").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
-            Rectangle().fill(DS.line).frame(height: DS.hairline)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
+            Text("VS").dsLabel(palette.text, size: 10, in: palette)
+            Text("\(timer) min").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
+            Rectangle().fill(palette.line).frame(height: DS.hairline)
         }
     }
 }
 
 /// 1P bar · round timer · 2P bar, mirrored like a fighting game's HUD.
 struct VersusTopBar: View {
+    @Environment(\.modePalette) private var palette
     let p1: ModeDroid?
     let p2: ModeDroid?
     let ctx: ModeContext
@@ -92,9 +95,9 @@ struct VersusTopBar: View {
             VersusHealthSide(droid: p1, slot: "1P", mirrored: false, ctx: ctx, dense: dense)
             VStack(spacing: 0) {
                 Text(VS.timer(p1, now: ctx.now))
-                    .font(DS.mono(dense ? 16 : 22)).monospacedDigit().foregroundStyle(DS.text)
+                    .font(palette.mono(dense ? 16 : 22)).monospacedDigit().foregroundStyle(palette.text)
                 if !dense || ctx.sizeClass == .strip {
-                    Text("min").dsLabel(DS.textFaint, size: 8)
+                    Text("min").dsLabel(palette.faint, size: 8, in: palette)
                 }
             }
             .frame(width: dense ? 32 : 44)
@@ -105,6 +108,7 @@ struct VersusTopBar: View {
 
 /// One side of the top bar: slot tag and name over a health bar that drains toward the centre.
 struct VersusHealthSide: View {
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid?
     let slot: String
     let mirrored: Bool
@@ -118,8 +122,8 @@ struct VersusHealthSide: View {
                 if mirrored { Spacer(minLength: 0) }
                 if !mirrored { tag(waiting) }
                 Text(droid?.title ?? (slot == "1P" ? "Insert droid" : "Awaiting challenger"))
-                    .font(dense ? DS.mono(10) : DS.sans(13, weight: .medium))
-                    .foregroundStyle(droid == nil ? DS.textFaint : DS.text)
+                    .font(dense ? palette.mono(10) : palette.sans(13, weight: .medium))
+                    .foregroundStyle(droid == nil ? palette.faint : palette.text)
                     .lineLimit(1).truncationMode(.tail)
                 if mirrored { tag(waiting) }
                 if !mirrored { Spacer(minLength: 0) }
@@ -129,8 +133,8 @@ struct VersusHealthSide: View {
             if !dense, let d = droid {
                 HStack(spacing: DS.space(2)) {
                     if mirrored { Spacer(minLength: 0) }
-                    Text(d.status.label).dsLabel(waiting ? DS.accent : DS.textDim, size: 9)
-                    Text(VS.tokenLabel(d.tokens)).font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                    Text(d.status.label).dsLabel(waiting ? palette.accent : palette.text2, size: 9, in: palette)
+                    Text(VS.tokenLabel(d.tokens)).font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.faint)
                     if !mirrored { Spacer(minLength: 0) }
                 }
                 .lineLimit(1)
@@ -143,16 +147,17 @@ struct VersusHealthSide: View {
     }
 
     private func tag(_ waiting: Bool) -> some View {
-        Text(slot).font(DS.mono(9)).foregroundStyle(waiting ? DS.Palette.dark.onAccent : DS.textDim)
+        Text(slot).font(palette.mono(9)).foregroundStyle(waiting ? palette.onAccent : palette.text2)
             .padding(.horizontal, 3).padding(.vertical, 1)
-            .background(waiting ? DS.accent : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(waiting ? Color.clear : DS.line, lineWidth: DS.hairline))
+            .background(waiting ? palette.accent : Color.clear, in: RoundedRectangle(cornerRadius: DS.Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(waiting ? Color.clear : palette.line, lineWidth: DS.hairline))
             .fixedSize()
     }
 }
 
 /// Neutral fill for health, a 2pt status line underneath, gaps every 10%.
 struct VersusHealthBar: View {
+    @Environment(\.modePalette) private var palette
     let value: Double
     let status: ModeStatus?
     let mirrored: Bool
@@ -162,10 +167,10 @@ struct VersusHealthBar: View {
             let w = geo.size.width, h = geo.size.height
             let fill = w * value
             ZStack(alignment: mirrored ? .trailing : .leading) {
-                Rectangle().fill(DS.sunken)
-                Rectangle().fill(DS.textDim.opacity(0.55)).frame(width: fill)
+                Rectangle().fill(palette.sunken)
+                Rectangle().fill(palette.text2.opacity(0.55)).frame(width: fill)
                 if let status {
-                    Rectangle().fill(DS.status(status)).frame(width: fill, height: 2)
+                    Rectangle().fill(palette.status(status)).frame(width: fill, height: 2)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 Path { p in
@@ -174,10 +179,10 @@ struct VersusHealthBar: View {
                         p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: h))
                     }
                 }
-                .stroke(DS.bg, lineWidth: 1)
+                .stroke(palette.bg, lineWidth: 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xs))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.hairline))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(palette.line, lineWidth: DS.hairline))
             .animation(DS.Motion.base, value: value)
         }
     }
@@ -185,6 +190,7 @@ struct VersusHealthBar: View {
 
 /// Column layout: a fighter stacked as a block.
 struct VersusFighterBlock: View {
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid?
     let slot: String
     let ctx: ModeContext
@@ -199,6 +205,7 @@ struct VersusFighterBlock: View {
 
 /// The stage: the two fighters' portraits facing off.
 struct VersusStage: View {
+    @Environment(\.modePalette) private var palette
     let p1: ModeDroid?
     let p2: ModeDroid?
     let ctx: ModeContext
@@ -210,17 +217,17 @@ struct VersusStage: View {
                 fighter(p1, side: side, leading: true)
                 Spacer(minLength: DS.space(2))
                 VStack(spacing: DS.space(1)) {
-                    Text("VS").font(DS.mono(side * 0.22)).foregroundStyle(DS.text)
+                    Text("VS").font(palette.mono(side * 0.22)).foregroundStyle(palette.text)
                     Text("Round \(min(9, ctx.droids.filter { $0.status == .done }.count + 1))")
-                        .dsLabel(DS.textFaint, size: 9)
+                        .dsLabel(palette.faint, size: 9, in: palette)
                 }
                 Spacer(minLength: DS.space(2))
                 fighter(p2, side: side, leading: false)
             }
             .padding(.horizontal, DS.space(4))
             .frame(width: geo.size.width, height: geo.size.height)
-            .background(DSDotGrid(color: DS.textFaint))
-            .overlay(alignment: .bottom) { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+            .background(DSDotGrid(color: palette.faint))
+            .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: DS.hairline) }
         }
     }
 
@@ -228,7 +235,7 @@ struct VersusStage: View {
         VStack(alignment: leading ? .leading : .trailing, spacing: DS.space(1)) {
             VersusPortrait(droid: d, size: side, selected: true)
                 .onTapGesture { if let d { ctx.open(d.id) } }
-            Text(d?.machine ?? d?.workstream ?? "—").font(DS.mono(9)).foregroundStyle(DS.textFaint)
+            Text(d?.machine ?? d?.workstream ?? "—").font(palette.mono(9)).foregroundStyle(palette.faint)
                 .lineLimit(1).frame(width: side, alignment: leading ? .leading : .trailing)
         }
     }
@@ -236,6 +243,7 @@ struct VersusStage: View {
 
 /// A character-select portrait: monogram in a square, status mark in the corner.
 struct VersusPortrait: View {
+    @Environment(\.modePalette) private var palette
     let droid: ModeDroid?
     let size: CGFloat
     var selected = false
@@ -247,11 +255,11 @@ struct VersusPortrait: View {
         let waiting = status == .waiting
         let radius = size > 40 ? DS.Radius.lg : DS.Radius.sm
         ZStack(alignment: .topTrailing) {
-            RoundedRectangle(cornerRadius: radius).fill(hover ? DS.surface2 : DS.surface)
+            RoundedRectangle(cornerRadius: radius).fill(hover ? palette.hover : palette.surface)
             if showMonogram {
                 Text(droid.map { VS.monogram($0.title) } ?? "?")
-                    .font(DS.mono(max(8, size * 0.34)))
-                    .foregroundStyle(droid == nil || status == .done || status == .idle ? DS.textFaint : DS.text)
+                    .font(palette.mono(max(8, size * 0.34)))
+                    .foregroundStyle(droid == nil || status == .done || status == .idle ? palette.faint : palette.text)
                     .frame(width: size, height: size)
             }
             if let status {
@@ -260,7 +268,7 @@ struct VersusPortrait: View {
                         .padding(size * 0.08)
                 } else {
                     // Too small for a corner glyph next to the monogram: a 2pt status bar along the bottom instead.
-                    Rectangle().fill(status == .waiting ? DS.accent : DS.status(status))
+                    Rectangle().fill(status == .waiting ? palette.accent : palette.status(status))
                         .frame(width: size - 6, height: 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, 3)
@@ -269,27 +277,29 @@ struct VersusPortrait: View {
         }
         .frame(width: size, height: size)
         .overlay(RoundedRectangle(cornerRadius: radius)
-            .strokeBorder(waiting ? DS.accent : (selected || hover ? DS.lineStrong : DS.line),
+            .strokeBorder(waiting ? palette.accent : (selected || hover ? palette.lineStrong : palette.line),
                           lineWidth: waiting || selected ? DS.Stroke.emphasis : DS.hairline))
     }
 }
 
 /// Status glyph that reads without colour: dot, ring, square, check.
 struct VersusStatusMark: View {
+    @Environment(\.modePalette) private var palette
     let status: ModeStatus
     var body: some View {
         switch status {
-        case .working: Circle().fill(DS.status(.working))
-        case .waiting: Circle().fill(DS.accent)
-        case .idle: Circle().strokeBorder(DS.status(.idle), lineWidth: 1)
-        case .error: Rectangle().fill(DS.status(.error))
-        case .done: Image(systemName: "checkmark").resizable().scaledToFit().fontWeight(.light).foregroundStyle(DS.status(.done))
+        case .working: Circle().fill(palette.status(.working))
+        case .waiting: Circle().fill(palette.accent)
+        case .idle: Circle().strokeBorder(palette.status(.idle), lineWidth: 1)
+        case .error: Rectangle().fill(palette.status(.error))
+        case .done: Image(systemName: "checkmark").resizable().scaledToFit().fontWeight(.light).foregroundStyle(palette.status(.done))
         }
     }
 }
 
 /// Every droid as a character-select tile, most urgent first, fighters tagged 1P and 2P.
 struct VersusRoster: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let fighters: Set<String>
     let minTile: CGFloat
@@ -310,7 +320,7 @@ struct VersusRoster: View {
                                    showMonogram: showMonogram && g.tile >= 18, hover: hovered == d.id)
                         .overlay(alignment: .bottomLeading) {
                             if fighters.contains(d.id), g.tile >= 28 {
-                                Text(k == 0 ? "1P" : "2P").font(DS.mono(8)).foregroundStyle(DS.textDim).padding(3)
+                                Text(k == 0 ? "1P" : "2P").font(palette.mono(8)).foregroundStyle(palette.text2).padding(3)
                             }
                         }
                         .contentShape(Rectangle())
@@ -324,16 +334,16 @@ struct VersusRoster: View {
                 }
                 if g.overflow > 0 {
                     let p = VS.slot(g.visible, in: g, gap: gap)
-                    Text("+\(g.overflow)").font(DS.mono(max(8, g.tile * 0.28))).monospacedDigit()
-                        .foregroundStyle(DS.textDim)
+                    Text("+\(g.overflow)").font(palette.mono(max(8, g.tile * 0.28))).monospacedDigit()
+                        .foregroundStyle(palette.text2)
                         .frame(width: g.tile, height: g.tile)
                         .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .strokeBorder(DS.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
+                            .strokeBorder(palette.line, style: StrokeStyle(lineWidth: DS.hairline, dash: [2, 3])))
                         .help("\(g.overflow) more droids")
                         .offset(x: p.x, y: p.y)
                 }
                 if ctx.droids.isEmpty {
-                    Text("No droids · insert coin").dsLabel(DS.textFaint, size: 9)
+                    Text("No droids · insert coin").dsLabel(palette.faint, size: 9, in: palette)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
