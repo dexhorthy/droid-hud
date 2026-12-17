@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Pure maths behind the Orbits HUD mode: a solar system where each droid is a planet.
 /// Orbit radius encodes age (log scale), angular speed encodes recent activity, and
