@@ -27,6 +27,9 @@ struct MenuPopoverView: View {
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 6)
+            if !store.snapshot.sessions.isEmpty {
+                ConnectionNoticeBar().padding(.horizontal, 10).padding(.bottom, 6)
+            }
             if tab == .droids {
                 TextField("Filter (is:running repo:web model:opus …)", text: $store.filterText)
                     .textFieldStyle(.roundedBorder)
@@ -109,7 +112,7 @@ struct WorkstreamsList: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 if store.snapshot.workstreams.isEmpty {
-                    Text("No workstreams yet.").font(colors.font(.caption)).foregroundStyle(colors.secondary).padding()
+                    SurfaceEmptyState(surface: .workstreams, hasContent: false, compact: compact)
                 }
                 ForEach(store.snapshot.workstreams) { ws in
                     VStack(alignment: .leading, spacing: 6) {
@@ -163,8 +166,7 @@ struct ActivityFeedList: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if store.feed.isEmpty {
-                    Text("Events show up here as droids start, finish and ask for you.")
-                        .font(colors.font(.caption)).foregroundStyle(colors.secondary).padding()
+                    SurfaceEmptyState(surface: .activity, hasContent: false, compact: limit < 200)
                 }
                 ForEach(store.feed.prefix(limit)) { e in
                     HStack(alignment: .top, spacing: 8) {

@@ -91,6 +91,7 @@ final class WidgetBridge {
     }
 
     private let fileStore = WidgetBridge.sharedStore
+    private let writer = DispatchQueue(label: "com.dexhorthy.droidhud.widget-snapshot", qos: .utility)
     private var gate = WidgetReloadGate(minInterval: 60)
     private var lastWrite: Date?
     private var lastSignature: Int?
@@ -110,24 +111,32 @@ final class WidgetBridge {
         // Rewrite unchanged data only every 30s, just to keep it from looking stale.
         let changed = summary.contentSignature != lastSignature
         guard force || changed || lastWrite.map({ now.timeIntervalSince($0) >= 30 }) ?? true else { return }
-        do {
-            try fileStore.write(summary)
-            lastWrite = now
-            lastSignature = summary.contentSignature
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-            return
-        }
-        if gate.shouldReload(summary, now: now) || force {
-            WidgetCenter.shared.reloadAllTimelines()
-            if #available(macOS 26.0, *) { ControlReloader.reload() }
+        lastWrite = now
+        lastSignature = summary.contentSignature
+        let reload = gate.shouldReload(summary, now: now) || force
+        // The first touch of an App Group container can block until the user answers macOS's
+        // "access data from other apps" prompt, so never write it on the main thread.
+        writer.async { [weak self] in
+            let failure: String?
+            do { try fileStore.write(summary); failure = nil } catch { failure = error.localizedDescription }
+            Task { @MainActor in
+                guard let self else { return }
+                self.lastError = failure
+                if failure != nil { self.lastSignature = nil; return }
+                if reload {
+                    WidgetCenter.shared.reloadAllTimelines()
+                    if #available(macOS 26.0, *) { ControlReloader.reload() }
+                }
+            }
         }
     }
 
     func clear() {
-        fileStore?.remove()
-        WidgetCenter.shared.reloadAllTimelines()
+        guard let fileStore else { return }
+        writer.async {
+            fileStore.remove()
+            Task { @MainActor in WidgetCenter.shared.reloadAllTimelines() }
+        }
     }
 }
 

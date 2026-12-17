@@ -81,6 +81,7 @@ final class HUDPanelController {
     }
 
     func snap(to corner: HUDCorner) {
+        if panel == nil { panel = makePanel() }
         guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
         let vf = screen.visibleFrame.insetBy(dx: 16, dy: 16)
         let size = panel.frame.size
@@ -91,7 +92,8 @@ final class HUDPanelController {
         case .bottomRight: origin = NSPoint(x: vf.maxX - size.width, y: vf.minY)
         case .bottomLeft: origin = NSPoint(x: vf.minX, y: vf.minY)
         }
-        panel.animator().setFrameOrigin(origin)
+        // An animation started while the panel is off screen is dropped when it is ordered in.
+        if panel.isVisible { panel.animator().setFrameOrigin(origin) } else { panel.setFrameOrigin(origin) }
     }
 
     private func makePanel() -> HUDPanel {

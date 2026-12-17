@@ -34,6 +34,10 @@ targets:
           - LinuxStub.swift
           - Resources/Info.plist
           - Resources/Fonts
+          - Resources/AppIcon.icns
+      # The droid icon drawn by scripts/make-icon.sh; CFBundleIconFile below names it.
+      - path: ../Sources/DroidHUD/Resources/AppIcon.icns
+        buildPhase: resources
       # Kept as a folder so ATSApplicationFontsPath can name it, as in the SwiftPM bundle.
       - path: ../Sources/DroidHUD/Resources/Fonts
         type: folder

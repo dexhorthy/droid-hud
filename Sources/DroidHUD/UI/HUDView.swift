@@ -16,6 +16,9 @@ struct HUDRootView: View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 HUDHeader(onClose: onClose, showFilter: $showFilter)
+                if !store.hudSessions.isEmpty {
+                    ConnectionNoticeBar().padding(.horizontal, 10).padding(.bottom, 6)
+                }
                 if showFilter {
                     TextField("Filter: is:running repo:web …", text: $store.filterText)
                         .textFieldStyle(.roundedBorder)
@@ -107,7 +110,7 @@ struct HUDHeader: View {
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.secondary)
-                    .help("Hide HUD (⌥⌘D)")
+                    .help("Hide HUD (\(store.settings.hudHotkey.display))")
             }
             HStack(spacing: 12) {
                 counter(stats.needsInput, "need you", .needsInput, colors)
@@ -272,40 +275,15 @@ struct CompactHUDList: View {
     }
 }
 
+/// What a droid list shows when it has nothing to list: a connection problem, a filter that
+/// matches nothing, or simply no droids yet.
 struct EmptyHUDState: View {
+    var surface: HUDSurface = .droids
+    var compact = true
     @EnvironmentObject var store: HUDStore
-    @Environment(\.hudTheme) private var theme
 
     var body: some View {
-        let colors = ThemeColors(theme: theme)
-        VStack(spacing: 8) {
-            switch store.connection {
-            case .noKey:
-                Image(systemName: "key.fill").font(.title).foregroundStyle(colors.accent)
-                Text("Add your Factory API key to get started").font(colors.font(.callout, weight: .semibold))
-                HStack {
-                    Button("Open Settings") { AppDelegate.shared?.showSettings() }
-                    Button("Try demo mode") { store.settings.demoMode = true }
-                }
-                .controlSize(.small)
-            case .unauthorized(let message):
-                Image(systemName: "lock.trianglebadge.exclamationmark").font(.title).foregroundStyle(colors.danger)
-                Text(message).font(colors.font(.callout))
-                Button("Update key…") { AppDelegate.shared?.showSettings() }.controlSize(.small)
-            case .connecting:
-                ProgressView().controlSize(.small)
-                Text("Connecting to Factory…").font(colors.font(.caption)).foregroundStyle(colors.secondary)
-            default:
-                Image(systemName: store.filterText.isEmpty ? "moon.zzz.fill" : "line.3.horizontal.decrease.circle")
-                    .font(.title2).foregroundStyle(colors.secondary)
-                Text(store.filterText.isEmpty ? "All quiet. No droids to show." : "Nothing matches “\(store.filterText)”")
-                    .font(colors.font(.caption)).foregroundStyle(colors.secondary)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .foregroundStyle(colors.text)
+        SurfaceEmptyState(surface: surface, hasContent: false, filter: store.filterText, compact: compact)
     }
 }
 

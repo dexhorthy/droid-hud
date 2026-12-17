@@ -77,7 +77,7 @@ struct CommandPaletteView: View {
     private var commands: [Item] {
         let app = AppDelegate.shared
         var list: [Item] = [
-            Item(id: "cmd.toggle", title: store.settings.hudVisible ? "Hide HUD" : "Show HUD", subtitle: "⌥⌘D", icon: "rectangle.on.rectangle", state: nil) { app?.toggleHUD() },
+            Item(id: "cmd.toggle", title: store.settings.hudVisible ? "Hide HUD" : "Show HUD", subtitle: store.settings.hudHotkey.display, icon: "rectangle.on.rectangle", state: nil) { app?.toggleHUD() },
             Item(id: "cmd.dashboard", title: "Open Dashboard", subtitle: nil, icon: "gauge.with.dots.needle.67percent", state: nil) { app?.showDashboard() },
             Item(id: "cmd.next", title: "Jump to next droid that needs me", subtitle: "⌥⌘J", icon: "hand.raised", state: nil) { app?.jumpToNextNeedingSession() },
             Item(id: "cmd.refresh", title: "Refresh now", subtitle: nil, icon: "arrow.clockwise", state: nil) { store.refresh() },

@@ -6,10 +6,12 @@ public struct DiagnosticCheck: Hashable, Sendable, Identifiable {
     public var name: String
     public var status: Status
     public var detail: String
+    /// The API error behind a failed check, so callers can tell a rejected key from an outage.
+    public var error: APIError?
     public var id: String { name }
 
-    public init(_ name: String, _ status: Status, _ detail: String) {
-        self.name = name; self.status = status; self.detail = detail
+    public init(_ name: String, _ status: Status, _ detail: String, error: APIError? = nil) {
+        self.name = name; self.status = status; self.detail = detail; self.error = error
     }
 }
 
@@ -34,7 +36,7 @@ public enum Diagnostics {
                 checks.append(DiagnosticCheck(name, status, "\(detail) · \(Int(ms * 1000)) ms"))
             } catch {
                 let e = (error as? APIError) ?? .transport(String(describing: error))
-                checks.append(DiagnosticCheck(name, .fail, e.description))
+                checks.append(DiagnosticCheck(name, .fail, e.description, error: e))
             }
         }
 

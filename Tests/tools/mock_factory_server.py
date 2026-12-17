@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A local mock of the Factory API over real HTTP, for end-to-end CLI tests.
 
-    python3 Tests/tools/mock_factory_server.py [--port 0] [--port-file PATH]
+    python3 Tests/tools/mock_factory_server.py [--port 0] [--port-file PATH] [--empty]
 
 Routes every request by the documented operation it matches in
 Fixtures/contract/operations.json. Replies with the scrubbed live capture for that
@@ -90,7 +90,24 @@ def match(method, raw_path):
     return best[0] if best else None
 
 
+EMPTY = False
+
+
+def emptied(body):
+    """The same response with every top-level list emptied: an account with nothing in it yet."""
+    if isinstance(body, list):
+        return []
+    if isinstance(body, dict):
+        return {k: ([] if isinstance(v, list) else v) for k, v in body.items()}
+    return body
+
+
 def body_for(op_id):
+    status, body = fixture_for(op_id)
+    return (status, emptied(body)) if EMPTY and status == 200 else (status, body)
+
+
+def fixture_for(op_id):
     if op_id in LIVE:
         p = os.path.join(FIXTURES, "live", LIVE[op_id] + ".json")
         if os.path.exists(p):
@@ -177,7 +194,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--port-file")
+    ap.add_argument("--empty", action="store_true", help="answer every list with no items (a brand-new account)")
     args = ap.parse_args()
+    global EMPTY
+    EMPTY = args.empty
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     port = srv.server_address[1]
     if args.port_file:

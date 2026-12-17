@@ -34,7 +34,12 @@ struct DashboardView: View {
         NavigationSplitView {
             sidebar
         } detail: {
-            detail
+            VStack(spacing: 0) {
+                if !store.snapshot.sessions.isEmpty {
+                    ConnectionNoticeBar(surface: (section ?? .overview).surface).padding(.horizontal, 16).padding(.top, 10)
+                }
+                detail
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(colors.background)
                 .toolbar { toolbarItems }
@@ -126,6 +131,22 @@ struct DashboardView: View {
     }
 }
 
+extension DashboardView.SidebarItem {
+    var surface: HUDSurface {
+        switch self {
+        case .overview: return .overview
+        case .needs: return .needsYou
+        case .sessions: return .droids
+        case .workstreams: return .workstreams
+        case .automations: return .automations
+        case .computers: return .computers
+        case .workspace: return .workspace
+        case .activity: return .activity
+        case .search: return .search
+        }
+    }
+}
+
 struct OverviewView: View {
     @EnvironmentObject var store: HUDStore
     @Environment(\.hudTheme) private var theme
@@ -136,6 +157,11 @@ struct OverviewView: View {
         let stats = store.stats
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if store.snapshot.sessions.isEmpty {
+                    SurfaceEmptyState(surface: .overview, hasContent: false)
+                        .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: theme.isFlat ? 1 : 0))
+                }
                 MetricGrid(stats: stats, colors: colors)
 
                 card("Fleet activity") {
@@ -421,7 +447,7 @@ struct SessionsBrowser: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 4)
                 ScrollView {
                     LazyVStack(spacing: 6) {
-                        if sessions.isEmpty { EmptyHUDState() }
+                        if sessions.isEmpty { EmptyHUDState(surface: fixedQuery == nil ? .droids : .needsYou, compact: false) }
                         ForEach(sessions) { s in
                             SessionCard(session: s, isSelected: store.selectedSessionId == s.id)
                         }
@@ -455,7 +481,7 @@ struct AutomationsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 if store.snapshot.automations.isEmpty {
-                    Text("No automations on this account.").foregroundStyle(colors.secondary).padding()
+                    SurfaceEmptyState(surface: .automations, hasContent: false)
                 }
                 ForEach(store.snapshot.automations) { info in
                     AutomationRow(info: info, colors: colors)
@@ -558,7 +584,7 @@ struct ComputersView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if store.snapshot.computers.isEmpty {
-                    Text("No computers registered to this account.").foregroundStyle(colors.secondary).padding()
+                    SurfaceEmptyState(surface: .computers, hasContent: false)
                 }
                 ForEach(store.snapshot.computers) { c in
                     ComputerRow(computer: c, colors: colors, metrics: selected == c.id ? metrics : nil)
@@ -684,6 +710,9 @@ struct MessageSearchView: View {
             .padding(14)
             .background(colors.panel)
             if let error { Text(error).foregroundStyle(colors.danger).padding() }
+            if results.isEmpty && error == nil && !searching {
+                SurfaceEmptyState(surface: .search, hasContent: false)
+            }
             List(results) { r in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {

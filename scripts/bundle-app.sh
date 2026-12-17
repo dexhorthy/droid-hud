@@ -46,6 +46,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/DroidHUD" "$APP/Contents/MacOS/DroidHUD"
 fill Sources/DroidHUD/Resources/Info.plist > "$APP/Contents/Info.plist"
+# The committed icon (scripts/make-icon.sh draws it); regenerated only if it's missing.
 if [[ -f Sources/DroidHUD/Resources/AppIcon.icns ]]; then
   cp Sources/DroidHUD/Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 else

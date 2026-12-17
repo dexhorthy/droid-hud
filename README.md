@@ -115,7 +115,7 @@ OPEN=1 scripts/bundle-app.sh      # builds dist/Droid HUD.app and launches it
 
 Create a key in Factory (Settings → API keys). Droid HUD uses the first one it finds:
 
-1. **Keychain (recommended).** Droid HUD → Settings → API Keys: paste the key, click **Save to Keychain**, then **Test**. Keys are stored per profile, so you can switch between accounts or orgs. **Run checks** under Diagnostics tests every endpoint the app reads.
+1. **Keychain (recommended).** On first launch the welcome window asks for the key, tests it and saves it. Later: Droid HUD → Settings → API Keys: paste the key, click **Save to Keychain**, then **Test**. Keys are stored per profile, so you can switch between accounts or orgs. **Run checks** under Diagnostics tests every endpoint the app reads.
 2. **Environment variable.** `export FACTORY_API_KEY=fk-...` before launching (handy for the CLI).
 3. **Config file.** `~/.config/droid-hud/config.json`:
 
