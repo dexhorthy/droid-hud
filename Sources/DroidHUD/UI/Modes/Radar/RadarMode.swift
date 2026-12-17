@@ -12,6 +12,7 @@ enum RadarMode {
 }
 
 struct RadarView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -52,7 +53,7 @@ struct RadarView: View {
             case .large:
                 HStack(spacing: 0) {
                     RadarScope(ctx: ctx, picture: pic, hovered: $hovered, labels: true)
-                    Rectangle().fill(DS.line).frame(width: DS.hairline)
+                    Rectangle().fill(pal.line).frame(width: DS.hairline)
                     VStack(spacing: 0) {
                         RadarReadout(droid: (hovered ?? mostUrgent).flatMap { byId[$0] },
                                      plot: pic.plots.first { $0.id == (hovered ?? mostUrgent) }, ctx: ctx, compact: false)
@@ -65,10 +66,10 @@ struct RadarView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
-    private var hairline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
+    private var hairline: some View { Rectangle().fill(pal.line).frame(height: DS.hairline) }
 
     private var mostUrgent: String? {
         ctx.droids.min { ($0.status.urgency, $0.lastActivity.map { -$0.timeIntervalSince1970 } ?? 0) <
@@ -81,8 +82,8 @@ struct RadarView: View {
 /// Status marks that read without colour: filled dot (working), dot plus ring (needs you),
 /// hollow circle (idle), outlined square (error), check (done).
 enum RadarGlyph {
-    static func draw(_ s: ModeStatus, at p: CGPoint, size r: CGFloat, opacity: Double, in g: GraphicsContext) {
-        let c = DS.status(s).opacity(opacity)
+    static func draw(_ s: ModeStatus, at p: CGPoint, size r: CGFloat, opacity: Double, in g: GraphicsContext, palette pal: DS.Palette) {
+        let c = pal.status(s).opacity(opacity)
         let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
         switch s {
         case .working:
@@ -107,6 +108,7 @@ enum RadarGlyph {
 // MARK: - Scope
 
 struct RadarScope: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let picture: RadarPicture
     @Binding var hovered: String?
@@ -137,7 +139,7 @@ struct RadarScope: View {
                     }
                 }
                 if ctx.droids.isEmpty {
-                    Text("No contacts").dsLabel(DS.textDim).offset(y: radius * 0.35)
+                    Text("No contacts").dsLabel(pal.text2, in: pal).offset(y: radius * 0.35)
                 }
             }
             .contentShape(Rectangle())
@@ -156,15 +158,15 @@ struct RadarScope: View {
 
     private func drawFloor(_ g: GraphicsContext, center: CGPoint, radius: CGFloat) {
         let disc = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-        g.fill(Path(ellipseIn: disc), with: .color(DS.sunken))
+        g.fill(Path(ellipseIn: disc), with: .color(pal.sunken))
         let scale = picture.scale
         for (i, age) in scale.rings.enumerated() {
             let r = radius * CGFloat(scale.fraction(forAge: age))
             let isRim = i == scale.rings.count - 1
             g.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-                     with: .color(DS.line), lineWidth: isRim ? DS.Stroke.line : DS.Stroke.hairline)
+                     with: .color(pal.line), lineWidth: isRim ? DS.Stroke.line : DS.Stroke.hairline)
             if labels || isRim {
-                g.draw(Text(RadarScale.label(age)).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                g.draw(Text(RadarScale.label(age)).font(pal.mono(9)).foregroundColor(pal.faint),
                        at: CGPoint(x: center.x + 3, y: center.y - r + 2), anchor: .topLeading)
             }
         }
@@ -173,9 +175,9 @@ struct RadarScope: View {
         var cross = Path()
         cross.move(to: CGPoint(x: center.x - radius, y: center.y)); cross.addLine(to: CGPoint(x: center.x + radius, y: center.y))
         cross.move(to: CGPoint(x: center.x, y: center.y - radius)); cross.addLine(to: CGPoint(x: center.x, y: center.y + radius))
-        g.stroke(cross, with: .color(DS.line.opacity(0.6)), lineWidth: DS.Stroke.hairline)
+        g.stroke(cross, with: .color(pal.line.opacity(0.6)), lineWidth: DS.Stroke.hairline)
         g.stroke(Path(ellipseIn: CGRect(x: center.x - hub, y: center.y - hub, width: hub * 2, height: hub * 2)),
-                 with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+                 with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         // Bearing ticks every 10°, longer every 30°.
         var ticks = Path()
         for d in stride(from: 0, to: 360, by: 10) {
@@ -184,7 +186,7 @@ struct RadarScope: View {
             ticks.move(to: RadarLayout.point(bearing: a, range: 1, center: center, radius: radius))
             ticks.addLine(to: RadarLayout.point(bearing: a, range: 1, center: center, radius: radius + len))
         }
-        g.stroke(ticks, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+        g.stroke(ticks, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
         // Sector dividers (one per workstream) and their names outside the rim.
         guard picture.sectors.count > 1 || labels else { return }
         var dividers = Path()
@@ -194,13 +196,13 @@ struct RadarScope: View {
             dividers.addLine(to: RadarLayout.point(bearing: gapStart, range: 1, center: center, radius: radius))
         }
         if picture.sectors.count > 1 {
-            g.stroke(dividers, with: .color(DS.line), style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [2, 3]))
+            g.stroke(dividers, with: .color(pal.line), style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [2, 3]))
         }
         if labels {
             for s in picture.sectors {
                 var p = RadarLayout.point(bearing: s.mid, range: 1, center: center, radius: radius + 16)
-                let label = g.resolve(Text((s.name ?? "unassigned").uppercased()).font(DS.Typeface.micro).tracking(0.7)
-                    .foregroundColor(DS.textDim))
+                let label = g.resolve(Text((s.name ?? "unassigned").uppercased()).font(pal.mono(9)).tracking(0.7)
+                    .foregroundColor(pal.text2))
                 let half = label.measure(in: CGSize(width: 400, height: 40)).width / 2 + 4
                 p.x = min(max(p.x, half), center.x * 2 - half)
                 g.draw(label, at: p, anchor: .center)
@@ -217,11 +219,11 @@ struct RadarScope: View {
             w.addArc(center: center, radius: radius, startAngle: .radians(sweep - wedge - .pi / 2),
                      endAngle: .radians(sweep - .pi / 2), clockwise: false)
             w.closeSubpath()
-            g.fill(w, with: .color(DS.text.opacity(0.04)))
+            g.fill(w, with: .color(pal.text.opacity(0.04)))
             var beam = Path()
             beam.move(to: center)
             beam.addLine(to: RadarLayout.point(bearing: sweep, range: 1, center: center, radius: radius))
-            g.stroke(beam, with: .color(DS.textDim), lineWidth: DS.Stroke.line)
+            g.stroke(beam, with: .color(pal.text2), lineWidth: DS.Stroke.line)
         }
         let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let dense = picture.plots.count > 24
@@ -237,7 +239,7 @@ struct RadarScope: View {
                 guard let d = droids[plot.id], !dense || plot.id == hovered || d.status == .waiting else { continue }
                 let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
                 let t = g.resolve(Text("\(shortId(d.id)) · \(plot.age.map(RadarScale.label) ?? "—")")
-                    .font(DS.Typeface.micro).foregroundColor(d.status == .waiting ? DS.accent : DS.textDim))
+                    .font(pal.mono(9)).foregroundColor(d.status == .waiting ? pal.accent : pal.text2))
                 let sz = t.measure(in: CGSize(width: 300, height: 30))
                 let preferRight = p.x <= center.x
                 for right in [preferRight, !preferRight] {
@@ -261,15 +263,15 @@ struct RadarScope: View {
                 if let ping = RadarLayout.entryPing(age: plot.age, sinceSwept: dt, period: RadarMode.period, duration: 0.6) {
                     let rr = 4 + 6 * CGFloat(ping)
                     g.stroke(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)),
-                             with: .color(DS.status(d.status).opacity(0.4 * (1 - ping))), lineWidth: DS.Stroke.line)
+                             with: .color(pal.status(d.status).opacity(0.4 * (1 - ping))), lineWidth: DS.Stroke.line)
                 }
             }
             // "Needs you" never dims: it's the one thing on the scope that must stay readable.
             if d.status == .waiting { opacity = 1 }
-            RadarGlyph.draw(d.status, at: p, size: dense ? 2.5 : 3.5, opacity: opacity, in: g)
+            RadarGlyph.draw(d.status, at: p, size: dense ? 2.5 : 3.5, opacity: opacity, in: g, palette: pal)
             if plot.id == hovered {
                 g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)),
-                         with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                         with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
         for l in labelPlan { g.draw(l.text, at: l.at, anchor: l.anchor) }
@@ -284,6 +286,7 @@ func shortId(_ id: String) -> String {
 // MARK: - Readout and list
 
 struct RadarReadout: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid?
     let plot: RadarPlot?
     let ctx: ModeContext
@@ -293,11 +296,11 @@ struct RadarReadout: View {
         if let d = droid {
             VStack(alignment: .leading, spacing: DS.space(1)) {
                 HStack(spacing: DS.space(2)) {
-                    Text(shortId(d.id)).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9)
-                    Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9)
+                    Text(shortId(d.id)).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal)
+                    Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal)
                     Spacer(minLength: 0)
                 }
-                Text(d.title).font(DS.Typeface.bodyStrong).foregroundStyle(DS.text).lineLimit(compact ? 1 : 2)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text).lineLimit(compact ? 1 : 2)
                     .truncationMode(.tail)
                 if !compact, let plot {
                     HStack(spacing: DS.space(3)) {
@@ -309,13 +312,13 @@ struct RadarReadout: View {
             }
             .frame(maxWidth: compact ? 200 : .infinity, alignment: .leading)
             .padding(compact ? DS.space(2) : 0)
-            .background(compact ? DS.surface : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
-            .overlay(compact ? RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(DS.line, lineWidth: DS.hairline) : nil)
+            .background(compact ? pal.surface : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.lg))
+            .overlay(compact ? RoundedRectangle(cornerRadius: DS.Radius.lg).strokeBorder(pal.line, lineWidth: DS.hairline) : nil)
         } else if !compact {
             HStack {
-                Text("\(ctx.droids.count) contacts").dsLabel(DS.textDim)
+                Text("\(ctx.droids.count) contacts").dsLabel(pal.text2, in: pal)
                 Spacer()
-                Text("Range = time since activity").font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
+                Text("Range = time since activity").font(pal.mono(9)).foregroundStyle(pal.faint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -323,13 +326,14 @@ struct RadarReadout: View {
 
     private func field(_ k: String, _ v: String) -> some View {
         HStack(spacing: DS.space(1)) {
-            Text(k).dsLabel(DS.textFaint, size: 9)
-            Text(v).font(DS.Typeface.micro).foregroundStyle(DS.text).monospacedDigit().lineLimit(1)
+            Text(k).dsLabel(pal.faint, size: 9, in: pal)
+            Text(v).font(pal.mono(9)).foregroundStyle(pal.text).monospacedDigit().lineLimit(1)
         }
     }
 }
 
 struct RadarContactList: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let picture: RadarPicture
     @Binding var hovered: String?
@@ -338,7 +342,7 @@ struct RadarContactList: View {
         let plots = Dictionary(picture.plots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let rows = ctx.droids.sorted { ($0.status.urgency, plots[$0.id]?.range ?? 1) < ($1.status.urgency, plots[$1.id]?.range ?? 1) }
         if rows.isEmpty {
-            Text("No contacts").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("No contacts").dsLabel(pal.text2, in: pal).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -346,18 +350,18 @@ struct RadarContactList: View {
                         Button { ctx.open(d.id) } label: {
                             HStack(spacing: DS.space(2)) {
                                 Canvas { g, s in
-                                    RadarGlyph.draw(d.status, at: CGPoint(x: s.width / 2, y: s.height / 2), size: 3, opacity: 1, in: g)
+                                    RadarGlyph.draw(d.status, at: CGPoint(x: s.width / 2, y: s.height / 2), size: 3, opacity: 1, in: g, palette: pal)
                                 }
                                 .frame(width: 12, height: 12)
-                                Text(d.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                                Text(d.title).font(pal.sans(11)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
                                 Spacer(minLength: DS.space(1))
                                 Text(plots[d.id].flatMap { $0.age }.map(RadarScale.label) ?? "—")
-                                    .font(DS.Typeface.micro).monospacedDigit()
-                                    .foregroundStyle(d.status == .waiting ? DS.accent : DS.textDim)
+                                    .font(pal.mono(9)).monospacedDigit()
+                                    .foregroundStyle(d.status == .waiting ? pal.accent : pal.text2)
                             }
                             .padding(.horizontal, DS.space(2))
                             .frame(height: 24)
-                            .background(hovered == d.id ? DS.surface2 : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+                            .background(hovered == d.id ? pal.hover : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -374,6 +378,7 @@ struct RadarContactList: View {
 // MARK: - Strip: a horizontal range-finder
 
 struct RadarStrip: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let picture: RadarPicture
     @Binding var hovered: String?
@@ -381,11 +386,11 @@ struct RadarStrip: View {
     var body: some View {
         HStack(spacing: DS.space(3)) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Radar").dsLabel(DS.textDim)
-                Text("\(ctx.droids.count) contacts").font(DS.Typeface.micro).foregroundStyle(DS.textFaint)
+                Text("Radar").dsLabel(pal.text2, in: pal)
+                Text("\(ctx.droids.count) contacts").font(pal.mono(9)).foregroundStyle(pal.faint)
             }
             .fixedSize()
-            Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+            Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
             GeometryReader { geo in
                 let w = geo.size.width, h = geo.size.height
                 let laneCount = max(1, min(4, Int((h - 14) / 9)))
@@ -399,12 +404,12 @@ struct RadarStrip: View {
                     Canvas { g, _ in
                         var axis = Path()
                         axis.move(to: CGPoint(x: 0, y: h - 12)); axis.addLine(to: CGPoint(x: w, y: h - 12))
-                        g.stroke(axis, with: .color(DS.line), lineWidth: DS.Stroke.line)
+                        g.stroke(axis, with: .color(pal.line), lineWidth: DS.Stroke.line)
                         for age in picture.scale.rings {
                             let x = CGFloat(picture.scale.fraction(forAge: age)) * (w - 8) + 4
                             var t = Path(); t.move(to: CGPoint(x: x, y: 0)); t.addLine(to: CGPoint(x: x, y: h - 12))
-                            g.stroke(t, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
-                            g.draw(Text(RadarScale.label(age)).font(DS.Typeface.micro).foregroundColor(DS.textFaint),
+                            g.stroke(t, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
+                            g.draw(Text(RadarScale.label(age)).font(pal.mono(9)).foregroundColor(pal.faint),
                                    at: CGPoint(x: x, y: h - 1), anchor: .bottomTrailing)
                         }
                     }
@@ -418,7 +423,7 @@ struct RadarStrip: View {
                             }
                         }
                     }
-                    if ctx.droids.isEmpty { Text("No contacts").dsLabel(DS.textDim) }
+                    if ctx.droids.isEmpty { Text("No contacts").dsLabel(pal.text2, in: pal) }
                 }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
@@ -432,10 +437,10 @@ struct RadarStrip: View {
                 })
             }
             if let d = hovered.flatMap({ id in ctx.droids.first { $0.id == id } }) ?? ctx.droids.first(where: { $0.status == .waiting }) {
-                Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+                Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(shortId(d.id)) · \(d.status.label)").dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9)
-                    Text(d.title).font(DS.Typeface.caption).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                    Text("\(shortId(d.id)) · \(d.status.label)").dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal)
+                    Text(d.title).font(pal.sans(11)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
                 }
                 .frame(width: 180, alignment: .leading)
             }
@@ -447,7 +452,7 @@ struct RadarStrip: View {
     private func drawBlips(_ g: GraphicsContext, points: [(id: String, point: CGPoint)], sweepX: CGFloat?, width: CGFloat) {
         if let sweepX {
             var beam = Path(); beam.move(to: CGPoint(x: sweepX, y: 0)); beam.addLine(to: CGPoint(x: sweepX, y: 10_000))
-            g.stroke(beam, with: .color(DS.textDim.opacity(0.6)), lineWidth: DS.Stroke.line)
+            g.stroke(beam, with: .color(pal.text2.opacity(0.6)), lineWidth: DS.Stroke.line)
         }
         let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for (id, p) in points {
@@ -457,9 +462,9 @@ struct RadarStrip: View {
                 let dt = Double((sweepX - p.x + width).truncatingRemainder(dividingBy: max(width, 1)) / max(width, 1)) * RadarMode.period
                 opacity = RadarLayout.illumination(sinceSwept: dt, step: RadarMode.period / 6, floor: 0.5)
             }
-            RadarGlyph.draw(d.status, at: p, size: 3, opacity: opacity, in: g)
+            RadarGlyph.draw(d.status, at: p, size: 3, opacity: opacity, in: g, palette: pal)
             if id == hovered {
-                g.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(DS.text),
+                g.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(pal.text),
                          lineWidth: DS.Stroke.emphasis)
             }
         }
