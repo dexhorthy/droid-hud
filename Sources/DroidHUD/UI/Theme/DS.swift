@@ -1,7 +1,9 @@
+import DroidHUDCore
 import SwiftUI
 
 /// Factory design tokens. Values mirror factory.ai's CSS (neutral scale, --accent-*, --radius-*).
-/// The flat names (`DS.bg`, `DS.status(_:)`, `DS.space(_:)`, ...) are the view-mode contract and use the dark palette.
+/// The flat names (`DS.bg`, `DS.status(_:)`, `DS.space(_:)`, ...) are fixed to the dark palette. Modes that follow the
+/// HUD theme read `ctx.palette` (or `@Environment(\.modePalette)` in subviews) instead; see `DS.Palette`.
 enum DS {
     // MARK: Contract tokens
 
@@ -35,27 +37,42 @@ enum DS {
 
     // MARK: Full design language
 
+    /// A mode's colours and type for the current HUD theme. `ModeHost` builds one from the theme and hands it
+    /// to modes as `ctx.palette` and `@Environment(\.modePalette)`; previews and un-themed callers get `.dark`.
     struct Palette {
         let bg, surface, sunken, hover, line, lineStrong, text, text2, text3, faint: Color
         let accent, accentStrong, onAccent, working, waiting, queued, idle, error, done: Color
+        var sansFamily: String? = "Geist"
+        var monoFamily: String? = "Geist Mono"
+        var isDark = true
 
-        static let dark = Palette(
-            bg: Color(hex: "#020202"), surface: Color(hex: "#101010"), sunken: Color(hex: "#0A0A0A"),
-            hover: Color(hex: "#161413"), line: Color(hex: "#2E2C2B"), lineStrong: Color(hex: "#3D3A39"),
-            text: Color(hex: "#EEEEEE"), text2: Color(hex: "#A49D9A"), text3: Color(hex: "#8A8380"),
-            faint: Color(hex: "#5C5855"), accent: Color(hex: "#EF6F2E"), accentStrong: Color(hex: "#EE6018"),
-            onAccent: Color(hex: "#020202"), working: Color(hex: "#6FAB78"), waiting: Color(hex: "#EF6F2E"),
-            queued: Color(hex: "#A49D9A"), idle: Color(hex: "#5C5855"), error: Color(hex: "#D9363E"),
-            done: Color(hex: "#8A8380"))
-        static let light = Palette(
-            bg: Color(hex: "#F9F9F9"), surface: Color(hex: "#FFFFFF"), sunken: Color(hex: "#EBEBEB"),
-            hover: Color(hex: "#F4F1EF"), line: Color(hex: "#D6D3D2"), lineStrong: Color(hex: "#B8B3B0"),
-            text: Color(hex: "#1F1D1C"), text2: Color(hex: "#5C5855"), text3: Color(hex: "#8A8380"),
-            faint: Color(hex: "#B8B3B0"), accent: Color(hex: "#EE6018"), accentStrong: Color(hex: "#D15010"),
-            onAccent: Color(hex: "#FFFFFF"), working: Color(hex: "#4E8A58"), waiting: Color(hex: "#EE6018"),
-            queued: Color(hex: "#8A8380"), idle: Color(hex: "#B8B3B0"), error: Color(hex: "#D9363E"),
-            done: Color(hex: "#8A8380"))
+        init(_ m: ModePalette) {
+            bg = Color(hex: m.bg); surface = Color(hex: m.surface); sunken = Color(hex: m.sunken)
+            hover = Color(hex: m.hover); line = Color(hex: m.line); lineStrong = Color(hex: m.lineStrong)
+            text = Color(hex: m.text); text2 = Color(hex: m.text2); text3 = Color(hex: m.text3); faint = Color(hex: m.faint)
+            accent = Color(hex: m.accent); accentStrong = Color(hex: m.accentStrong); onAccent = Color(hex: m.onAccent)
+            working = Color(hex: m.working); waiting = Color(hex: m.waiting); queued = Color(hex: m.queued)
+            idle = Color(hex: m.idle); error = Color(hex: m.error); done = Color(hex: m.done)
+            sansFamily = m.sansFamily; monoFamily = m.monoFamily; isDark = m.isDark
+        }
+
+        init(theme: HUDTheme) { self.init(ModePalette(theme: theme)) }
+
+        static let dark = Palette(.factoryDark)
+        static let light = Palette(.factoryLight)
         static func `for`(_ scheme: ColorScheme) -> Palette { scheme == .dark ? dark : light }
+
+        var colorScheme: ColorScheme { isDark ? .dark : .light }
+
+        /// The theme's text face, falling back to SF Pro.
+        func sans(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+            sansFamily.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight)
+        }
+        /// The theme's monospaced face, falling back to SF Mono.
+        func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+            monoFamily.map { Font.custom($0, fixedSize: size).weight(weight) }
+                ?? .system(size: size, weight: weight, design: .monospaced)
+        }
 
         func status(_ s: ModeStatus) -> Color {
             switch s {
@@ -99,7 +116,23 @@ enum DS {
     }
 }
 
+private struct ModePaletteKey: EnvironmentKey {
+    static let defaultValue = DS.Palette.dark
+}
+
+extension EnvironmentValues {
+    /// The current mode palette. `ModeHost` sets it from the HUD theme; it is `DS.Palette.dark` elsewhere.
+    var modePalette: DS.Palette {
+        get { self[ModePaletteKey.self] }
+        set { self[ModePaletteKey.self] = newValue }
+    }
+}
+
 extension View {
+    /// Uppercase tracked mono label in the palette's mono face.
+    func dsLabel(_ color: Color, size: CGFloat = 10, in p: DS.Palette) -> some View {
+        font(p.mono(size)).textCase(.uppercase).tracking(size * 0.14).foregroundStyle(color)
+    }
     /// Uppercase tracked mono label, Factory's nav/button/section style.
     func dsLabel(_ color: Color, size: CGFloat = 10) -> some View {
         font(DS.Typeface.mono(size)).textCase(.uppercase).tracking(size * 0.14).foregroundStyle(color)

@@ -50,6 +50,7 @@ struct ModeHost: View {
     /// The window's size class; the mode gets the nearest one it supports.
     let windowClass: HUDSizeClass
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.hudTheme) private var theme
 
     var body: some View {
         // The ZStack lets the old and new mode overlap while they crossfade instead of stacking.
@@ -62,6 +63,7 @@ struct ModeHost: View {
         GeometryReader { geo in
             let stripFallback = windowClass.needsStripFallback(supported: mode.sizes)
             let shown = stripFallback ? StripMode.descriptor : mode
+            let palette = DS.Palette(theme: theme)
             let ctx = ModeContext(
                 droids: store.modeDroids,
                 sizeClass: stripFallback ? .strip : windowClass.nearest(in: mode.sizes),
@@ -69,10 +71,13 @@ struct ModeHost: View {
                 now: Date(),
                 reduceMotion: systemReduceMotion || store.settings.visuals.effectiveMotion(systemReduceMotion: systemReduceMotion) == .off,
                 open: { [weak store] id in store?.openInFactory(id) },
-                focus: { [weak store] id in store?.selectedSessionId = id })
+                focus: { [weak store] id in store?.selectedSessionId = id },
+                palette: palette)
             shown.make(ctx)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .environment(\.hudStore, store)
+                .environment(\.modePalette, palette)
+                .environment(\.colorScheme, palette.colorScheme)
         }
     }
 }
@@ -153,12 +158,13 @@ struct ModeDroidRow: View {
 
     var body: some View {
         Button { ctx.open(droid.id) } label: {
+            let p = ctx.palette
             HStack(spacing: DS.space(2)) {
-                Circle().fill(DS.status(droid.status)).frame(width: 6, height: 6)
-                Text(droid.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Circle().fill(p.status(droid.status)).frame(width: 6, height: 6)
+                Text(droid.title).font(p.sans(13, weight: .medium)).foregroundStyle(p.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(droid.status.label).dsLabel(droid.status == .waiting ? DS.accent : DS.textDim, size: 9)
+                Text(droid.status.label).dsLabel(droid.status == .waiting ? p.accent : p.text2, size: 9, in: p)
                     .lineLimit(1)
             }
             .padding(.horizontal, DS.space(2))
@@ -176,7 +182,7 @@ struct ModeDroidList: View {
 
     var body: some View {
         if ctx.droids.isEmpty {
-            Text("No droids").dsLabel(DS.textDim).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("No droids").dsLabel(ctx.palette.text2, in: ctx.palette).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
