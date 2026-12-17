@@ -105,15 +105,27 @@ public enum TickerLayout {
 
     // MARK: Formatting
 
-    /// Token usage as a price: "—", "820", "12.4K", "1.20M".
+    /// Token usage as a price: "", "820", "12.4K", "1.20M". Unknown usage has no price.
     public static func price(_ tokens: Int?) -> String {
-        guard let t = tokens, t >= 0 else { return "—" }
+        guard let t = tokens, t >= 0 else { return "" }
         let v = Double(t)
         if t < 1_000 { return String(t) }
         if t < 100_000 { return String(format: "%.1fK", v / 1_000) }
         if t < 1_000_000 { return String(format: "%.0fK", v / 1_000) }
         if t < 100_000_000 { return String(format: "%.2fM", v / 1_000_000) }
         return String(format: "%.0fM", v / 1_000_000)
+    }
+
+    /// Tokens gained (or lost) between two readings, nil when unknown or unchanged.
+    public static func delta(old: Int?, new: Int?) -> Int? {
+        guard let old, let new, new != old else { return nil }
+        return new - old
+    }
+
+    /// A delta as "▲12.0K" or "▼820"; empty for nil or zero.
+    public static func deltaText(_ d: Int?) -> String {
+        guard let d, d != 0 else { return "" }
+        return (d > 0 ? "▲" : "▼") + price(abs(d))
     }
 
     /// The change column: progress as "+62%" where known, else the trend's tag.
@@ -149,11 +161,12 @@ public enum TickerLayout {
 
     /// Width of one tape item: glyph, symbol, price and change separated by fixed gaps,
     /// measured in mono columns of `advance` points.
-    public static func itemWidth(symbol: String, price: String, change: String,
+    public static func itemWidth(symbol: String, price: String, delta: String = "", change: String,
                                  advance: Double, glyph: Double = 7, innerGap: Double = 6) -> Double {
-        glyph + innerGap + Double(symbol.count) * advance
-            + innerGap * 1.5 + Double(price.count) * advance
-            + innerGap + Double(change.count) * advance
+        var w = glyph + innerGap + Double(symbol.count) * advance
+        if !price.isEmpty { w += innerGap * 1.5 + Double(price.count) * advance }
+        if !delta.isEmpty { w += innerGap * 0.5 + Double(delta.count) * advance }
+        return w + innerGap * 1.5 + Double(change.count) * advance
     }
 
     public struct Placement: Equatable, Sendable {

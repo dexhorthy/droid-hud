@@ -14,6 +14,22 @@ final class TickerLayoutTests: XCTestCase {
         XCTAssertEqual(T.Trend.allCases.sorted { $0.rank < $1.rank }.first, .halt)
     }
 
+    func testDelta() {
+        XCTAssertNil(T.delta(old: nil, new: 5))
+        XCTAssertNil(T.delta(old: 5, new: nil))
+        XCTAssertNil(T.delta(old: 5, new: 5))
+        XCTAssertEqual(T.delta(old: 362_000, new: 374_000), 12_000)
+        XCTAssertEqual(T.deltaText(12_000), "▲12.0K")
+        XCTAssertEqual(T.deltaText(-820), "▼820")
+        XCTAssertEqual(T.deltaText(nil), "")
+        XCTAssertEqual(T.deltaText(0), "")
+        let plain = T.itemWidth(symbol: "FAB", price: "12.4K", change: "+62%", advance: 6)
+        let withDelta = T.itemWidth(symbol: "FAB", price: "12.4K", delta: "▲1.0K", change: "+62%", advance: 6)
+        let noPrice = T.itemWidth(symbol: "FAB", price: "", change: "+62%", advance: 6)
+        XCTAssertGreaterThan(withDelta, plain)
+        XCTAssertLessThan(noPrice, plain)
+    }
+
     func testBaseSymbols() {
         XCTAssertEqual(T.baseSymbol(for: "Fix auth bug"), "FAB")
         XCTAssertEqual(T.baseSymbol(for: "Refactor"), "RFCT")
@@ -36,8 +52,8 @@ final class TickerLayoutTests: XCTestCase {
     }
 
     func testPrice() {
-        XCTAssertEqual(T.price(nil), "—")
-        XCTAssertEqual(T.price(-3), "—")
+        XCTAssertEqual(T.price(nil), "")
+        XCTAssertEqual(T.price(-3), "")
         XCTAssertEqual(T.price(0), "0")
         XCTAssertEqual(T.price(820), "820")
         XCTAssertEqual(T.price(12_400), "12.4K")

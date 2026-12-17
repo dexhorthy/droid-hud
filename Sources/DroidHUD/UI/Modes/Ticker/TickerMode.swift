@@ -20,17 +20,20 @@ struct TickerQuote: Identifiable, Equatable {
     let symbol: String
     let trend: TickerLayout.Trend
     let price: String
+    /// Tokens gained since the previous reading, as "▲12.0K"; empty when unknown.
+    let delta: String
     let change: String
     var id: String { droid.id }
 
     /// Listings sorted by what needs you first; ties keep the incoming order.
-    static func make(_ droids: [ModeDroid]) -> [TickerQuote] {
+    static func make(_ droids: [ModeDroid], deltas: [String: Int] = [:]) -> [TickerQuote] {
         let symbols = TickerLayout.symbols(for: droids.map { (id: $0.id, title: $0.title) })
         var quotes: [(index: Int, quote: TickerQuote)] = []
         for (i, d) in droids.enumerated() {
             let trend = TickerLayout.Trend(status: d.status.rawValue)
             let q = TickerQuote(droid: d, symbol: symbols[d.id] ?? "DRD", trend: trend,
                                 price: TickerLayout.price(d.tokens),
+                                delta: TickerLayout.deltaText(deltas[d.id]),
                                 change: TickerLayout.change(progress: d.progress, trend: trend))
             quotes.append((i, q))
         }
@@ -112,9 +115,11 @@ struct TickerView: View {
     @State private var clock = TickerLayout.Clock(speed: 28, start: Date())
     @State private var hoverID: String?
     @State private var flashes: [String: Date] = [:]
+    /// Last non-zero token change per droid, held until the next change.
+    @State private var deltas: [String: Int] = [:]
 
     var body: some View {
-        let quotes = TickerQuote.make(ctx.droids)
+        let quotes = TickerQuote.make(ctx.droids, deltas: deltas)
         Group {
             if ctx.sizeClass == .strip {
                 strip(quotes)
@@ -152,8 +157,9 @@ struct TickerView: View {
         let showTitle = !twoLine && w >= 300
         let showAge = w >= 380
         let showLegend = ctx.sizeClass == .regular || ctx.sizeClass == .large
+        let priced = quotes.contains { !$0.price.isEmpty }
         return VStack(spacing: 0) {
-            TickerBoardHeader(quotes: quotes)
+            TickerBoardHeader(quotes: quotes, showTitle: ctx.sizeClass != .column && w >= 240)
             Rectangle().fill(DS.line).frame(height: DS.hairline)
             tape(quotes, fontSize: 11, showTitles: false)
                 .frame(height: 30)
@@ -166,7 +172,7 @@ struct TickerView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(quotes) { q in
                             TickerRow(quote: q, now: ctx.now, twoLine: twoLine, showTitle: showTitle,
-                                      showAge: showAge, hovered: hoverID == q.id, flashStart: flashes[q.id])
+                                      showAge: showAge, showPrice: priced, showDelta: w >= 380, hovered: hoverID == q.id, flashStart: flashes[q.id])
                                 .contentShape(Rectangle())
                                 .onHover { inside in
                                     if inside { hoverID = q.id } else if hoverID == q.id { hoverID = nil }
@@ -196,6 +202,10 @@ struct TickerView: View {
 
     private func registerChanges(old: [ModeDroid], new: [ModeDroid]) {
         let q = { (d: ModeDroid) in TickerLayout.Quote(id: d.id, status: d.status.rawValue, tokens: d.tokens) }
+        let before = Dictionary(old.map { ($0.id, $0.tokens) }, uniquingKeysWith: { a, _ in a })
+        for d in new {
+            if let change = TickerLayout.delta(old: before[d.id] ?? nil, new: d.tokens) { deltas[d.id] = change }
+        }
         let changed = TickerLayout.changedIDs(old: old.map(q), new: new.map(q))
         guard !changed.isEmpty else { return }
         let now = Date()
@@ -221,13 +231,14 @@ struct TickerTapeView: View {
     let flashes: [String: Date]
     let open: (String) -> Void
 
-    private var advance: Double { Double(fontSize) * 0.6 }
+    private var advance: Double { Double(fontSize) * 0.64 }
     private var gap: Double { Double(fontSize) * 2.6 }
     private var titleSize: CGFloat { fontSize - 3 }
 
     private var tapeModel: TickerLayout.Tape {
         TickerLayout.Tape(widths: quotes.map {
-            TickerLayout.itemWidth(symbol: $0.symbol, price: $0.price, change: $0.change, advance: advance)
+            TickerLayout.itemWidth(symbol: $0.symbol, price: $0.price, delta: $0.delta, change: $0.change,
+                                   advance: advance)
         }, gap: gap)
     }
 
@@ -326,12 +337,21 @@ struct TickerTapeView: View {
                              rect: CGRect(x: x, y: lineY - glyph / 2, width: glyph, height: glyph),
                              color: DS.status(q.droid.status))
             var cx = x + glyph + 6
-            gc.draw(Text(q.symbol).font(font).foregroundColor(DS.text),
-                    at: CGPoint(x: cx, y: lineY), anchor: .leading)
-            cx += CGFloat(Double(q.symbol.count) * advance) + 9
-            gc.draw(Text(q.price).font(font).monospacedDigit().foregroundColor(DS.textDim),
-                    at: CGPoint(x: cx, y: lineY), anchor: .leading)
-            cx += CGFloat(Double(q.price.count) * advance) + 6
+            // Advance by the measured width: Geist Mono is a little wider than `advance` estimates.
+            func put(_ text: Text, gap: CGFloat) {
+                cx += gap
+                let resolved = gc.resolve(text)
+                gc.draw(resolved, at: CGPoint(x: cx, y: lineY), anchor: .leading)
+                cx += resolved.measure(in: size).width
+            }
+            put(Text(q.symbol).font(font).foregroundColor(DS.text), gap: 0)
+            if !q.price.isEmpty {
+                put(Text(q.price).font(font).monospacedDigit().foregroundColor(DS.textDim), gap: 9)
+            }
+            if !q.delta.isEmpty {
+                put(Text(q.delta).font(font).monospacedDigit().foregroundColor(DS.textFaint), gap: 4)
+            }
+            cx += 9
             gc.draw(Text(q.change).font(font).foregroundColor(q.changeColor),
                     at: CGPoint(x: cx, y: lineY), anchor: .leading)
 
@@ -376,10 +396,12 @@ struct TickerIndexPanel: View {
                 Text(detail(q)).font(DS.mono(9)).foregroundStyle(DS.textFaint).lineLimit(1)
             } else {
                 Text("DROID EXCHANGE").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textDim).lineLimit(1)
-                Text(TickerLayout.price(totalTokens)).font(DS.sans(tall ? 18 : 15, weight: .regular))
+                Text(totalTokens > 0 ? TickerLayout.price(totalTokens) : "\(quotes.count) listed")
+                    .font(DS.sans(tall ? 18 : 15, weight: .regular))
                     .monospacedDigit().foregroundStyle(DS.text)
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: totalTokens)
+                    .help(totalTokens > 0 ? "Total tokens across listings" : "No token usage reported")
                     .lineLimit(1)
                 TickerBreadth(quotes: quotes)
             }
@@ -429,12 +451,15 @@ struct TickerBreadth: View {
 
 struct TickerBoardHeader: View {
     let quotes: [TickerQuote]
+    var showTitle = true
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("DROID EXCHANGE").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textDim)
-                .lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 4)
+            if showTitle {
+                Text("DROID EXCHANGE").font(DS.mono(10)).tracking(1.4).foregroundStyle(DS.textDim)
+                    .lineLimit(1).truncationMode(.tail)
+            }
+            Spacer(minLength: 0)
             TickerBreadth(quotes: quotes)
         }
         .padding(.horizontal, DS.space(3))
@@ -448,6 +473,8 @@ struct TickerRow: View {
     let twoLine: Bool
     let showTitle: Bool
     let showAge: Bool
+    var showPrice = true
+    var showDelta = true
     let hovered: Bool
     let flashStart: Date?
 
@@ -467,10 +494,16 @@ struct TickerRow: View {
                         .font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
                         .frame(width: 30, alignment: .trailing)
                 }
-                Text(quote.price).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
-                    .contentTransition(.numericText())
-                    .animation(.easeOut(duration: 0.2), value: quote.price)
-                    .frame(minWidth: 40, alignment: .trailing)
+                if showPrice {
+                    if showDelta && !quote.delta.isEmpty {
+                        Text(quote.delta).font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textFaint)
+                            .lineLimit(1)
+                    }
+                    Text(quote.price).font(DS.mono(11)).monospacedDigit().foregroundStyle(DS.text)
+                        .contentTransition(.numericText())
+                        .animation(.easeOut(duration: 0.2), value: quote.price)
+                        .frame(minWidth: 40, alignment: .trailing)
+                }
                 Text(quote.change).font(DS.mono(10)).monospacedDigit().foregroundStyle(quote.changeColor)
                     .frame(minWidth: 38, alignment: .trailing)
             }
