@@ -244,7 +244,8 @@ public enum RadarLayout {
     /// unless it is `forced` (the hovered droid), which takes its first outward candidate anyway.
     public static func placeLabels(_ requests: [RadarLabelRequest], reserved: [CGRect], obstacles: [CGPoint],
                                    bounds: CGRect, center: CGPoint, hubRadius: CGFloat,
-                                   gap: CGFloat = 7, leaderAfter: CGFloat = 24) -> [RadarLabelPlacement] {
+                                   gap: CGFloat = 7, leaderAfter: CGFloat = 24,
+                                   radialStep: CGFloat = 16, radialSteps: Int = 4) -> [RadarLabelPlacement] {
         var taken = reserved
         var out: [RadarLabelPlacement] = []
         let hub = CGRect(x: center.x - hubRadius, y: center.y - hubRadius, width: hubRadius * 2, height: hubRadius * 2)
@@ -254,8 +255,8 @@ public enum RadarLayout {
             let len = max(hypot(dx, dy), 0.001)
             let dir = len > 0.5 ? CGPoint(x: dx / len, y: dy / len) : CGPoint(x: r.outwardRight ? 1 : -1, y: 0)
             var candidates: [CGRect] = []
-            for k in 0...4 {
-                let q = CGPoint(x: r.anchor.x + dir.x * CGFloat(k) * 16, y: r.anchor.y + dir.y * CGFloat(k) * 16)
+            for k in 0...max(0, radialSteps) {
+                let q = CGPoint(x: r.anchor.x + dir.x * CGFloat(k) * radialStep, y: r.anchor.y + dir.y * CGFloat(k) * radialStep)
                 for row in [0, -step, step] {
                     let x = r.outwardRight ? q.x + gap : q.x - gap - w
                     candidates.append(CGRect(x: x, y: q.y + row - h / 2, width: w, height: h))

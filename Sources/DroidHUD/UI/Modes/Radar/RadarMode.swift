@@ -183,6 +183,9 @@ struct RadarScope: View {
     /// Workstream under the pointer near the rim, so a truncated rim name shows in full.
     @State private var hoveredSector: String?
 
+    /// Type grows a step with the scope so labels keep their weight against a larger picture.
+    static func typeScale(_ radius: CGFloat) -> CGFloat { radius < 170 ? 1 : radius < 240 ? 1.12 : 1.3 }
+
     private func geometry(_ size: CGSize) -> (center: CGPoint, radius: CGFloat) {
         // Extra vertical margin leaves room for rim labels above and below the scope.
         let r = max(10, min(size.width / 2 - 10, size.height / 2 - 18))
@@ -260,7 +263,7 @@ struct RadarScope: View {
                          with: .color(pal.status(d.status).opacity(0.5 * (1 - ping))), lineWidth: DS.Stroke.line)
             }
             let ink = d.status == .waiting || plot.id == hovered ? 1 : RadarScale.ink(range: plot.range)
-            RadarGlyph.draw(d.status, at: p, size: dense ? 3 : 3.5, opacity: ink, in: g, palette: pal)
+            RadarGlyph.draw(d.status, at: p, size: (dense ? 3 : 3.5) * Self.typeScale(radius), opacity: ink, in: g, palette: pal)
             if plot.id == hovered {
                 g.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)),
                          with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
@@ -305,7 +308,7 @@ struct RadarScope: View {
     /// contour label. A name slides along its sector's arc toward the top or bottom when the window
     /// edge squeezes it, and is middle-truncated rather than pushed inward off the rim.
     private func drawSectorLabels(_ g: GraphicsContext, center: CGPoint, radius: CGFloat, bounds: CGRect, taken: inout [CGRect]) {
-        let font = pal.sans(10, weight: .medium)
+        let font = pal.sans(10 * Self.typeScale(radius), weight: .medium)
         // How far a label's centre may sit from its rim point before it stops reading as the rim's.
         let rimSlack: CGFloat = 14
         for s in picture.sectors {
@@ -342,7 +345,7 @@ struct RadarScope: View {
         let scale = picture.scale
         for age in scale.rings {
             let r = scale.fraction(forAge: age)
-            let t = g.resolve(Text(RadarScale.label(age)).font(pal.mono(9)).foregroundColor(pal.faint))
+            let t = g.resolve(Text(RadarScale.label(age)).font(pal.mono(9 * Self.typeScale(radius))).foregroundColor(pal.faint))
             let sz = t.measure(in: CGSize(width: 200, height: 40))
             for bearing in [0.75, 1.25, 0.25, 1.75].map({ $0 * Double.pi }) {
                 let p = RadarLayout.point(bearing: bearing, range: r, center: center, radius: radius)
@@ -362,10 +365,12 @@ struct RadarScope: View {
                                 droids: [String: ModeDroid], taken: inout [CGRect]) {
         let needsYou = Set(ctx.droids.filter { $0.status == .waiting }.map(\.id))
         let errors = Set(ctx.droids.filter { $0.status == .error }.map(\.id))
-        var ids = RadarLayout.labelled(picture.plots, needsYou: needsYou, errors: errors, nearest: 3)
+        // A bigger scope has room to name more of the freshest droids.
+        let nearest = radius < 170 ? 3 : radius < 260 ? 5 : 8
+        var ids = RadarLayout.labelled(picture.plots, needsYou: needsYou, errors: errors, nearest: nearest)
         if let hovered { ids.removeAll { $0 == hovered }; ids.insert(hovered, at: 0) }
         let plots = Dictionary(picture.plots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let maxW = min(140, radius * 0.8)
+        let maxW = min(140 * Self.typeScale(radius), radius * 0.8)
         var texts: [String: GraphicsContext.ResolvedText] = [:]
         var requests: [RadarLabelRequest] = []
         var anchors: [String: CGPoint] = [:]
@@ -376,7 +381,7 @@ struct RadarScope: View {
             let p = RadarLayout.point(bearing: plot.bearing, range: plot.range, center: center, radius: radius)
             // Labels only grow outward, so a blip near the window edge gets a shorter title, not none.
             let room = (p.x >= center.x ? bounds.maxX - p.x : p.x - bounds.minX) - 7 - 4
-            guard let t = radarFit(title, font: pal.sans(11, weight: .medium), color: color,
+            guard let t = radarFit(title, font: pal.sans(11 * Self.typeScale(radius), weight: .medium), color: color,
                                    maxWidth: min(maxW, room), in: g) else { continue }
             let sz = t.measure(in: CGSize(width: 2000, height: 40))
             texts[id] = t
@@ -386,7 +391,8 @@ struct RadarScope: View {
         }
         let obstacles = picture.plots.map { RadarLayout.point(bearing: $0.bearing, range: $0.range, center: center, radius: radius) }
         for placed in RadarLayout.placeLabels(requests, reserved: taken, obstacles: obstacles, bounds: bounds, center: center,
-                                                    hubRadius: radius * CGFloat(RadarScale.innerFraction)) {
+                                                    hubRadius: radius * CGFloat(RadarScale.innerFraction),
+                                                    radialSteps: max(4, Int(radius * 0.45 / 16))) {
             guard let t = texts[placed.id], let p = anchors[placed.id] else { continue }
             let rect = placed.rect
             if placed.leader {
