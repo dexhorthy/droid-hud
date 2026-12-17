@@ -12,7 +12,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "DroidHUDCore"),
-        .executableTarget(name: "DroidHUDCLI", dependencies: ["DroidHUDCore"]),
+        .target(name: "DroidHUDTUI", dependencies: ["DroidHUDCore"]),
+        .executableTarget(name: "DroidHUDCLI", dependencies: ["DroidHUDCore", "DroidHUDTUI"]),
         .executableTarget(
             name: "DroidHUD",
             dependencies: ["DroidHUDCore"],
@@ -30,6 +31,7 @@ let package = Package(
             dependencies: ["DroidHUDCore"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "DroidHUDTUITests", dependencies: ["DroidHUDTUI", "DroidHUDCore"]),
     ],
     swiftLanguageVersions: [.v5]
 )
