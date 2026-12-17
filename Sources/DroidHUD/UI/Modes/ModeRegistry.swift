@@ -22,6 +22,7 @@ enum ModeRegistry {
         IsometricColonyMode.descriptor,
         KanbanMode.descriptor,
         ListMode.descriptor,
+        MazeMode.descriptor,
         MissionControlMode.descriptor,
         OrbitsMode.descriptor,
         OscilloscopeMode.descriptor,
