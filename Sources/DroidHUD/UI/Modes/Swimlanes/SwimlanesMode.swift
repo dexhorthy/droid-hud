@@ -67,6 +67,7 @@ private enum SwimRow: Identifiable {
 }
 
 struct SwimlanesView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -81,7 +82,7 @@ struct SwimlanesView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Size classes
@@ -91,7 +92,7 @@ struct SwimlanesView: View {
         let trackW = max(40, ctx.size.width - side - trail - pad * 4)
         return HStack(spacing: pad) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Swimlanes").dsLabel(DS.Palette.dark.text3).lineLimit(1)
+                Text("Swimlanes").dsLabel(pal.text3, in: pal).lineLimit(1)
                 liveLine(m, size: 13)
             }
             .frame(width: side, alignment: .leading)
@@ -99,10 +100,10 @@ struct SwimlanesView: View {
                 .frame(width: trackW)
                 .padding(.vertical, DS.space(2))
             VStack(alignment: .trailing, spacing: 2) {
-                Text(SwimModel.clock.string(from: m.window.from)).foregroundStyle(DS.Palette.dark.text3)
-                Text("Now \(SwimModel.clock.string(from: ctx.now))").foregroundStyle(DS.textDim)
+                Text(SwimModel.clock.string(from: m.window.from)).foregroundStyle(pal.text3)
+                Text("Now \(SwimModel.clock.string(from: ctx.now))").foregroundStyle(pal.text2)
             }
-            .font(DS.Typeface.micro).lineLimit(1)
+            .font(pal.mono(9)).lineLimit(1)
             .frame(width: trail, alignment: .trailing)
         }
         .padding(.horizontal, pad)
@@ -115,7 +116,7 @@ struct SwimlanesView: View {
             PackedTrack(model: m, hovered: $hovered, maxBar: 6, tickLabels: true)
             HStack {
                 Text(hoverTitle(m) ?? "\(ctx.droids.count) \(ctx.droids.count == 1 ? "droid" : "droids") · \(SwimlanesLayout.durationLabel(m.window.duration))")
-                    .font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                    .font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1).truncationMode(.tail)
             }
         }
         .padding(DS.space(3))
@@ -156,14 +157,14 @@ struct SwimlanesView: View {
     private func liveLine(_ m: SwimModel, size: CGFloat) -> some View {
         let waiting = ctx.droids.filter { $0.status == .waiting }.count
         return HStack(spacing: 6) {
-            Text("\(m.live) live").font(DS.mono(size)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
-            if waiting > 0 { Circle().fill(DS.accent).frame(width: 6, height: 6).help("\(waiting) need you") }
+            Text("\(m.live) live").font(pal.mono(size)).monospacedDigit().foregroundStyle(pal.text).lineLimit(1)
+            if waiting > 0 { Circle().fill(pal.accent).frame(width: 6, height: 6).help("\(waiting) need you") }
         }
     }
 
     private func header(_ m: SwimModel) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Swimlanes").dsLabel(DS.Palette.dark.text3).lineLimit(1)
+            Text("Swimlanes").dsLabel(pal.text3, in: pal).lineLimit(1)
             Spacer(minLength: 4)
             liveLine(m, size: 12)
         }
@@ -177,6 +178,7 @@ struct SwimlanesView: View {
 
 /// Vertical tick hairlines and the now-line, drawn behind and over a track.
 private struct SwimGrid: View {
+    @Environment(\.modePalette) private var pal
     let model: SwimModel
     let ticks: [Date]
     var body: some View {
@@ -186,11 +188,11 @@ private struct SwimGrid: View {
                 let x = model.window.x(t, width: size.width).rounded() + 0.25
                 lines.move(to: CGPoint(x: x, y: 0)); lines.addLine(to: CGPoint(x: x, y: size.height))
             }
-            c.stroke(lines, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
+            c.stroke(lines, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
             let nx = model.window.x(model.ctx.now, width: size.width).rounded() + 0.5
             var now = Path()
             now.move(to: CGPoint(x: nx, y: 0)); now.addLine(to: CGPoint(x: nx, y: size.height))
-            c.stroke(now, with: .color(DS.text), lineWidth: DS.Stroke.line)
+            c.stroke(now, with: .color(pal.text), lineWidth: DS.Stroke.line)
         }
         .allowsHitTesting(false)
     }
@@ -198,6 +200,7 @@ private struct SwimGrid: View {
 
 /// Tick labels along the top of a track, plus "NOW" at the now-line.
 private struct SwimAxis: View {
+    @Environment(\.modePalette) private var pal
     let model: SwimModel
     let ticks: [Date]
     var body: some View {
@@ -208,12 +211,12 @@ private struct SwimAxis: View {
                     let x = model.window.x(t, width: geo.size.width)
                     // Labels that would collide with NOW are dropped.
                     if abs(x - nx) > 34 {
-                        Text(SwimModel.clock.string(from: t)).font(DS.Typeface.micro)
-                            .foregroundStyle(DS.Palette.dark.text3).fixedSize()
+                        Text(SwimModel.clock.string(from: t)).font(pal.mono(9))
+                            .foregroundStyle(pal.text3).fixedSize()
                             .position(x: x, y: 6)
                     }
                 }
-                Text("NOW").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(DS.text).fixedSize()
+                Text("NOW").font(pal.mono(9)).tracking(0.7).foregroundStyle(pal.text).fixedSize()
                     .position(x: min(nx, geo.size.width - 12), y: 6)
             }
         }
@@ -224,6 +227,7 @@ private struct SwimAxis: View {
 /// One bar: neutral for working, orange for "needs you", hollow for done, with a glyph at the end
 /// for error (square) and done (check) so status reads without colour.
 private struct SwimBarView: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid
     let bar: SwimBar
     let window: SwimWindow
@@ -239,18 +243,18 @@ private struct SwimBarView: View {
             ZStack(alignment: .topLeading) {
                 switch droid.status {
                 case .done:
-                    shape.strokeBorder(highlighted ? DS.text : DS.Palette.dark.faint, lineWidth: DS.Stroke.line)
+                    shape.strokeBorder(highlighted ? pal.text : pal.faint, lineWidth: DS.Stroke.line)
                         .frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
                 default:
                     shape.fill(fill).frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
                     if highlighted {
-                        shape.strokeBorder(DS.text, lineWidth: DS.Stroke.line)
+                        shape.strokeBorder(pal.text, lineWidth: DS.Stroke.line)
                             .frame(width: rect.width + 2, height: rect.height + 2)
                             .offset(x: rect.minX - 1, y: rect.minY - 1)
                     }
                 }
                 if droid.status == .error {
-                    Rectangle().fill(DS.status(.error)).frame(width: 6, height: 6)
+                    Rectangle().fill(pal.status(.error)).frame(width: 6, height: 6)
                         .offset(x: rect.maxX + 3, y: geo.size.height / 2 - 3)
                 }
             }
@@ -259,10 +263,10 @@ private struct SwimBarView: View {
 
     private var fill: Color {
         switch droid.status {
-        case .waiting: return DS.accent
-        case .working: return DS.Palette.dark.text2
-        case .error: return DS.Palette.dark.faint
-        case .idle: return DS.Palette.dark.lineStrong
+        case .waiting: return pal.accent
+        case .working: return pal.text2
+        case .error: return pal.faint
+        case .idle: return pal.lineStrong
         case .done: return .clear
         }
     }
@@ -270,6 +274,7 @@ private struct SwimBarView: View {
 
 /// Strip and compact: every bar packed onto as few tracks as possible.
 private struct PackedTrack: View {
+    @Environment(\.modePalette) private var pal
     let model: SwimModel
     @Binding var hovered: String?
     let maxBar: CGFloat
@@ -302,14 +307,14 @@ private struct PackedTrack: View {
                         .allowsHitTesting(false)
                 }
                 if droids.count < all.count {
-                    Text("+\(all.count - droids.count)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
-                        .padding(.horizontal, 3).background(DS.bg)
+                    Text("+\(all.count - droids.count)").font(pal.mono(9)).foregroundStyle(pal.text2)
+                        .padding(.horizontal, 3).background(pal.bg)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
                         .allowsHitTesting(false)
                 }
                 if all.isEmpty {
-                    Text("No droids").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
-                        .padding(.horizontal, 4).background(DS.bg)
+                    Text("No droids").font(pal.mono(9)).foregroundStyle(pal.text3)
+                        .padding(.horizontal, 4).background(pal.bg)
                         .frame(width: geo.size.width, height: h).offset(y: top)
                 }
             }
@@ -342,6 +347,7 @@ private struct PackedTrack: View {
 
 /// Regular, large and column: one lane per droid under workstream headers.
 private struct LaneList: View {
+    @Environment(\.modePalette) private var pal
     let model: SwimModel
     let rows: [SwimRow]
     @Binding var hovered: String?
@@ -369,20 +375,20 @@ private struct LaneList: View {
                         .offset(x: gutter + gap)
                     VStack(alignment: .leading, spacing: 0) {
                         if model.ctx.droids.isEmpty {
-                            Text("No droids yet").font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+                            Text("No droids yet").font(pal.sans(11)).foregroundStyle(pal.text2)
                                 .frame(height: rowHeight)
                         }
                         ForEach(shown) { row in
                             switch row {
                             case .header(let name):
-                                Text(name).dsLabel(DS.Palette.dark.text3).lineLimit(1).truncationMode(.tail)
+                                Text(name).dsLabel(pal.text3, in: pal).lineLimit(1).truncationMode(.tail)
                                     .frame(maxWidth: gutter > 0 ? gutter : .infinity, alignment: .leading)
                                     .frame(height: headerHeight, alignment: .bottomLeading)
                                     .padding(.bottom, 2)
                             case .lane(let d):
                                 lane(d, trackW: trackW, gap: gap)
                             case .more(let n):
-                                Text("+\(n) more").font(DS.Typeface.micro).foregroundStyle(DS.Palette.dark.text3)
+                                Text("+\(n) more").font(pal.mono(9)).foregroundStyle(pal.text3)
                                     .frame(height: rowHeight)
                             }
                         }
@@ -419,8 +425,8 @@ private struct LaneList: View {
     @ViewBuilder private func lane(_ d: ModeDroid, trackW: CGFloat, gap: CGFloat) -> some View {
         let title = HStack(spacing: 6) {
             SwimStatusMark(status: d.status)
-            Text(d.title).font(DS.Typeface.caption)
-                .foregroundStyle(hovered == d.id ? DS.text : DS.textDim)
+            Text(d.title).font(pal.sans(11))
+                .foregroundStyle(hovered == d.id ? pal.text : pal.text2)
                 .lineLimit(1).truncationMode(.tail)
         }
         let bar = model.bars[d.id].map {
@@ -440,7 +446,7 @@ private struct LaneList: View {
             }
         }
         .frame(height: rowHeight)
-        .background(hovered == d.id ? DS.surface2 : .clear)
+        .background(hovered == d.id ? pal.hover : .clear)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hovered = d.id } else if hovered == d.id { hovered = nil }
@@ -452,18 +458,19 @@ private struct LaneList: View {
 
 /// Status glyph that reads without colour.
 private struct SwimStatusMark: View {
+    @Environment(\.modePalette) private var pal
     let status: ModeStatus
     var body: some View {
         ZStack {
             switch status {
-            case .working: Circle().fill(DS.status(.working)).frame(width: 6, height: 6)
+            case .working: Circle().fill(pal.status(.working)).frame(width: 6, height: 6)
             case .waiting:
-                Circle().fill(DS.status(.waiting)).frame(width: 6, height: 6)
-                Circle().strokeBorder(DS.status(.waiting), lineWidth: 1).frame(width: 10, height: 10)
-            case .idle: Circle().strokeBorder(DS.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
-            case .error: Rectangle().fill(DS.status(.error)).frame(width: 6, height: 6)
+                Circle().fill(pal.status(.waiting)).frame(width: 6, height: 6)
+                Circle().strokeBorder(pal.status(.waiting), lineWidth: 1).frame(width: 10, height: 10)
+            case .idle: Circle().strokeBorder(pal.status(.idle), lineWidth: 1).frame(width: 6, height: 6)
+            case .error: Rectangle().fill(pal.status(.error)).frame(width: 6, height: 6)
             case .done:
-                Image(systemName: "checkmark").font(.system(size: 7, weight: .light)).foregroundStyle(DS.status(.done))
+                Image(systemName: "checkmark").font(.system(size: 7, weight: .light)).foregroundStyle(pal.status(.done))
             }
         }
         .frame(width: 10, height: 10)

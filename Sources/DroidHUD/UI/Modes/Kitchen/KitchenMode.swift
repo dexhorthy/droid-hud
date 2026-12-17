@@ -10,6 +10,7 @@ enum KitchenMode {
 }
 
 struct KitchenModeView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
 
     /// How much a ticket can say at this size.
@@ -42,7 +43,7 @@ struct KitchenModeView: View {
             if ctx.sizeClass == .strip { strip } else { board }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
         .animation(ctx.reduceMotion ? nil : DS.Motion.slow, value: ctx.droids.map(\.status))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kitchen. \(KitchenLayout.tally(ctx.droids))")
@@ -82,13 +83,13 @@ struct KitchenModeView: View {
 
     private var header: some View {
         HStack(spacing: DS.space(2)) {
-            Text("KITCHEN").dsLabel(DS.textFaint)
+            Text("KITCHEN").dsLabel(pal.faint, in: pal)
             Spacer(minLength: DS.space(1))
             if waiting > 0 {
-                Text("\(waiting) ASK CHEF").dsLabel(DS.accent).lineLimit(1)
+                Text("\(waiting) ASK CHEF").dsLabel(pal.accent, in: pal).lineLimit(1)
             }
             if waiting == 0 || ctx.size.width >= 400 {
-                Text(lineTally).dsLabel(DS.textFaint).lineLimit(1)
+                Text(lineTally).dsLabel(pal.faint, in: pal).lineLimit(1)
             }
         }
         .frame(height: 16)
@@ -106,8 +107,8 @@ struct KitchenModeView: View {
         let ask = rail.kind == .ask
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DS.space(1)) {
-                Text(rail.name.uppercased()).dsLabel(ask ? DS.accent : DS.textDim, size: 9).lineLimit(1)
-                Text("\(rail.droids.count)").dsLabel(DS.textFaint, size: 9)
+                Text(rail.name.uppercased()).dsLabel(ask ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
+                Text("\(rail.droids.count)").dsLabel(pal.faint, size: 9, in: pal)
             }
             .frame(height: m.label, alignment: .leading)
             ForEach(lines, id: \.self) { start in
@@ -128,7 +129,7 @@ struct KitchenModeView: View {
 
     private func emptyRail(width: CGFloat) -> some View {
         RailLine(width: width, accent: false) {
-            Text("No orders").font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+            Text("No orders").font(pal.sans(11)).foregroundStyle(pal.text2)
                 .padding(.top, m.clip + DS.space(2))
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -148,11 +149,11 @@ struct KitchenModeView: View {
             HStack(alignment: .center, spacing: DS.space(3)) {
                 if summaryW > 0 {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("KITCHEN").dsLabel(DS.textFaint)
+                        Text("KITCHEN").dsLabel(pal.faint, in: pal)
                         if waiting > 0 {
-                            Text("\(waiting) ASK CHEF").dsLabel(DS.accent)
+                            Text("\(waiting) ASK CHEF").dsLabel(pal.accent, in: pal)
                         } else {
-                            Text(lineTally).dsLabel(DS.textDim).lineLimit(1)
+                            Text(lineTally).dsLabel(pal.text2, in: pal).lineLimit(1)
                         }
                     }
                     .frame(width: summaryW, alignment: .leading)
@@ -160,7 +161,7 @@ struct KitchenModeView: View {
                 RailLine(width: width, accent: false) {
                     HStack(alignment: .top, spacing: m.gap) {
                         if all.isEmpty {
-                            Text("No orders").font(DS.Typeface.caption).foregroundStyle(DS.textDim).padding(.top, m.clip)
+                            Text("No orders").font(pal.sans(11)).foregroundStyle(pal.text2).padding(.top, m.clip)
                         }
                         ForEach(all.prefix(shown)) { d in
                             ticket(d).transition(.move(edge: .trailing).combined(with: .opacity))
@@ -170,8 +171,8 @@ struct KitchenModeView: View {
                 }
                 .frame(width: width, height: m.ticket.height + m.clip, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("PASS").dsLabel(DS.textFaint)
-                    Text("✓ \(served.count)").font(DS.Typeface.mono(13)).foregroundStyle(served.isEmpty ? DS.textFaint : DS.text)
+                    Text("PASS").dsLabel(pal.faint, in: pal)
+                    Text("✓ \(served.count)").font(pal.mono(13)).foregroundStyle(served.isEmpty ? pal.faint : pal.text)
                         .contentTransition(ctx.reduceMotion ? .identity : .numericText())
                 }
                 .frame(width: passW, alignment: .leading)
@@ -190,8 +191,8 @@ struct KitchenModeView: View {
 
     private func more(_ n: Int) -> some View {
         Text("+\(n)")
-            .font(DS.Typeface.micro)
-            .foregroundStyle(DS.textDim)
+            .font(pal.mono(9))
+            .foregroundStyle(pal.text2)
             .frame(width: min(m.ticket.width, 40), height: m.ticket.height)
             .padding(.top, m.clip)
     }
@@ -202,36 +203,37 @@ struct KitchenModeView: View {
         let fit = KitchenLayout.plates(served.count, width: Double(width - labelW - countW - moreW - 8),
                                        plate: Double(plate), gap: 4)
         return HStack(spacing: 4) {
-            Text("PASS").dsLabel(DS.textFaint).frame(width: labelW, alignment: .leading)
+            Text("PASS").dsLabel(pal.faint, in: pal).frame(width: labelW, alignment: .leading)
             ForEach(served.prefix(fit.shown)) { d in
                 ZStack {
-                    Circle().stroke(DS.Palette.dark.text3, lineWidth: DS.Stroke.line)
-                    Text("✓").font(DS.Typeface.mono(8)).foregroundStyle(DS.textDim)
+                    Circle().stroke(pal.text3, lineWidth: DS.Stroke.line)
+                    Text("✓").font(pal.mono(8)).foregroundStyle(pal.text2)
                 }
                 .frame(width: plate, height: plate)
                 .help(d.title)
                 .onTapGesture { ctx.open(d.id) }
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
-            if fit.hidden > 0 { Text("+\(fit.hidden)").font(DS.Typeface.micro).foregroundStyle(DS.textDim) }
+            if fit.hidden > 0 { Text("+\(fit.hidden)").font(pal.mono(9)).foregroundStyle(pal.text2) }
             Spacer(minLength: 0)
-            Text("\(served.count) SERVED").dsLabel(served.isEmpty ? DS.textFaint : DS.textDim)
+            Text("\(served.count) SERVED").dsLabel(served.isEmpty ? pal.faint : pal.text2, in: pal)
                 .lineLimit(1).frame(width: countW, alignment: .trailing)
         }
         .frame(height: 22)
-        .overlay(alignment: .top) { Rectangle().fill(DS.line).frame(height: DS.Stroke.line).offset(y: -DS.space(1)) }
+        .overlay(alignment: .top) { Rectangle().fill(pal.line).frame(height: DS.Stroke.line).offset(y: -DS.space(1)) }
     }
 }
 
 /// A 1pt rail with tickets hanging from it.
 private struct RailLine<Content: View>: View {
+    @Environment(\.modePalette) private var pal
     let width: CGFloat
     let accent: Bool
     @ViewBuilder let content: Content
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(accent ? DS.accent : DS.lineStrong).frame(width: width, height: DS.Stroke.line).offset(y: 2)
+            Rectangle().fill(accent ? pal.accent : pal.lineStrong).frame(width: width, height: DS.Stroke.line).offset(y: 2)
             content
         }
         .frame(width: width, alignment: .topLeading)
@@ -240,13 +242,14 @@ private struct RailLine<Content: View>: View {
 
 /// One order ticket clipped to the rail.
 private struct KitchenTicket: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid
     let detail: KitchenModeView.Detail
     let size: CGSize
     let clip: CGFloat
     let now: Date
 
-    private var p: DS.Palette { DS.Palette.dark }
+    private var p: DS.Palette { pal }
     private var seconds: TimeInterval? { KitchenLayout.elapsed(droid, now: now) }
 
     private var ink: Color {
@@ -281,12 +284,12 @@ private struct KitchenTicket: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 2) {
             if detail == .full {
-                Text(tag).font(DS.Typeface.mono(8)).tracking(0.6).foregroundStyle(droid.status == .working ? p.text3 : ink)
+                Text(tag).font(pal.mono(8)).tracking(0.6).foregroundStyle(droid.status == .working ? p.text3 : ink)
                     .lineLimit(1)
             }
             if detail != .timer {
                 Text(droid.title)
-                    .font(detail == .full ? DS.Typeface.caption : DS.Typeface.micro)
+                    .font(detail == .full ? pal.sans(11) : pal.mono(9))
                     .foregroundStyle(droid.status == .idle ? p.text2 : p.text)
                     .lineLimit(detail == .full ? 2 : 1)
                     .truncationMode(.tail)
@@ -295,13 +298,13 @@ private struct KitchenTicket: View {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 Text(detail == .timer && droid.status == .waiting ? "ASK" : KitchenLayout.timer(seconds))
-                    .font(DS.Typeface.mono(detail == .full ? 10 : 9))
+                    .font(pal.mono(detail == .full ? 10 : 9))
                     .monospacedDigit()
                     .foregroundStyle(droid.status == .working ? p.text2 : ink)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if droid.status == .waiting && detail != .timer {
-                    Text("!").font(DS.Typeface.mono(10, .medium)).foregroundStyle(p.accent)
+                    Text("!").font(pal.mono(10, weight: .medium)).foregroundStyle(p.accent)
                 }
             }
             if droid.status == .working { heatBar }

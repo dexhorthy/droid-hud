@@ -10,6 +10,7 @@ enum FishingMode {
 }
 
 struct FishingModeView: View {
+    private var pal: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hovered: String?
     /// When each droid started needing you, so its bite ripples once on entry and then holds still.
@@ -34,7 +35,7 @@ struct FishingModeView: View {
             if ctx.sizeClass == .strip { strip } else { board }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fishing. \(FishingLayout.tally(ctx.droids))")
         .onAppear { syncBites(initial: true) }
@@ -64,12 +65,12 @@ struct FishingModeView: View {
         let pad = ctx.sizeClass == .regular || ctx.sizeClass == .large ? DS.space(4) : DS.space(3)
         return VStack(alignment: .leading, spacing: DS.space(2)) {
             HStack(spacing: DS.space(2)) {
-                Text("POND").dsLabel(DS.textFaint)
+                Text("POND").dsLabel(pal.faint, in: pal)
                 Spacer(minLength: DS.space(1))
-                if bites > 0 { Text(bites == 1 ? "1 BITE" : "\(bites) BITES").dsLabel(DS.accent).lineLimit(1) }
+                if bites > 0 { Text(bites == 1 ? "1 BITE" : "\(bites) BITES").dsLabel(pal.accent, in: pal).lineLimit(1) }
                 if bites == 0 || ctx.size.width >= 400 {
                     Text(ctx.droids.isEmpty ? "CALM" : "\(linesOut) \(linesOut == 1 ? "LINE" : "LINES") OUT")
-                        .dsLabel(DS.textFaint).lineLimit(1)
+                        .dsLabel(pal.faint, in: pal).lineLimit(1)
                 }
             }
             .frame(height: 16)
@@ -85,20 +86,20 @@ struct FishingModeView: View {
             HStack(spacing: DS.space(3)) {
                 if wide {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("POND").dsLabel(DS.textFaint)
+                        Text("POND").dsLabel(pal.faint, in: pal)
                         if bites > 0 {
-                            Text(bites == 1 ? "1 BITE" : "\(bites) BITES").dsLabel(DS.accent)
+                            Text(bites == 1 ? "1 BITE" : "\(bites) BITES").dsLabel(pal.accent, in: pal)
                         } else {
-                            Text(ctx.droids.isEmpty ? "CALM" : "\(linesOut) OUT").dsLabel(DS.textDim)
+                            Text(ctx.droids.isEmpty ? "CALM" : "\(linesOut) OUT").dsLabel(pal.text2, in: pal)
                         }
                     }
                     .frame(width: 96, alignment: .leading)
                 }
                 pond
                 HStack(spacing: DS.space(1)) {
-                    FishGlyph().stroke(caught > 0 ? DS.Palette.dark.text3 : DS.textFaint, lineWidth: DS.Stroke.line)
+                    FishGlyph().stroke(caught > 0 ? pal.text3 : pal.faint, lineWidth: DS.Stroke.line)
                         .frame(width: 16, height: 8)
-                    Text("\(caught)").font(DS.Typeface.mono(13)).foregroundStyle(caught > 0 ? DS.text : DS.textFaint)
+                    Text("\(caught)").font(pal.mono(13)).foregroundStyle(caught > 0 ? pal.text : pal.faint)
                         .contentTransition(ctx.reduceMotion ? .identity : .numericText())
                 }
                 .frame(width: 56, alignment: .leading)
@@ -120,18 +121,18 @@ struct FishingModeView: View {
             let layout = FishingLayout.pond(ctx.droids, width: max(0, w), height: max(0, h), radius: radius)
             ZStack(alignment: .bottomTrailing) {
                 RoundedRectangle(cornerRadius: DS.Radius.lg)
-                    .stroke(DS.line, lineWidth: DS.Stroke.line)
+                    .stroke(pal.line, lineWidth: DS.Stroke.line)
                 if ctx.droids.isEmpty || (layout.droids.isEmpty && layout.hidden == 0) {
                     Text(ctx.droids.isEmpty ? "Nothing biting" : "Everything's in the creel")
-                        .font(DS.Typeface.caption).foregroundStyle(DS.textDim)
+                        .font(pal.sans(11)).foregroundStyle(pal.text2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 PondCanvas(pond: layout, inset: inset, top: top, hovered: hovered, reduceMotion: ctx.reduceMotion,
                            start: ctx.now, biteSince: biteSince, tick: rippleTick, showLines: layout.droids.count <= 24 && ctx.sizeClass != .strip,
                            labels: labelPolicy(count: layout.droids.count))
                 if layout.hidden > 0 {
-                    Text("+\(layout.hidden)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
-                        .padding(.horizontal, 4).background(DS.bg).padding(4)
+                    Text("+\(layout.hidden)").font(pal.mono(9)).foregroundStyle(pal.text2)
+                        .padding(.horizontal, 4).background(pal.bg).padding(4)
                 }
             }
             .contentShape(Rectangle())
@@ -156,15 +157,15 @@ struct FishingModeView: View {
             let labelW: CGFloat = 44, countW: CGFloat = 80, moreW: CGFloat = 28
             let fit = FishingLayout.fish(caught, width: Double(geo.size.width - labelW - countW - moreW - 8), glyph: 16, gap: 4)
             HStack(spacing: 4) {
-                Text("CREEL").dsLabel(DS.textFaint).frame(width: labelW, alignment: .leading)
+                Text("CREEL").dsLabel(pal.faint, in: pal).frame(width: labelW, alignment: .leading)
                 ForEach(0..<fit.shown, id: \.self) { _ in
-                    FishGlyph().stroke(DS.Palette.dark.text3, lineWidth: DS.Stroke.line)
+                    FishGlyph().stroke(pal.text3, lineWidth: DS.Stroke.line)
                         .frame(width: 16, height: 8)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
-                if fit.hidden > 0 { Text("+\(fit.hidden)").font(DS.Typeface.micro).foregroundStyle(DS.textDim) }
+                if fit.hidden > 0 { Text("+\(fit.hidden)").font(pal.mono(9)).foregroundStyle(pal.text2) }
                 Spacer(minLength: 0)
-                Text("\(caught) CAUGHT").dsLabel(caught > 0 ? DS.textDim : DS.textFaint).lineLimit(1)
+                Text("\(caught) CAUGHT").dsLabel(caught > 0 ? pal.text2 : pal.faint, in: pal).lineLimit(1)
                     .frame(width: countW, alignment: .trailing)
             }
             .frame(maxHeight: .infinity)
@@ -203,6 +204,7 @@ enum PondLabels {
 
 /// The water, drawn in one Canvas so 60 bobbers cost one layer.
 private struct PondCanvas: View {
+    @Environment(\.modePalette) private var pal
     let pond: FishingLayout.Pond
     let inset: Double
     let top: Double
@@ -241,7 +243,7 @@ private struct PondCanvas: View {
 
     /// Hairline fishing lines from each bobber down to the bank.
     private func lines(in gc: inout GraphicsContext, size: CGSize, t: Double) {
-        let p = DS.Palette.dark
+        let p = pal
         for (i, d) in pond.droids.enumerated() where d.status != .idle {
             let c = center(i, t: t)
             var path = Path()
@@ -261,13 +263,13 @@ private struct PondCanvas: View {
         case .bites(let n): maxChars = n; bitesOnly = true
         case .all(let n): maxChars = n; bitesOnly = false
         }
-        let p = DS.Palette.dark
+        let p = pal
         let texts: [GraphicsContext.ResolvedText?] = pond.droids.map { d in
             guard !bitesOnly || d.status == .waiting else { return nil }
             let ink: Color = d.status == .waiting ? p.accent : d.status == .error ? p.error
                 : d.status == .idle ? p.faint : p.text2
             return gc.resolve(Text(FishingLayout.shortTitle(d.title, max: maxChars))
-                .font(DS.Typeface.micro).foregroundStyle(ink))
+                .font(pal.mono(9)).foregroundStyle(ink))
         }
         let sizes: [(w: Double, h: Double)?] = texts.map { t in
             t.map { let s = $0.measure(in: CGSize(width: 400, height: 40)); return (w: Double(s.width), h: Double(s.height)) }
@@ -288,7 +290,7 @@ private struct PondCanvas: View {
     }
 
     private func draw(_ d: ModeDroid, at c: CGPoint, t: Double, date: Date, in gc: inout GraphicsContext) {
-        let p = DS.Palette.dark
+        let p = pal
         let r = pond.radius
         switch d.status {
         case .working:
@@ -306,7 +308,7 @@ private struct PondCanvas: View {
                 gc.stroke(ring(c, r * 0.9 * (1 + 0.8 * ph)), with: .color(p.accent.opacity(1 - ph)), lineWidth: DS.Stroke.line)
             }
             gc.fill(ring(c, r * 0.3), with: .color(p.accent))
-            let mark = gc.resolve(Text("!").font(DS.Typeface.mono(max(9, r * 1.3), .medium)).foregroundStyle(p.accent))
+            let mark = gc.resolve(Text("!").font(pal.mono(max(9, r * 1.3), weight: .medium)).foregroundStyle(p.accent))
             gc.draw(mark, at: CGPoint(x: c.x, y: c.y - r * 2.1), anchor: .center)
         case .error:
             gc.stroke(ring(c, r), with: .color(p.error), lineWidth: DS.Stroke.line)
