@@ -92,7 +92,8 @@ final class HUDPanelController {
         case .bottomRight: origin = NSPoint(x: vf.maxX - size.width, y: vf.minY)
         case .bottomLeft: origin = NSPoint(x: vf.minX, y: vf.minY)
         }
-        panel.animator().setFrameOrigin(origin)
+        // An animation started while the panel is off screen is dropped when it is ordered in.
+        if panel.isVisible { panel.animator().setFrameOrigin(origin) } else { panel.setFrameOrigin(origin) }
     }
 
     private func makePanel() -> HUDPanel {

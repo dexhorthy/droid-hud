@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = MainMenu.make(settingsTarget: self, settingsAction: #selector(showSettingsFromMenu(_:)))
         let hud = HUDPanelController(store: store)
         self.hud = hud
         let status = StatusItemController(store: store)
@@ -125,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
         dashboardWindow?.makeKeyAndOrderFront(nil)
     }
 
+    @objc func showSettingsFromMenu(_ sender: Any?) { showSettings() }
+
     func showSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
@@ -158,7 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
         window.delegate = self
         let view = OnboardingView(start: step, finish: { [weak window] in window?.performClose(nil) })
             .environmentObject(store)
-        window.contentView = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view)
+        window.contentView = hosting
+        // Size to the SwiftUI content before centering so the window is centered at its real height.
+        window.setContentSize(hosting.fittingSize)
         window.center()
         onboardingWindow = window
         NSApp.setActivationPolicy(.regular)

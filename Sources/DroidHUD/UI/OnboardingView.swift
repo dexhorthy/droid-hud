@@ -90,7 +90,10 @@ struct OnboardingView: View {
                     .background(colors.panel, in: RoundedRectangle(cornerRadius: colors.theme.cornerRadius))
                     .overlay(RoundedRectangle(cornerRadius: colors.theme.cornerRadius).stroke(colors.border, lineWidth: 1))
                     .onSubmit { if canTestDraft { testDraft() } }
-                    .onChange(of: keyDraft) { _, _ in keyNote = nil }
+                    .onChange(of: keyDraft) { _, _ in
+                        keyNote = nil
+                        if flow.verdict?.problem == .rejectedKey { flow.verdict = nil }
+                    }
                     .accessibilityLabel("Factory API key")
                 if !keyDraft.isEmpty && !CredentialResolver.looksLikeAPIKey(keyDraft) {
                     Text("That doesn't look like a Factory API key. Keys are one long word with no spaces.")
@@ -98,8 +101,13 @@ struct OnboardingView: View {
                 }
             }
             if let current = store.currentKeyDescription, keyDraft.isEmpty {
-                note(colors, symbol: "checkmark.circle", tint: colors.state(.running),
-                     "Found a key: \(current). Continue to use it, or paste another to replace it.")
+                if store.lastError == .unauthorized {
+                    note(colors, symbol: "xmark.octagon", tint: colors.danger,
+                         "Factory rejected the current key, \(current). Paste a new one to reconnect.")
+                } else {
+                    note(colors, symbol: "checkmark.circle", tint: colors.state(.running),
+                         "Found a key: \(current). Continue to use it, or paste another to replace it.")
+                }
             }
             if let verdict = flow.verdict, verdict.problem == .rejectedKey {
                 VerdictBanner(verdict: verdict) { act(on: verdict) }
@@ -329,7 +337,7 @@ private struct ThemeStep: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Factory Dark is the default. Every theme meets WCAG AA contrast and follows Reduce Motion.")
                 .font(colors.font(size: 13)).foregroundStyle(colors.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
                 ForEach(HUDTheme.all) { t in
                     OnboardingThemeSwatch(theme: t, selected: store.settings.themeId == t.id, isDefault: t.id == HUDTheme.defaultTheme.id)
                         .onTapGesture { store.settings.themeId = t.id }
@@ -362,19 +370,17 @@ private struct OnboardingThemeSwatch: View {
                 RoundedRectangle(cornerRadius: 1).fill(own.secondary.opacity(0.7)).frame(width: 30, height: 3)
             }
             .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             .background(own.panel, in: RoundedRectangle(cornerRadius: min(theme.cornerRadius, 6)))
             .padding(6)
             .background(own.background, in: RoundedRectangle(cornerRadius: min(theme.cornerRadius, 6) + 2))
             .overlay(RoundedRectangle(cornerRadius: min(theme.cornerRadius, 6) + 2)
                 .stroke(selected ? ui.text : ui.border, lineWidth: selected ? 2 : 1))
-            HStack(spacing: 4) {
-                Text(theme.name.components(separatedBy: " (").first ?? theme.name)
-                    .font(ui.font(size: 11, weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? ui.text : ui.secondary)
-                    .lineLimit(1)
-                if isDefault { Text("default").font(ui.font(size: 9, mono: true)).foregroundStyle(ui.secondary) }
-            }
+            Text(theme.name.components(separatedBy: " (").first ?? theme.name)
+                .font(ui.font(size: 11, weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? ui.text : ui.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -386,15 +392,23 @@ private struct PlacementStep: View {
     @EnvironmentObject var store: HUDStore
     @Environment(\.hudTheme) private var theme
 
+    private func snapHUD() {
+        let corner = store.settings.hudCorner
+        DispatchQueue.main.async { (NSApp.delegate as? AppDelegate)?.snapHUD(to: corner) }
+    }
+
     var body: some View {
         let colors = ThemeColors(theme: theme)
         HStack(alignment: .top, spacing: 28) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Corner").hudLabel(colors).foregroundStyle(colors.secondary)
-                ScreenCornerPicker(corner: $store.settings.hudCorner)
+                // Snap even when the corner is unchanged: the HUD may sit wherever it was last dragged.
+                ScreenCornerPicker(corner: Binding(get: { store.settings.hudCorner },
+                                                   set: { store.settings.hudCorner = $0; snapHUD() }))
                     .frame(width: 220, height: 140)
                 Text(store.settings.hudCorner.label).font(colors.font(size: 12)).foregroundStyle(colors.text)
-                Toggle("Show the HUD now", isOn: $store.settings.hudVisible)
+                Toggle("Show the HUD now", isOn: Binding(get: { store.settings.hudVisible },
+                                                          set: { store.settings.hudVisible = $0; if $0 { snapHUD() } }))
                     .toggleStyle(.checkbox)
                     .font(colors.font(size: 12))
                 Text("Drag the HUD anywhere later; it remembers where you put it.")
