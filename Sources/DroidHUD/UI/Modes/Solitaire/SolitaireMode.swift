@@ -190,15 +190,17 @@ struct SolitaireView: View {
 
     @ViewBuilder
     private func face(_ card: SolitaireCard, droid d: ModeDroid, axis: SolitaireAxis, width w: CGFloat) -> some View {
-        let fs = max(8, min(12, w * 0.22))
+        // Tightly fanned cards shrink their row label to fit the exposed strip instead of dropping it.
+        let full = max(8, min(12, w * 0.22))
+        let fs = axis == .y && !card.isTop ? max(7, min(full, card.exposed - 4)) : full
         let rank = Text(SolitaireRank.symbol(card.rank)).font(DS.mono(fs)).monospacedDigit()
             .foregroundStyle(d.status == .done ? DS.textDim : DS.text)
         let suit = Image(systemName: suitSymbol(card.suit)).font(.system(size: fs * 0.85, weight: .light))
             .foregroundStyle(DS.textDim)
         let bar = Rectangle().fill(statusColor(d.status))
-        let showsTitle = w >= 56 && (card.isTop || card.exposed >= 16)
+        let showsTitle = w >= 56 && (card.isTop || card.exposed >= 10)
         // A rank squeezed under the next card would collide with its neighbour's; show only the bar.
-        let showsRank = card.isTop || card.exposed >= (axis == .y ? fs + 2 : fs * 1.5 + 5)
+        let showsRank = card.isTop || card.exposed >= (axis == .y ? fs + 3 : fs * 1.5 + 5)
         if !showsRank {
             if axis == .y {
                 bar.frame(width: max(8, w * 0.3), height: 2).padding(.leading, 4).padding(.top, 1)
@@ -212,7 +214,7 @@ struct SolitaireView: View {
                     rank
                     suit
                     if showsTitle && !card.isTop {
-                        Text(d.title).font(DS.sans(9)).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
+                        Text(d.title).font(DS.sans(min(9, fs))).foregroundStyle(DS.textDim).lineLimit(1).truncationMode(.tail)
                     }
                 }
                 if card.isTop && w >= 56 {
@@ -221,7 +223,7 @@ struct SolitaireView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 4).padding(.top, 4)
+            .padding(.horizontal, 4).padding(.top, card.isTop || card.exposed >= 16 ? 4 : 2.5)
             .overlay(alignment: .topLeading) { bar.frame(width: max(8, w * 0.3), height: 2).padding(.leading, 4).padding(.top, 1) }
         } else {
             VStack(alignment: .leading, spacing: 1) {

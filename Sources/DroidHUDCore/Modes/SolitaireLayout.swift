@@ -256,7 +256,7 @@ public enum SolitaireLayout {
             let fan = fan(faceUp: faceUp, available: g.available, card: along,
                           upStep: along * (g.axis == .y ? 0.24 : 0.4),
                           downStep: along * (g.axis == .y ? 0.08 : 0.14),
-                          minStep: max(4, along * (g.axis == .y ? 0.1 : 0.16)))
+                          minStep: max(4, g.axis == .y ? min(along * 0.1, 13) : along * 0.16))
             for (j, member) in members.enumerated() {
                 let offset = fan.offsets[j]
                 let frame = g.axis == .y ? g.base.offsetBy(dx: 0, dy: offset) : g.base.offsetBy(dx: offset, dy: 0)
@@ -308,9 +308,11 @@ public enum SolitaireLayout {
         let w = max(0, size.width - 2 * pad)
         let h = max(0, size.height - 2 * pad - footerH)
         // The tableau needs room for its top card plus some fan below it.
-        let maxCardH = max(0, (h - 2 * labelH - rowGap) / 2.6)
-        let cw = max(8, min(112, (w - 3 * gap) / 4, maxCardH / aspect))
-        let ch = cw * aspect
+        let maxCardH = max(0, (h - 2 * labelH - rowGap) / 3.2)
+        // Cards fill the width; on wide tables they grow squarer rather than leaving side margins.
+        let fill = max(8, (w - 3 * gap) / 4)
+        let ch = max(8 * aspect, min(fill * aspect, maxCardH))
+        let cw = min(fill, ch * aspect)
         let x0 = pad + max(0, (w - (4 * cw + 3 * gap)) / 2)
         func column(_ i: Int) -> CGFloat { x0 + CGFloat(i) * (cw + gap) }
 
