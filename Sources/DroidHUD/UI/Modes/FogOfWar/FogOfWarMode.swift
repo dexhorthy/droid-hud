@@ -9,6 +9,7 @@ enum FogOfWarMode {
 }
 
 struct FogOfWarView: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @State private var hovered: String?
 
@@ -89,7 +90,7 @@ struct FogOfWarView: View {
                     vline
                     VStack(alignment: .leading, spacing: 0) {
                         Group {
-                            if let d = focusDroid { FogReadout(droid: d, compact: false) } else { Text("No units").dsLabel(DS.textDim) }
+                            if let d = focusDroid { FogReadout(droid: d, compact: false) } else { Text("No units").dsLabel(pal.text2, in: pal) }
                         }
                         .padding(DS.space(3))
                         hline
@@ -102,11 +103,11 @@ struct FogOfWarView: View {
             }
         }
         .frame(width: ctx.size.width, height: ctx.size.height)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
-    private var hline: some View { Rectangle().fill(DS.line).frame(height: DS.hairline) }
-    private var vline: some View { Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0) }
+    private var hline: some View { Rectangle().fill(pal.line).frame(height: DS.hairline) }
+    private var vline: some View { Rectangle().fill(pal.line).frame(width: DS.hairline).padding(.vertical, ctx.sizeClass == .strip ? DS.space(2) : 0) }
 
     private var focusDroid: ModeDroid? {
         if let h = hovered, let d = ctx.droids.first(where: { $0.id == h }) { return d }
@@ -117,6 +118,7 @@ struct FogOfWarView: View {
 // MARK: - Map
 
 struct FogMap: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let units: [FogOfWarLayout.Unit]
     let cellSize: CGFloat
@@ -139,7 +141,7 @@ struct FogMap: View {
                         Canvas { g, _ in draw(g, rect: rect, territories: territories, time: time(tl.date)) }
                     }
                 }
-                if units.isEmpty { Text("Nothing scouted").dsLabel(DS.textDim) }
+                if units.isEmpty { Text("Nothing scouted").dsLabel(pal.text2, in: pal) }
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
@@ -181,25 +183,25 @@ struct FogMap: View {
                 }
             }
         }
-        g.fill(Path(rect), with: .color(DS.bg))
-        g.stroke(hatch, with: .color(DS.line.opacity(0.5)), lineWidth: DS.Stroke.hairline)
-        g.fill(explored, with: .color(DS.sunken))
-        g.fill(visible, with: .color(DS.surface2))
-        g.fill(dots, with: .color(DS.textFaint.opacity(0.5)))
+        g.fill(Path(rect), with: .color(pal.bg))
+        g.stroke(hatch, with: .color(pal.line.opacity(0.5)), lineWidth: DS.Stroke.hairline)
+        g.fill(explored, with: .color(pal.sunken))
+        g.fill(visible, with: .color(pal.hover))
+        g.fill(dots, with: .color(pal.faint.opacity(0.5)))
 
         // Frontier lines: hairline at the edge of charted ground, 1pt at the edge of sight.
         var charted = Path(), sight = Path()
         for (a, b) in FogOfWarLayout.frontier(field, level: .explored) { charted.move(to: a); charted.addLine(to: b) }
         for (a, b) in FogOfWarLayout.frontier(field, level: .visible) { sight.move(to: a); sight.addLine(to: b) }
-        g.stroke(charted, with: .color(DS.line), lineWidth: DS.Stroke.hairline)
-        g.stroke(sight, with: .color(DS.lineStrong), lineWidth: DS.Stroke.line)
+        g.stroke(charted, with: .color(pal.line), lineWidth: DS.Stroke.hairline)
+        g.stroke(sight, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
 
         // Territory borders and names.
         for t in territories {
-            g.stroke(Path(roundedRect: t.rect, cornerRadius: DS.Radius.sm), with: .color(DS.line),
+            g.stroke(Path(roundedRect: t.rect, cornerRadius: DS.Radius.sm), with: .color(pal.line),
                      style: StrokeStyle(lineWidth: DS.Stroke.hairline, dash: [2, 3]))
             if labels {
-                let name = g.resolve(Text(t.name.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundColor(DS.textDim))
+                let name = g.resolve(Text(t.name.uppercased()).font(pal.mono(9)).tracking(0.7).foregroundColor(pal.text2))
                 g.draw(name, in: CGRect(x: t.rect.minX + 4, y: t.rect.minY + 3, width: t.rect.width - 8, height: 12))
             }
         }
@@ -208,25 +210,25 @@ struct FogMap: View {
         for p in placed where !p.trail.isEmpty {
             for (i, q) in p.trail.enumerated() {
                 let a: Double = i < 2 ? 0.5 : (i < 5 ? 0.25 : 0.12)
-                g.fill(Path(ellipseIn: CGRect(x: q.x - 1, y: q.y - 1, width: 2, height: 2)), with: .color(DS.status(.working).opacity(a)))
+                g.fill(Path(ellipseIn: CGRect(x: q.x - 1, y: q.y - 1, width: 2, height: 2)), with: .color(pal.status(.working).opacity(a)))
             }
         }
 
         let small = cellSize < 10
         for p in placed {
             guard let d = ctx.droids.first(where: { $0.id == p.id }) else { continue }
-            FogGlyph.draw(d.status, at: p.point, heading: p.heading, scale: small ? 0.75 : 1, in: g)
+            FogGlyph.draw(d.status, at: p.point, heading: p.heading, scale: small ? 0.75 : 1, in: g, palette: pal)
             if p.id == hovered {
                 g.stroke(Path(ellipseIn: CGRect(x: p.point.x - 8, y: p.point.y - 8, width: 16, height: 16)),
-                         with: .color(DS.text), lineWidth: DS.Stroke.emphasis)
+                         with: .color(pal.text), lineWidth: DS.Stroke.emphasis)
             }
         }
     }
 }
 
 enum FogGlyph {
-    static func draw(_ s: ModeStatus, at p: CGPoint, heading: Double, scale k: CGFloat, in g: GraphicsContext) {
-        let c = DS.status(s)
+    static func draw(_ s: ModeStatus, at p: CGPoint, heading: Double, scale k: CGFloat, in g: GraphicsContext, palette pal: DS.Palette) {
+        let c = pal.status(s)
         let r = 3.5 * k
         let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
         switch s {
@@ -257,6 +259,7 @@ enum FogGlyph {
 // MARK: - Chrome
 
 struct FogStats: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     let units: [FogOfWarLayout.Unit]
     let cellSize: CGFloat
@@ -273,10 +276,10 @@ struct FogStats: View {
         let dense = ctx.sizeClass == .column || ctx.sizeClass == .compact
         let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: DS.space(4)))
         layout {
-            if !vertical && !dense { Text("Fog of war").dsLabel(DS.textDim) }
-            stat("Charted", "\(Int((field.chartedFraction * 100).rounded()))%", DS.text)
-            if !vertical && ctx.sizeClass != .column { stat("Scouts", "\(scouts)", DS.text) }
-            stat("Beacons", "\(beacons)", beacons > 0 ? DS.accent : DS.textFaint)
+            if !vertical && !dense { Text("Fog of war").dsLabel(pal.text2, in: pal) }
+            stat("Charted", "\(Int((field.chartedFraction * 100).rounded()))%", pal.text)
+            if !vertical && ctx.sizeClass != .column { stat("Scouts", "\(scouts)", pal.text) }
+            stat("Beacons", "\(beacons)", beacons > 0 ? pal.accent : pal.faint)
             if !vertical { Spacer(minLength: 0) }
         }
         .lineLimit(1)
@@ -285,22 +288,23 @@ struct FogStats: View {
 
     private func stat(_ k: String, _ v: String, _ c: Color) -> some View {
         HStack(spacing: DS.space(1)) {
-            Text(k).dsLabel(DS.textFaint, size: 9)
-            Text(v).font(DS.mono(11)).monospacedDigit().foregroundStyle(c)
+            Text(k).dsLabel(pal.faint, size: 9, in: pal)
+            Text(v).font(pal.mono(11)).monospacedDigit().foregroundStyle(c)
         }
         .fixedSize()
     }
 }
 
 struct FogReadout: View {
+    @Environment(\.modePalette) private var pal
     let droid: ModeDroid
     let compact: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\((droid.workstream ?? "unassigned").uppercased()) · \(droid.status.label)")
-                .dsLabel(droid.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
-            Text(droid.title).font(compact ? DS.Typeface.caption : DS.Typeface.bodyStrong).foregroundStyle(DS.text)
+                .dsLabel(droid.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
+            Text(droid.title).font(compact ? pal.sans(11) : pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                 .lineLimit(compact ? 1 : 2).truncationMode(.tail)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,12 +312,13 @@ struct FogReadout: View {
 }
 
 struct FogLegend: View {
+    @Environment(\.modePalette) private var pal
     var body: some View {
         VStack(alignment: .leading, spacing: DS.space(1)) {
             HStack(spacing: DS.space(3)) {
-                swatch(DS.surface2, "In sight")
-                swatch(DS.sunken, "Charted")
-                swatch(DS.bg, "Fog")
+                swatch(pal.hover, "In sight")
+                swatch(pal.sunken, "Charted")
+                swatch(pal.bg, "Fog")
             }
             ForEach([[ModeStatus.working, .waiting, .idle], [.error, .done]], id: \.self) { row in
                 HStack(spacing: DS.space(3)) { ForEach(row, id: \.self) { glyph($0) } }
@@ -323,9 +328,9 @@ struct FogLegend: View {
 
     private func glyph(_ s: ModeStatus) -> some View {
         HStack(spacing: 4) {
-            Canvas { g, sz in FogGlyph.draw(s, at: CGPoint(x: sz.width / 2, y: sz.height / 2), heading: 0, scale: 0.8, in: g) }
+            Canvas { g, sz in FogGlyph.draw(s, at: CGPoint(x: sz.width / 2, y: sz.height / 2), heading: 0, scale: 0.8, in: g, palette: pal) }
                 .frame(width: 12, height: 12)
-            Text(s == .working ? "Scout" : s.label).font(DS.Typeface.micro).foregroundStyle(DS.textDim).lineLimit(1)
+            Text(s == .working ? "Scout" : s.label).font(pal.mono(9)).foregroundStyle(pal.text2).lineLimit(1)
         }
         .fixedSize()
     }
@@ -333,15 +338,16 @@ struct FogLegend: View {
     private func swatch(_ c: Color, _ label: String) -> some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: DS.Radius.xs).fill(c)
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(DS.line, lineWidth: DS.Stroke.line))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(pal.line, lineWidth: DS.Stroke.line))
                 .frame(width: 10, height: 10)
-            Text(label).font(DS.Typeface.micro).foregroundStyle(DS.textDim)
+            Text(label).font(pal.mono(9)).foregroundStyle(pal.text2)
         }
         .fixedSize()
     }
 }
 
 struct FogUnitList: View {
+    @Environment(\.modePalette) private var pal
     let ctx: ModeContext
     @Binding var hovered: String?
 
@@ -351,7 +357,7 @@ struct FogUnitList: View {
             LazyVStack(spacing: 0) {
                 ForEach(rows) { d in
                     ModeDroidRow(droid: d, ctx: ctx)
-                        .background(hovered == d.id ? DS.surface2 : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
+                        .background(hovered == d.id ? pal.hover : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.md))
                         .onHover { hovered = $0 ? d.id : (hovered == d.id ? nil : hovered) }
                 }
             }
