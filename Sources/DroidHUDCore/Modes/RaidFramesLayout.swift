@@ -313,7 +313,7 @@ public enum RaidFramesLayout {
         let density: Density = (h >= 42 && w >= 120) ? .rich : (h >= 26 && w >= 70 ? .normal : .micro)
         let fontSize: CGFloat = density == .rich ? 10 : (h >= 22 ? 9 : 8)
         let resourceH: CGFloat = density == .micro ? (h >= 18 ? 2 : 0) : 3
-        let inset: CGFloat = 1
+        let inset: CGFloat = min(1, w / 2, h / 2)
         let body = CGRect(x: inset, y: inset, width: max(0, w - inset * 2),
                           height: max(0, h - inset * 2 - (resourceH > 0 ? resourceH + 1 : 0)))
         let resource = resourceH > 0
@@ -334,7 +334,8 @@ public enum RaidFramesLayout {
         return FrameMetrics(
             density: density, health: body, resource: resource, name: name, badge: badge, detail: detail,
             debuffSize: debuffSize,
-            debuffAnchor: CGPoint(x: body.maxX - pad + 2, y: density == .rich ? body.maxY - pad + 1 : badge.minY),
+            debuffAnchor: CGPoint(x: body.maxX - pad + 2,
+                                  y: density == .rich ? body.maxY - pad + 1 : max(badge.minY, body.minY + debuffSize + 1)),
             cast: CGRect(x: body.minX, y: body.maxY - 1, width: body.width, height: 1),
             fontSize: fontSize,
             maxNameChars: max(0, Int(name.width / charW)),
