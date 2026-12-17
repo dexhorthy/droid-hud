@@ -93,24 +93,24 @@ Status legend:
 
 ## Diagnostics and scripting
 
-72. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
-73. **built** The same checks in the app under Settings → API Keys → Diagnostics.
-74. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
+70. **done** `droidhud doctor`: checks the key source, health, identity, and read access to sessions, workstreams, computers and automations, with latency.
+71. **built** The same checks in the app under Settings → API Keys → Diagnostics.
+72. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
 
 ## Catch-up
 
-75. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
-76. **built** "Copy Today's Digest" in the menu bar menu.
-77. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
-78. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
+73. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
+74. **built** "Copy Today's Digest" in the menu bar menu.
+75. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
+76. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
 
 ## Visibility
 
-81. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
-82. **done** Quiet count in the CLI status header.
-83. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
+77. **built** "Quiet" chip on session cards for stuck droids, with the time of last activity.
+78. **done** Quiet count in the CLI status header.
+79. **done** Demo world includes a stuck droid; replying to it or interrupting it clears the stuck state.
 
 ## Planned
 
-79. **planned** Desktop widget.
-80. **planned** Screenshots in the README.
+80. **planned** Desktop widget.
+81. **planned** Screenshots in the README.
