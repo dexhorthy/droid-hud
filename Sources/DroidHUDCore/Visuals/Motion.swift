@@ -35,48 +35,16 @@ public enum MotionSpec {
         followSystem && systemReduceMotion ? .off : setting
     }
 
+    /// Only a working droid loops: a 1pt arc turning once every 2.8s. "Needs you" plays one ripple when a
+    /// droid enters the state (drawn by the view) and then holds a still ring; nothing pulses or breathes.
     public static func status(_ state: DroidState, level: MotionLevel) -> StatusMotion {
         guard level != .off else { return .still }
-        let subtle = level == .subtle
         switch state {
-        case .needsInput:
-            // Urgent: faster, bigger. Subtle keeps the ripple but slows it down.
-            return StatusMotion(ripple: true, spin: false, breathe: !subtle, period: subtle ? 1.6 : 0.95,
-                                rippleScale: subtle ? 1.8 : 2.6)
         case .running:
-            return StatusMotion(ripple: false, spin: true, breathe: false, period: subtle ? 2.8 : 1.4, rippleScale: 1)
-        case .queued:
-            return StatusMotion(ripple: false, spin: !subtle, breathe: true, period: 3.2, rippleScale: 1)
-        case .idle, .archived:
+            return StatusMotion(ripple: false, spin: true, breathe: false, period: level == .subtle ? 4 : 2.8, rippleScale: 1)
+        case .needsInput, .queued, .idle, .archived:
             return .still
         }
-    }
-
-    /// A running ring's sweep at time `t`: rotation in degrees (0..<360) and the arc's start and end as
-    /// fractions of the circle. The arc grows and shrinks between 12% and 70% so it reads as "working",
-    /// not as a progress value.
-    public static func arcSweep(at t: Double, period: Double) -> (rotation: Double, start: Double, end: Double) {
-        guard period > 0 else { return (0, 0, 0.25) }
-        let phase = (t / period).truncatingRemainder(dividingBy: 1)
-        let p = phase < 0 ? phase + 1 : phase
-        let rotation = p * 360
-        let length = 0.12 + 0.58 * (0.5 - 0.5 * cos(p * 2 * .pi))
-        return (rotation, 0, length)
-    }
-
-    /// Opacity for a breathing dot at time `t`, between `low` and 1.
-    public static func breath(at t: Double, period: Double, low: Double = 0.55) -> Double {
-        guard period > 0 else { return 1 }
-        return low + (1 - low) * (0.5 + 0.5 * cos(t / period * 2 * .pi))
-    }
-
-    /// A ripple at time `t`: scale (1 to `maxScale`) and opacity (fading to 0).
-    public static func ripple(at t: Double, period: Double, maxScale: Double) -> (scale: Double, opacity: Double) {
-        guard period > 0 else { return (1, 0) }
-        let phase = (t / period).truncatingRemainder(dividingBy: 1)
-        let p = phase < 0 ? phase + 1 : phase
-        let eased = 1 - pow(1 - p, 3)
-        return (1 + (maxScale - 1) * eased, 0.75 * (1 - p))
     }
 
     /// Spring parameters for card moves and matched-geometry transitions.

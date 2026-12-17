@@ -14,14 +14,14 @@ struct StateBadge: View {
     var state: DroidState
     @Environment(\.hudTheme) private var theme
     var body: some View {
-        let c = ThemeColors(theme: theme).state(state)
+        let colors = ThemeColors(theme: theme)
+        let c = colors.state(state)
         Text(state.label.uppercased())
-            .font(theme.usesUppercaseLabels ? ThemeColors(theme: theme).font(size: 9, weight: .medium, mono: true)
-                  : .system(size: 9, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
-            .tracking(theme.usesUppercaseLabels ? 0.6 : 0)
+            .font(colors.font(size: 9, mono: true))
+            .tracking(9 * 0.14)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(c.opacity(0.16), in: RoundedRectangle(cornerRadius: theme.isFlat ? 2 : 8))
-            .foregroundStyle(c)
+            .background(c.opacity(0.1), in: RoundedRectangle(cornerRadius: 3))
+            .foregroundStyle(state == .idle || state == .archived ? colors.secondary : c)
     }
 }
 
@@ -37,9 +37,9 @@ struct Chip: View {
             if let systemImage { Image(systemName: systemImage).imageScale(.small) }
             Text(text).lineLimit(1)
         }
-        .font(theme.isFlat ? colors.font(size: 10, mono: true) : .system(size: 10, weight: .medium, design: theme.monospaced ? .monospaced : .default))
+        .font(colors.font(size: 10, mono: true))
         .padding(.horizontal, 6).padding(.vertical, 2)
-        .background((tint ?? colors.secondary).opacity(theme.isFlat ? 0.12 : 0.14), in: RoundedRectangle(cornerRadius: min(5, theme.cornerRadius)))
+        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(tint?.opacity(0.4) ?? colors.border, lineWidth: 1))
         .foregroundStyle(tint ?? colors.secondary)
     }
 }
@@ -68,29 +68,18 @@ struct RelativeText: View {
 struct SparklineView: View {
     var values: [Double]
     var color: Color
+    /// Ignored: sparklines are a 1pt line with no area fill.
     var fill = true
-    @Environment(\.hudTheme) private var theme
 
     var body: some View {
         GeometryReader { geo in
             let pts = points(in: geo.size)
-            ZStack {
-                if fill, !theme.isFlat, pts.count > 1 {
-                    Path { p in
-                        p.move(to: CGPoint(x: pts[0].x, y: geo.size.height))
-                        pts.forEach { p.addLine(to: $0) }
-                        p.addLine(to: CGPoint(x: pts.last!.x, y: geo.size.height))
-                        p.closeSubpath()
-                    }
-                    .fill(LinearGradient(colors: [color.opacity(0.35), color.opacity(0)], startPoint: .top, endPoint: .bottom))
-                }
-                Path { p in
-                    guard let first = pts.first else { return }
-                    p.move(to: first)
-                    pts.dropFirst().forEach { p.addLine(to: $0) }
-                }
-                .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            Path { p in
+                guard let first = pts.first else { return }
+                p.move(to: first)
+                pts.dropFirst().forEach { p.addLine(to: $0) }
             }
+            .stroke(color, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
         }
     }
 
@@ -112,23 +101,26 @@ struct MetricTile: View {
 
     var body: some View {
         let colors = ThemeColors(theme: theme)
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: systemImage)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
                 .hudLabel(colors)
-                .foregroundStyle(colors.secondary)
+                .foregroundStyle(colors.tertiary)
+                .lineLimit(1)
             Text(value)
-                .font(theme.isFlat ? colors.font(size: 30, weight: .light) : .system(size: 26, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+                .font(colors.font(size: 30, weight: .light))
+                .tracking(-0.9)
+                .monospacedDigit()
                 .foregroundStyle(tint)
-                .hudGlow(tint, enabled: theme.glow)
                 .contentTransition(.numericText())
             if let footnote {
-                Text(footnote).font(colors.font(.caption2)).foregroundStyle(colors.secondary).lineLimit(1)
+                Text(footnote).font(colors.font(size: 11)).foregroundStyle(colors.secondary).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(colors.panel, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(theme.isFlat ? colors.border : tint.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).strokeBorder(colors.border, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -152,8 +144,8 @@ struct StateMixBar: View {
                 }
             }
         }
-        .frame(height: 4)
-        .clipShape(Capsule())
+        .frame(height: 2)
+        .clipShape(RoundedRectangle(cornerRadius: 1))
     }
 }
 
@@ -163,18 +155,12 @@ struct ToastView: View {
     @Environment(\.hudTheme) private var theme
     var body: some View {
         let colors = ThemeColors(theme: theme)
-        Label(toast.text, systemImage: toast.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-            .font(colors.font(.caption, weight: .semibold))
+        Label(toast.text, systemImage: toast.isError ? "exclamationmark.triangle" : "checkmark")
+            .font(colors.font(size: 11))
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background {
-                if theme.isFlat {
-                    RoundedRectangle(cornerRadius: theme.cornerRadius).fill(colors.panel)
-                        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius).stroke(colors.border, lineWidth: 1))
-                } else {
-                    Capsule().fill(.ultraThinMaterial)
-                }
-            }
-            .foregroundStyle(toast.isError ? colors.danger : colors.state(.running))
+            .background(colors.panel, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.border, lineWidth: 1))
+            .foregroundStyle(toast.isError ? colors.danger : colors.text)
             .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
@@ -189,8 +175,8 @@ struct ConnectionBadge: View {
         let colors = ThemeColors(theme: theme)
         let (color, icon): (Color, String) = {
             switch state {
-            case .live: return (colors.state(.running), "dot.radiowaves.left.and.right")
-            case .demo: return (colors.accent, "theatermasks.fill")
+            case .live: return (colors.secondary, "dot.radiowaves.left.and.right")
+            case .demo: return (colors.secondary, "theatermasks")
             case .connecting: return (colors.secondary, "antenna.radiowaves.left.and.right")
             case .degraded: return (colors.state(.needsInput), "exclamationmark.triangle")
             case .offline, .unauthorized, .noKey: return (colors.danger, "wifi.slash")
@@ -206,7 +192,7 @@ struct ConnectionBadge: View {
                 Text(state.badgeText(lastUpdated: lastUpdated))
             }
         }
-        .font(colors.font(.caption2, weight: .medium))
+        .font(colors.font(size: 10, mono: true))
         .foregroundStyle(color)
         .lineLimit(1)
         .help(state.label)

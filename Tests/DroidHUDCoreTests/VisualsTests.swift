@@ -7,11 +7,12 @@ final class VisualsTests: XCTestCase {
     func testThemeIdsAreUniqueAndResolvable() {
         let ids = HUDTheme.all.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
-        XCTAssertEqual(HUDTheme.all.count, 13)
+        XCTAssertEqual(ids, ["factory", "factory-light", "contrast", "contrast-light"])
         XCTAssertEqual(HUDTheme.all.first, HUDTheme.defaultTheme)
         for t in HUDTheme.all { XCTAssertEqual(HUDTheme.named(t.id), t) }
-        for id in ["crt", "tron", "glass", "contrast", "contrast-light", "daylight"] {
-            XCTAssertEqual(HUDTheme.named(id).id, id)
+        for (old, new) in HUDTheme.retiredThemeIds {
+            XCTAssertEqual(HUDTheme.named(old).id, new)
+            XCTAssertEqual(HUDTheme.named(old).prefersDark, !["paper", "daylight"].contains(old), old)
         }
     }
 
@@ -48,22 +49,21 @@ final class VisualsTests: XCTestCase {
     }
 
     func testThemeStylesAndFamilies() {
-        XCTAssertEqual(HUDTheme.crt.style.backdrop, .crt)
-        XCTAssertEqual(HUDTheme.tron.style.backdrop, .grid)
-        XCTAssertEqual(HUDTheme.glass.style.backdrop, .glass)
         XCTAssertEqual(HUDTheme.highContrast.style.ring, .plain)
-        XCTAssertEqual(HUDTheme.highContrast.style.glowStrength, 0)
+        XCTAssertEqual(HUDTheme.highContrast.style.family, .accessible)
         for t in [HUDTheme.factory, .factoryLight] {
             XCTAssertEqual(t.style.family, .factory)
             XCTAssertEqual(t.style.soundPack, .factory)
-            XCTAssertEqual(t.style.backdrop, .solid, "flat themes draw no glass or effects")
+            XCTAssertEqual(t.style.ring, .arc)
+        }
+        for t in HUDTheme.all {
+            XCTAssertTrue(t.isFlat && !t.glow && !t.scanlines, "\(t.id) is flat")
+            XCTAssertLessThanOrEqual(t.cornerRadius, 8, "\(t.id) keeps a small radius")
+            XCTAssertNotNil(t.border, "\(t.id) draws hairlines")
         }
         XCTAssertEqual(HUDTheme.byFamily.first?.family, .factory)
         let families = HUDTheme.byFamily
         XCTAssertEqual(families.flatMap(\.themes).count, HUDTheme.all.count)
-        for group in families where group.family == .light {
-            XCTAssertTrue(group.themes.allSatisfy { !$0.prefersDark })
-        }
         // Mockup builder parses these declarations with a regex; keep each one on the `static let x = HUDTheme(` form.
         XCTAssertTrue(HUDTheme.all.allSatisfy { !$0.name.isEmpty })
     }
@@ -78,25 +78,14 @@ final class VisualsTests: XCTestCase {
     }
 
     func testStatusMotionPerState() {
-        XCTAssertTrue(MotionSpec.status(.needsInput, level: .full).ripple)
-        XCTAssertTrue(MotionSpec.status(.running, level: .full).spin)
-        XCTAssertFalse(MotionSpec.status(.idle, level: .full).isAnimated)
-        // Needs-you pulses faster than running spins: urgency reads first.
-        XCTAssertLessThan(MotionSpec.status(.needsInput, level: .full).period, MotionSpec.status(.running, level: .full).period)
-        XCTAssertGreaterThan(MotionSpec.status(.needsInput, level: .subtle).period, MotionSpec.status(.needsInput, level: .full).period)
-    }
-
-    func testArcSweepRippleAndBreathStayInRange() {
-        for i in 0..<200 {
-            let t = Double(i) * 0.037
-            let a = MotionSpec.arcSweep(at: t, period: 1.4)
-            XCTAssert((0..<360).contains(a.rotation))
-            XCTAssert(a.end >= 0.12 - 1e-9 && a.end <= 0.70 + 1e-9)
-            let r = MotionSpec.ripple(at: t, period: 0.95, maxScale: 2.6)
-            XCTAssert(r.scale >= 1 && r.scale <= 2.6 + 1e-9)
-            XCTAssert(r.opacity >= 0 && r.opacity <= 0.75 + 1e-9)
-            let b = MotionSpec.breath(at: t, period: 3.2)
-            XCTAssert(b >= 0.55 - 1e-9 && b <= 1 + 1e-9)
+        // Only working droids move, with a slow steady spin; nothing pulses, ripples or breathes.
+        let running = MotionSpec.status(.running, level: .full)
+        XCTAssertTrue(running.spin)
+        XCTAssertFalse(running.ripple || running.breathe)
+        XCTAssertEqual(running.period, 2.8)
+        XCTAssertGreaterThan(MotionSpec.status(.running, level: .subtle).period, running.period)
+        for s in DroidState.allCases where s != .running {
+            XCTAssertFalse(MotionSpec.status(s, level: .full).isAnimated, "\(s)")
         }
     }
 
@@ -155,17 +144,19 @@ final class VisualsTests: XCTestCase {
         XCTAssertEqual(MenuBarIcon.state(connection: .live, needs: 0, running: 0, snoozed: false, celebrating: false), .idle)
     }
 
-    func testMenuBarFramesAnimateOnlyWithMotion() {
-        let a = MenuBarIcon.frame(.working(2), time: 0.1, motion: .full)
-        let b = MenuBarIcon.frame(.working(2), time: 0.5, motion: .full)
-        XCTAssertNotEqual(a.orbitAngle, b.orbitAngle)
-        let s1 = MenuBarIcon.frame(.working(2), time: 0.1, motion: .off)
-        let s2 = MenuBarIcon.frame(.working(2), time: 0.5, motion: .off)
-        XCTAssertEqual(s1, s2)
-        XCTAssertNotNil(s1.orbitAngle, "still distinguishable from idle")
-        XCTAssertTrue(MenuBarIcon.frame(.needsYou(1), time: 0, motion: .off).tinted)
-        XCTAssertGreaterThan(MenuBarIcon.frame(.needsYou(1), time: 0, motion: .off).haloOpacity, 0)
-        XCTAssertEqual(MenuBarIcon.frame(.idle, time: 3, motion: .full).orbitAngle, nil)
+    func testMenuBarFramesAreStillAndDistinct() {
+        let states: [MenuBarIconState] = [.idle, .working(2), .needsYou(1), .offline, .signedOut, .snoozed, .celebrating]
+        for s in states {
+            XCTAssertFalse(s.isAnimated, "\(s)")
+            XCTAssertEqual(MenuBarIcon.frame(s, time: 0.1, motion: .full), MenuBarIcon.frame(s, time: 0.9, motion: .off), "\(s)")
+            XCTAssertEqual(MenuBarIcon.frame(s, time: 0, motion: .full).sparkle, 0)
+        }
+        let idle = MenuBarIcon.frame(.idle, time: 0, motion: .full)
+        XCTAssertNotNil(MenuBarIcon.frame(.working(2), time: 0, motion: .full).orbitAngle, "working differs from idle")
+        XCTAssertTrue(MenuBarIcon.frame(.needsYou(1), time: 0, motion: .full).tinted)
+        XCTAssertGreaterThan(MenuBarIcon.frame(.needsYou(1), time: 0, motion: .full).haloOpacity, 0, "steady ring")
+        XCTAssertEqual(MenuBarIcon.frame(.working(1), time: 0, motion: .full).halo, 0)
+        XCTAssertEqual(idle.orbitAngle, nil)
         XCTAssertTrue(MenuBarIcon.frame(.snoozed, time: 0, motion: .full).showsZ)
         XCTAssertTrue(MenuBarIconState.needsYou(1).accessibilityLabel.contains("1 droid needs you"))
     }
@@ -266,17 +257,17 @@ final class VisualsTests: XCTestCase {
 
     func testVisualSettingsResolution() {
         var v = VisualSettings()
-        XCTAssertEqual(v.effectiveSoundPack(for: .phosphor), .arcade)
-        XCTAssertEqual(v.effectiveSoundPack(for: .tron), .grid)
-        v.soundPack = .glass
-        XCTAssertEqual(v.effectiveSoundPack(for: .tron), .glass)
-        XCTAssertEqual(v.resolve(.paper, systemIncreaseContrast: false), .paper)
-        XCTAssertEqual(v.resolve(.paper, systemIncreaseContrast: true).contrastIssues(.increased), [])
+        XCTAssertEqual(v.effectiveSoundPack(for: .factory), .factory)
+        XCTAssertEqual(v.effectiveSoundPack(for: .highContrast), .glass)
+        v.soundPack = .arcade
+        XCTAssertEqual(v.effectiveSoundPack(for: .factory), .arcade)
+        XCTAssertEqual(v.resolve(.factoryLight, systemIncreaseContrast: false), .factoryLight)
+        XCTAssertEqual(v.resolve(.factoryLight, systemIncreaseContrast: true).contrastIssues(.increased), [])
         v.contrast = .standard
-        XCTAssertEqual(v.resolve(.paper, systemIncreaseContrast: true), .paper)
+        XCTAssertEqual(v.resolve(.factoryLight, systemIncreaseContrast: true), .factoryLight)
         XCTAssertTrue(v.wantsShapes(systemDifferentiateWithoutColor: false, theme: .highContrast))
-        XCTAssertFalse(v.wantsShapes(systemDifferentiateWithoutColor: false, theme: .midnight))
-        XCTAssertTrue(v.wantsShapes(systemDifferentiateWithoutColor: true, theme: .midnight))
+        XCTAssertFalse(v.wantsShapes(systemDifferentiateWithoutColor: false, theme: .factory))
+        XCTAssertTrue(v.wantsShapes(systemDifferentiateWithoutColor: true, theme: .factory))
         XCTAssertEqual(v.effectiveMotion(systemReduceMotion: true), .off)
     }
 }
