@@ -132,8 +132,10 @@ public enum OverworldLayout {
     }
 
     /// A region's road. Walkers within `minGap` of road length of the first walker of a spot share it: up to
-    /// `maxStack` of them stack in lanes (needs-you lowest), more become one party.
-    public static func road(_ region: Region, now: Date, roadLength: CGFloat, minGap: CGFloat) -> Road {
+    /// `stack` of them (at most `maxStack`, fewer when the band is short) stack in lanes, needs-you lowest;
+    /// more become one party.
+    public static func road(_ region: Region, now: Date, roadLength: CGFloat, minGap: CGFloat, stack: Int = maxStack) -> Road {
+        let stack = min(maxStack, max(1, stack))
         var out = Road()
         out.idle = region.count(.idle)
         out.done = region.count(.done)
@@ -147,14 +149,16 @@ public enum OverworldLayout {
         walkers.sort { a, b in a.1 != b.1 ? a.1 < b.1 : a.0.id < b.0.id }
         var spots: [[(ModeDroid, Double)]] = []
         for w in walkers {
-            if let first = spots.last?.first, CGFloat(w.1 - first.1) * roadLength < minGap {
+            // A party's glyph and count are about three figures wide, so it takes in walkers that close.
+            let reach = (spots.last?.count ?? 0) >= stack ? minGap * 3 : minGap
+            if let first = spots.last?.first, CGFloat(w.1 - first.1) * roadLength < reach {
                 spots[spots.count - 1].append(w)
             } else {
                 spots.append([w])
             }
         }
         for spot in spots {
-            if spot.count > maxStack {
+            if spot.count > stack {
                 let mid = spot.map(\.1).reduce(0, +) / Double(spot.count)
                 out.parties.append(Party(ids: spot.map(\.0.id), along: mid, needsYou: spot.contains { $0.0.status == .waiting }))
             } else {
@@ -180,18 +184,6 @@ public enum OverworldLayout {
 
     /// Keep height in steps: one per five finished droids, one to three. Zero draws no keep.
     public static func keepSteps(done: Int) -> Int { done <= 0 ? 0 : min(3, 1 + (done - 1) / 5) }
-
-    // MARK: Titles
-
-    /// `title` without a "Prefix: " that at least one other title in `peers` shares, so
-    /// "Mac views: Radar, RTS" reads "Radar, RTS" inside a region full of "Mac views: …".
-    public static func shortTitle(_ title: String, among peers: [String]) -> String {
-        guard let r = title.range(of: ": ") else { return title }
-        let prefix = title[..<r.upperBound]
-        let rest = title[r.upperBound...].trimmingCharacters(in: .whitespaces)
-        guard !rest.isEmpty, peers.filter({ $0.hasPrefix(prefix) }).count >= 2 else { return title }
-        return rest
-    }
 
     // MARK: Hit testing
 

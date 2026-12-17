@@ -153,7 +153,8 @@ private struct OverworldBand: View {
             let roadY = h - 6
             let road = m.roadX(width: w)
             let length = road.end - road.start
-            let plan = OW.road(region, now: ctx.now, roadLength: length, minGap: m.figureGap)
+            let lanesFit = Int((roadY - roadTop - 2) / m.laneH)
+            let plan = OW.road(region, now: ctx.now, roadLength: length, minGap: m.figureGap, stack: lanesFit)
             let x = { (a: Double) in road.start + CGFloat(a) * length }
             let foot = roadY - 1
             let figureAt = { (f: OW.Figure) in CGPoint(x: x(f.along), y: foot - 5 * m.k - CGFloat(f.lane) * m.laneH) }
@@ -172,6 +173,9 @@ private struct OverworldBand: View {
                 }
                 ForEach(plan.figures.filter { $0.status == .waiting }, id: \.id) { f in
                     OverworldSignpost(k: m.k).position(x: x(f.along) - 6 * m.k, y: foot - 8 * m.k)
+                }
+                ForEach(plan.parties.filter(\.needsYou), id: \.ids) { p in
+                    OverworldSignpost(k: m.k).position(x: x(p.along) - 6 * m.k, y: foot - 8 * m.k)
                 }
                 ForEach(plan.figures, id: \.id) { f in
                     OverworldFigure(status: f.status, k: m.k, hovered: f.id == hovered)
@@ -235,7 +239,6 @@ private struct OverworldBand: View {
     }
 
     @ViewBuilder private func caption(_ plan: OW.Road) -> some View {
-        let peers = region.droids.map(\.title)
         if let key = hovered, let ids = plan.parties.first(where: { "party:" + $0.ids[0] == key })?.ids {
             let members = ids.compactMap(droid)
             let need = members.filter { $0.status == .waiting }.count
@@ -248,9 +251,8 @@ private struct OverworldBand: View {
         } else if let d = hovered.flatMap(droid) ?? OW.focus(region) {
             let colour: Color = d.status == .waiting ? pal.accent : d.status == .error ? pal.status(.error) : pal.faint
             HStack(spacing: DS.space(2)) {
-                Text(OW.shortTitle(d.title, among: peers)).font(pal.sans(13))
-                    .foregroundStyle(d.id == hovered || d.status == .waiting || d.status == .error ? pal.text : pal.text2)
-                    .lineLimit(1).truncationMode(.middle)
+                DroidTitle(d, ctx: ctx, size: 13, weight: .regular,
+                           color: d.id == hovered || d.status == .waiting || d.status == .error ? pal.text : pal.text2)
                 Spacer(minLength: 0)
                 Text(stateLine(d)).font(pal.mono(10)).foregroundStyle(colour).fixedSize()
             }

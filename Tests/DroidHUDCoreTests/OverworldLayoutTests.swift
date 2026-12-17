@@ -66,6 +66,14 @@ final class OverworldLayoutTests: XCTestCase {
         XCTAssertEqual(three.lanesUsed, 3)
         let spread = L.road(L.regions([d("a", .working, ago: 120), d("b", .working, ago: 50_000)])[0], now: now, roadLength: 200, minGap: 9)
         XCTAssertEqual(spread.figures.map(\.lane), [0, 0])
+        let short = L.road(L.regions((0..<2).map { d("s\($0)", .working, ago: 7_200) })[0], now: now, roadLength: 200, minGap: 9, stack: 1)
+        XCTAssertEqual(short.parties.map(\.count), [2], "a band with room for one lane makes a party of two")
+        XCTAssertEqual(short.lanesUsed, 1)
+        // A walker just past a party (inside its glyph and count) joins it rather than standing under the count.
+        let near = (0..<4).map { d("p\($0)", .working, ago: 7_200) } + [d("n", .working, ago: 8_400)]
+        let joined = L.road(L.regions(near)[0], now: now, roadLength: 200, minGap: 9)
+        XCTAssertEqual(joined.parties.map(\.count), [5])
+        XCTAssertTrue(joined.figures.isEmpty)
     }
 
     func testKeepGrowsAStepPerFiveFinished() {
@@ -95,14 +103,6 @@ final class OverworldLayoutTests: XCTestCase {
         XCTAssertEqual(focus([d("a", .working, last: 5), d("c", .error)]), "c")
         XCTAssertEqual(focus([d("a", .working, last: 500), d("b", .working, last: 5), d("i", .idle, last: 1)]), "b")
         XCTAssertEqual(focus([d("i", .idle, last: 50), d("x", .done, last: 10)]), "x")
-    }
-
-    func testShortTitleDropsOnlyASharedPrefix() {
-        let peers = ["Mac views: Radar, RTS", "Mac views: Subway", "Fix login"]
-        XCTAssertEqual(L.shortTitle("Mac views: Radar, RTS", among: peers), "Radar, RTS")
-        XCTAssertEqual(L.shortTitle("Fix login", among: peers), "Fix login")
-        XCTAssertEqual(L.shortTitle("Solo: thing", among: ["Solo: thing", "Other"]), "Solo: thing", "a prefix nobody else shares stays")
-        XCTAssertEqual(L.shortTitle("Mac views: ", among: peers + ["Mac views: "]), "Mac views: ", "never strips to nothing")
     }
 
     func testHitTest() {
