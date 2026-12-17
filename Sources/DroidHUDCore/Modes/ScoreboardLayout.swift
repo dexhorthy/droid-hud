@@ -1,23 +1,19 @@
 import Foundation
 
-/// Pure maths for the Scoreboard HUD mode: teams, jersey numbers, the game clock,
-/// play-by-play and a 5x7 dot-matrix face for the board's numbers.
-///
-/// Home is everyone working. Away is everyone who needs you (waiting) or has failed (error).
-/// Idle and done droids sit on the bench.
+/// Pure maths for the Scoreboard HUD mode: workstreams are teams, droids are players,
+/// a team scores one point per finished droid, and the game clock runs from the first kickoff.
 public enum ScoreboardStatus: String, CaseIterable, Sendable {
     // Raw values match the app's `ModeStatus`, so the view maps with `init(rawValue:)`.
     case working, waiting, idle, error, done
-}
 
-public enum ScoreboardTeam: String, CaseIterable, Sendable {
-    case home, away, bench
-
-    public init(_ status: ScoreboardStatus) {
-        switch status {
-        case .working: self = .home
-        case .waiting, .error: self = .away
-        case .idle, .done: self = .bench
+    /// Roster order inside a team: needs you, then fouls, then the field, the bench and finals.
+    public var rosterRank: Int {
+        switch self {
+        case .waiting: return 0
+        case .error: return 1
+        case .working: return 2
+        case .idle: return 3
+        case .done: return 4
         }
     }
 }
@@ -26,15 +22,16 @@ public struct ScoreboardPlayer: Equatable, Sendable {
     public let id: String
     public let title: String
     public let status: ScoreboardStatus
+    /// Workstream name; nil puts the droid with the free agents.
+    public let team: String?
     public let startedAt: Date?
     public let lastActivity: Date?
     public let progress: Double?
-    public let tokens: Int?
 
-    public init(id: String, title: String, status: ScoreboardStatus, startedAt: Date? = nil,
-                lastActivity: Date? = nil, progress: Double? = nil, tokens: Int? = nil) {
-        self.id = id; self.title = title; self.status = status; self.startedAt = startedAt
-        self.lastActivity = lastActivity; self.progress = progress; self.tokens = tokens
+    public init(id: String, title: String, status: ScoreboardStatus, team: String? = nil, startedAt: Date? = nil,
+                lastActivity: Date? = nil, progress: Double? = nil) {
+        self.id = id; self.title = title; self.status = status; self.team = team; self.startedAt = startedAt
+        self.lastActivity = lastActivity; self.progress = progress
     }
 }
 
@@ -43,7 +40,6 @@ public struct ScoreboardLine: Equatable, Identifiable, Sendable {
     public let id: String
     public let title: String
     public let status: ScoreboardStatus
-    public let team: ScoreboardTeam
     public let jersey: Int
     /// Clamped to 0...1, nil when unknown.
     public let progress: Double?
@@ -51,11 +47,10 @@ public struct ScoreboardLine: Equatable, Identifiable, Sendable {
     public let idleFor: TimeInterval?
     /// Seconds on the field since `startedAt`, nil when unknown.
     public let onField: TimeInterval?
-    public let tokens: Int?
 
     public var jerseyText: String { ScoreboardLayout.jerseyText(jersey) }
 
-    /// The right-hand stat: progress for the home side, time spent waiting for the away side.
+    /// The right-hand stat: progress while working, time waiting otherwise, FINAL when done.
     public var statText: String {
         switch status {
         case .working:
@@ -67,6 +62,26 @@ public struct ScoreboardLine: Equatable, Identifiable, Sendable {
             return "FINAL"
         }
     }
+}
+
+/// A workstream on the board.
+public struct ScoreboardTeam: Equatable, Identifiable, Sendable {
+    /// The workstream name, or `ScoreboardLayout.freeAgentsID`.
+    public let id: String
+    public let name: String
+    /// Three-letter code, unique on the board.
+    public let abbr: String
+    public let isFreeAgents: Bool
+    /// Roster order: waiting, error, working (furthest along first), idle, done.
+    public let players: [ScoreboardLine]
+
+    /// One point per finished droid.
+    public var score: Int { count(.done) }
+    public var onField: Int { count(.working) }
+    public var timeouts: Int { count(.waiting) }
+    public var fouls: Int { count(.error) }
+    public var bench: Int { count(.idle) }
+    public func count(_ s: ScoreboardStatus) -> Int { players.filter { $0.status == s }.count }
 }
 
 public struct ScoreboardClock: Equatable, Sendable {
@@ -89,7 +104,7 @@ public struct ScoreboardPlay: Equatable, Identifiable, Sendable {
     public let jersey: Int
     public let title: String
     public let status: ScoreboardStatus
-    public let team: ScoreboardTeam
+    public let teamAbbr: String
     /// Sports verb for the status ("DRIVES", "TIMEOUT", "FOUL", "SCORES", "BENCHED").
     public let call: String
     /// Plain meaning ("62%", "NEEDS YOU", "ERROR", "DONE", "IDLE").
@@ -97,42 +112,34 @@ public struct ScoreboardPlay: Equatable, Identifiable, Sendable {
 }
 
 public struct ScoreboardBoard: Equatable, Sendable {
-    public let home: [ScoreboardLine]
-    public let away: [ScoreboardLine]
-    public let bench: [ScoreboardLine]
+    /// Standings: highest score first, free agents last.
+    public let teams: [ScoreboardTeam]
     public let clock: ScoreboardClock?
     /// Newest first.
     public let plays: [ScoreboardPlay]
 
-    public var homeScore: Int { home.count }
-    public var awayScore: Int { away.count }
-    public var waitingCount: Int { away.filter { $0.status == .waiting }.count }
-    public var errorCount: Int { away.filter { $0.status == .error }.count }
-    public var finals: Int { bench.filter { $0.status == .done }.count }
-    public var idleCount: Int { bench.filter { $0.status == .idle }.count }
-    public var isEmpty: Bool { home.isEmpty && away.isEmpty && bench.isEmpty }
+    public var isEmpty: Bool { teams.allSatisfy { $0.players.isEmpty } }
+    public var players: Int { teams.reduce(0) { $0 + $1.players.count } }
+    public var totalScore: Int { teams.reduce(0) { $0 + $1.score } }
+    public var onField: Int { teams.reduce(0) { $0 + $1.onField } }
+    public var timeouts: Int { teams.reduce(0) { $0 + $1.timeouts } }
+    public var fouls: Int { teams.reduce(0) { $0 + $1.fouls } }
 
-    /// The ball goes to whoever acts next: away when a droid needs you, home while droids work.
-    public var possession: ScoreboardTeam? {
-        if waitingCount > 0 { return .away }
-        if !home.isEmpty { return .home }
-        if !away.isEmpty { return .away }
+    /// The leading team, nil when nobody has scored or the top score is tied.
+    public var leader: ScoreboardTeam? {
+        let real = teams.filter { !$0.isFreeAgents }
+        guard let top = real.first, top.score > 0 else { return nil }
+        if real.count > 1 && real[1].score == top.score { return nil }
+        return top
+    }
+
+    public func line(id: String) -> ScoreboardLine? {
+        for t in teams { if let l = t.players.first(where: { $0.id == id }) { return l } }
         return nil
     }
 
-    /// Mean known progress across the home side, nil when none is known.
-    public var homeProgress: Double? {
-        let ps = home.compactMap(\.progress)
-        return ps.isEmpty ? nil : ps.reduce(0, +) / Double(ps.count)
-    }
-
-    public var totalTokens: Int { (home + away + bench).compactMap(\.tokens).reduce(0, +) }
-
-    /// The droid that has been waiting on you longest, if any.
-    public var longestWait: ScoreboardLine? { away.first { $0.status == .waiting } }
-
-    public func line(id: String) -> ScoreboardLine? {
-        home.first { $0.id == id } ?? away.first { $0.id == id } ?? bench.first { $0.id == id }
+    public func team(of playerID: String) -> ScoreboardTeam? {
+        teams.first { t in t.players.contains { $0.id == playerID } }
     }
 }
 
@@ -143,51 +150,100 @@ public enum ScoreboardLayout {
     public static let tickerDwell: TimeInterval = 6
     /// How many recent plays the ticker cycles through.
     public static let tickerDepth = 5
+    public static let freeAgentsID = "\u{0}free-agents"
+    public static let freeAgentsName = "Free agents"
+    public static let freeAgentsAbbr = "F/A"
 
     // MARK: Board
 
     public static func board(_ players: [ScoreboardPlayer], now: Date, playLimit: Int = 24) -> ScoreboardBoard {
         let jerseys = jerseys(for: players.map(\.id))
-        var home: [ScoreboardLine] = [], away: [ScoreboardLine] = [], bench: [ScoreboardLine] = []
+        var order: [String] = []
+        var groups: [String: [ScoreboardLine]] = [:]
         for p in players {
-            let line = ScoreboardLine(
-                id: p.id, title: p.title, status: p.status, team: ScoreboardTeam(p.status),
-                jersey: jerseys[p.id] ?? 0,
-                progress: p.progress.map { min(max($0, 0), 1) },
-                idleFor: (p.lastActivity ?? p.startedAt).map { max(0, now.timeIntervalSince($0)) },
-                onField: p.startedAt.map { max(0, now.timeIntervalSince($0)) },
-                tokens: p.tokens)
-            switch line.team {
-            case .home: home.append(line)
-            case .away: away.append(line)
-            case .bench: bench.append(line)
-            }
+            let key = teamKey(p.team)
+            if groups[key] == nil { order.append(key); groups[key] = [] }
+            groups[key]?.append(line(p, jersey: jerseys[p.id] ?? 0, now: now))
         }
-        home.sort { a, b in
-            switch (a.progress, b.progress) {
-            case let (x?, y?) where x != y: return x > y
-            case (.some, nil): return true
-            case (nil, .some): return false
-            default: break
+        let names = order.filter { $0 != freeAgentsID }
+        let codes = abbreviations(for: names)
+        var teams: [ScoreboardTeam] = order.map { key in
+            let free = key == freeAgentsID
+            return ScoreboardTeam(id: key, name: free ? freeAgentsName : key,
+                                  abbr: free ? freeAgentsAbbr : (codes[key] ?? "TBD"),
+                                  isFreeAgents: free, players: sortRoster(groups[key] ?? []))
+        }
+        teams.sort(by: standingsOrder)
+        var abbrByPlayer: [String: String] = [:]
+        for t in teams { for l in t.players { abbrByPlayer[l.id] = t.abbr } }
+        return ScoreboardBoard(teams: teams, clock: clock(players, now: now),
+                               plays: plays(players, jerseys: jerseys, teams: abbrByPlayer, limit: playLimit))
+    }
+
+    static func teamKey(_ team: String?) -> String {
+        guard let t = team?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return freeAgentsID }
+        return t
+    }
+
+    static func line(_ p: ScoreboardPlayer, jersey: Int, now: Date) -> ScoreboardLine {
+        ScoreboardLine(id: p.id, title: p.title, status: p.status, jersey: jersey,
+                       progress: p.progress.map { min(max($0, 0), 1) },
+                       idleFor: (p.lastActivity ?? p.startedAt).map { max(0, now.timeIntervalSince($0)) },
+                       onField: p.startedAt.map { max(0, now.timeIntervalSince($0)) })
+    }
+
+    public static func sortRoster(_ lines: [ScoreboardLine]) -> [ScoreboardLine] {
+        lines.sorted { a, b in
+            if a.status != b.status { return a.status.rosterRank < b.status.rosterRank }
+            if a.status == .working, (a.progress ?? -1) != (b.progress ?? -1) {
+                return (a.progress ?? -1) > (b.progress ?? -1)
             }
-            if (a.onField ?? -1) != (b.onField ?? -1) { return (a.onField ?? -1) > (b.onField ?? -1) }
+            if a.status == .waiting || a.status == .error, (a.idleFor ?? -1) != (b.idleFor ?? -1) {
+                return (a.idleFor ?? -1) > (b.idleFor ?? -1)
+            }
             return a.id < b.id
         }
-        away.sort { a, b in
-            if a.status != b.status { return a.status == .waiting }
-            if (a.idleFor ?? -1) != (b.idleFor ?? -1) { return (a.idleFor ?? -1) > (b.idleFor ?? -1) }
-            return a.id < b.id
+    }
+
+    /// Highest score first, then the bigger roster, then name; free agents always last.
+    public static func standingsOrder(_ a: ScoreboardTeam, _ b: ScoreboardTeam) -> Bool {
+        if a.isFreeAgents != b.isFreeAgents { return b.isFreeAgents }
+        if a.score != b.score { return a.score > b.score }
+        if a.players.count != b.players.count { return a.players.count > b.players.count }
+        return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+    }
+
+    // MARK: Team codes
+
+    /// A three-letter code: initials of a multi-word name topped up from its last word,
+    /// or the first three letters of a single word. "droid-hud" is "DHU", "billing" is "BIL".
+    public static func abbreviation(_ name: String) -> String {
+        let words = name.uppercased()
+            .split { !($0.isLetter || $0.isNumber) }
+            .map(String.init)
+        guard let first = words.first else { return "TBD" }
+        if words.count == 1 { return String(first.prefix(3)).padding(toLength: 3, withPad: "-", startingAt: 0) }
+        var code = String(words.prefix(3).compactMap(\.first))
+        if code.count < 3, let last = words.last {
+            code += last.dropFirst().prefix(3 - code.count)
         }
-        bench.sort { a, b in
-            if a.status != b.status { return a.status == .done }
-            if (a.idleFor ?? .infinity) != (b.idleFor ?? .infinity) {
-                return (a.idleFor ?? .infinity) < (b.idleFor ?? .infinity)
+        return code.count < 3 ? code.padding(toLength: 3, withPad: "-", startingAt: 0) : code
+    }
+
+    /// Unique codes for every name. A clash keeps two letters and adds a digit, in name order.
+    public static func abbreviations(for names: [String]) -> [String: String] {
+        var out: [String: String] = [:]
+        var taken: Set<String> = [freeAgentsAbbr]
+        for name in Set(names).sorted() {
+            var code = abbreviation(name)
+            var n = 2
+            while taken.contains(code) && n < 100 {
+                code = String(abbreviation(name).prefix(n < 10 ? 2 : 1)) + "\(n)"
+                n += 1
             }
-            return a.id < b.id
+            taken.insert(code); out[name] = code
         }
-        return ScoreboardBoard(home: home, away: away, bench: bench,
-                               clock: clock(players, now: now),
-                               plays: plays(players, jerseys: jerseys, limit: playLimit))
+        return out
     }
 
     // MARK: Jerseys
@@ -215,9 +271,9 @@ public enum ScoreboardLayout {
 
     // MARK: Clock
 
-    /// The game starts when the earliest active droid took the field (falling back to any droid).
+    /// The game starts when the earliest unfinished droid took the field (falling back to any droid).
     public static func clock(_ players: [ScoreboardPlayer], now: Date) -> ScoreboardClock? {
-        let active = players.filter { ScoreboardTeam($0.status) != .bench }.compactMap(\.startedAt)
+        let active = players.filter { $0.status != .done && $0.status != .idle }.compactMap(\.startedAt)
         guard let start = (active.isEmpty ? players.compactMap(\.startedAt) : active).min() else { return nil }
         return clock(elapsed: now.timeIntervalSince(start))
     }
@@ -271,13 +327,14 @@ public enum ScoreboardLayout {
     }
 
     /// One play per droid at its latest activity, newest first.
-    public static func plays(_ players: [ScoreboardPlayer], jerseys: [String: Int]? = nil, limit: Int = 24) -> [ScoreboardPlay] {
+    public static func plays(_ players: [ScoreboardPlayer], jerseys: [String: Int]? = nil,
+                             teams: [String: String] = [:], limit: Int = 24) -> [ScoreboardPlay] {
         let js = jerseys ?? self.jerseys(for: players.map(\.id))
         let plays: [ScoreboardPlay] = players.compactMap { p in
             guard let at = p.lastActivity ?? p.startedAt else { return nil }
             let c = call(for: p.status, progress: p.progress)
             return ScoreboardPlay(id: p.id, at: at, jersey: js[p.id] ?? 0, title: p.title, status: p.status,
-                                  team: ScoreboardTeam(p.status), call: c.call, detail: c.detail)
+                                  teamAbbr: teams[p.id] ?? freeAgentsAbbr, call: c.call, detail: c.detail)
         }
         return Array(plays.sorted { $0.at != $1.at ? $0.at > $1.at : $0.id < $1.id }.prefix(max(0, limit)))
     }
@@ -361,24 +418,34 @@ public enum ScoreboardLayout {
 
     // MARK: Strip
 
-    /// What the long, narrow strip has room for.
+    /// What the broadcast score bug has room for.
     public struct StripPlan: Equatable, Sendable {
+        public let teamCells: Int
+        /// Teams that did not fit, shown as "+N".
+        public let hiddenTeams: Int
         public let showTicker: Bool
-        public let showLineup: Bool
-        public let showPeriod: Bool
-        /// How many lineup marks fit before collapsing the rest into "+N".
-        public let lineupCapacity: Int
     }
 
-    public static func stripPlan(width: Double, height: Double, droids: Int) -> StripPlan {
-        // The board block (home, clock, away) needs about 7.5 board heights.
-        let board = height * 7.5
-        let rest = width - board
-        let showTicker = rest >= 240
-        let lineupWidth = rest - 360
-        let mark = 14.0
-        let capacity = lineupWidth >= mark * 4 ? Int(lineupWidth / mark) : 0
-        return StripPlan(showTicker: showTicker, showLineup: capacity > 0 && droids > 0,
-                         showPeriod: width >= 520, lineupCapacity: capacity)
+    public static let stripClockWidth = 128.0
+    public static let stripTeamWidth = 96.0
+    public static let stripTallyWidth = 112.0
+    public static let stripTickerMin = 220.0
+    public static let stripMoreWidth = 40.0
+
+    /// Team cells fill the bug first; the play-by-play gets the rest when it has at least `stripTickerMin`.
+    public static func stripPlan(width: Double, teams: Int) -> StripPlan {
+        let room = max(0, width - stripClockWidth - stripTallyWidth)
+        guard teams > 0 else { return StripPlan(teamCells: 0, hiddenTeams: 0, showTicker: room >= stripTickerMin) }
+        let all = Double(teams) * stripTeamWidth
+        if all + stripTickerMin <= room { return StripPlan(teamCells: teams, hiddenTeams: 0, showTicker: true) }
+        let tickerRoom = room - stripTickerMin - stripMoreWidth
+        let withTicker = Int(max(0, tickerRoom) / stripTeamWidth)
+        if withTicker >= min(teams, 2) {
+            return StripPlan(teamCells: withTicker, hiddenTeams: teams - withTicker, showTicker: true)
+        }
+        if all <= room { return StripPlan(teamCells: teams, hiddenTeams: 0, showTicker: false) }
+        let fit = max(1, Int(max(0, room - stripMoreWidth) / stripTeamWidth))
+        let shown = min(fit, teams)
+        return StripPlan(teamCells: shown, hiddenTeams: teams - shown, showTicker: false)
     }
 }

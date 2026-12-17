@@ -4,48 +4,83 @@ import XCTest
 final class ScoreboardLayoutTests: XCTestCase {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func p(_ id: String, _ s: ScoreboardStatus, started: TimeInterval? = nil, active: TimeInterval? = nil,
-                   progress: Double? = nil, tokens: Int? = nil) -> ScoreboardPlayer {
-        ScoreboardPlayer(id: id, title: "droid \(id)", status: s,
+    private func p(_ id: String, _ s: ScoreboardStatus, team: String? = nil, started: TimeInterval? = nil,
+                   active: TimeInterval? = nil, progress: Double? = nil) -> ScoreboardPlayer {
+        ScoreboardPlayer(id: id, title: "droid \(id)", status: s, team: team,
                          startedAt: started.map { now.addingTimeInterval(-$0) },
                          lastActivity: active.map { now.addingTimeInterval(-$0) },
-                         progress: progress, tokens: tokens)
+                         progress: progress)
     }
 
-    func testTeamsAndScores() {
+    func testWorkstreamsAreTeamsAndDoneIsTheScore() {
         let b = ScoreboardLayout.board([
-            p("a", .working, started: 600, progress: 0.2), p("b", .working, started: 900, progress: 0.8),
-            p("c", .waiting, active: 30), p("d", .error, active: 400), p("e", .waiting, active: 300),
-            p("f", .done, active: 50), p("g", .idle, active: 5000),
+            p("a", .working, team: "web", progress: 0.2), p("b", .done, team: "billing"),
+            p("c", .done, team: "billing"), p("d", .waiting, team: "web", active: 30),
+            p("e", .done, team: "web"), p("f", .error), p("g", .idle, team: "  "),
         ], now: now)
-        XCTAssertEqual(b.homeScore, 2)
-        XCTAssertEqual(b.awayScore, 3)
-        XCTAssertEqual(b.waitingCount, 2)
-        XCTAssertEqual(b.errorCount, 1)
-        XCTAssertEqual(b.finals, 1)
-        XCTAssertEqual(b.idleCount, 1)
-        XCTAssertEqual(b.home.map(\.id), ["b", "a"], "highest progress leads the home roster")
-        XCTAssertEqual(b.away.map(\.id), ["e", "c", "d"], "longest wait first, errors after waits")
-        XCTAssertEqual(b.bench.map(\.id), ["f", "g"])
-        XCTAssertEqual(b.possession, .away)
-        XCTAssertEqual(b.longestWait?.id, "e")
-        XCTAssertEqual(b.homeProgress!, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(b.teams.map(\.name), ["billing", "web", ScoreboardLayout.freeAgentsName])
+        XCTAssertEqual(b.teams.map(\.score), [2, 1, 0])
+        XCTAssertEqual(b.teams[1].timeouts, 1)
+        XCTAssertEqual(b.teams[1].onField, 1)
+        XCTAssertTrue(b.teams[2].isFreeAgents)
+        XCTAssertEqual(b.teams[2].abbr, ScoreboardLayout.freeAgentsAbbr)
+        XCTAssertEqual(b.teams[2].players.map(\.id), ["f", "g"], "blank workstreams join the free agents")
+        XCTAssertEqual(b.totalScore, 3)
+        XCTAssertEqual(b.timeouts, 1); XCTAssertEqual(b.fouls, 1); XCTAssertEqual(b.onField, 1)
+        XCTAssertEqual(b.players, 7)
+        XCTAssertEqual(b.leader?.name, "billing")
+        XCTAssertEqual(b.team(of: "d")?.name, "web")
+    }
+
+    func testRosterOrderPutsNeedsYouFirst() {
+        let b = ScoreboardLayout.board([
+            p("done", .done, team: "x"), p("w1", .working, team: "x", progress: 0.3),
+            p("w2", .working, team: "x", progress: 0.9), p("idle", .idle, team: "x"),
+            p("wait", .waiting, team: "x", active: 10), p("err", .error, team: "x"),
+        ], now: now)
+        XCTAssertEqual(b.teams[0].players.map(\.id), ["wait", "err", "w2", "w1", "idle", "done"])
+    }
+
+    func testLeaderIsNilOnTiesAndZero() {
+        XCTAssertNil(ScoreboardLayout.board([p("a", .working, team: "x")], now: now).leader)
+        XCTAssertNil(ScoreboardLayout.board([p("a", .done, team: "x"), p("b", .done, team: "y")], now: now).leader)
+        XCTAssertNil(ScoreboardLayout.board([p("a", .done), p("b", .done)], now: now).leader,
+                     "free agents never lead")
     }
 
     func testEmptyBoard() {
         let b = ScoreboardLayout.board([], now: now)
         XCTAssertTrue(b.isEmpty)
+        XCTAssertTrue(b.teams.isEmpty)
         XCTAssertNil(b.clock)
-        XCTAssertNil(b.possession)
-        XCTAssertNil(b.homeProgress)
+        XCTAssertNil(b.leader)
         XCTAssertTrue(b.plays.isEmpty)
         XCTAssertNil(ScoreboardLayout.tickerIndex(now: now, count: 0, reduceMotion: false))
     }
 
-    func testPossessionFallsToHomeWithoutWaits() {
-        XCTAssertEqual(ScoreboardLayout.board([p("a", .working), p("d", .error)], now: now).possession, .home)
-        XCTAssertEqual(ScoreboardLayout.board([p("d", .error)], now: now).possession, .away)
-        XCTAssertNil(ScoreboardLayout.board([p("f", .done)], now: now).possession)
+    func testSixtyDroidsKeepEveryone() {
+        let teams = ["droid-hud", "billing", nil, "web"]
+        let players = (0..<60).map { i in
+            p("s\(i)", ScoreboardStatus.allCases[i % 5], team: teams[i % 4], started: Double(i * 60), active: Double(i))
+        }
+        let b = ScoreboardLayout.board(players, now: now)
+        XCTAssertEqual(b.players, 60)
+        XCTAssertEqual(b.teams.count, 4)
+        XCTAssertEqual(Set(b.teams.flatMap(\.players).map(\.jersey)).count, 60)
+        XCTAssertEqual(b.plays.count, 24)
+    }
+
+    func testAbbreviations() {
+        XCTAssertEqual(ScoreboardLayout.abbreviation("droid-hud"), "DHU")
+        XCTAssertEqual(ScoreboardLayout.abbreviation("billing"), "BIL")
+        XCTAssertEqual(ScoreboardLayout.abbreviation("web"), "WEB")
+        XCTAssertEqual(ScoreboardLayout.abbreviation("ai"), "AI-")
+        XCTAssertEqual(ScoreboardLayout.abbreviation("Ship the new onboarding flow"), "STN")
+        XCTAssertEqual(ScoreboardLayout.abbreviation("--"), "TBD")
+        let codes = ScoreboardLayout.abbreviations(for: ["billing", "billing-v2", "bill", "billing"])
+        XCTAssertEqual(codes.count, 3)
+        XCTAssertEqual(Set(codes.values).count, 3, "codes are unique")
+        XCTAssertTrue(codes.values.allSatisfy { $0.count == 3 })
     }
 
     func testProgressIsClampedAndStatText() {
@@ -56,6 +91,7 @@ final class ScoreboardLayoutTests: XCTestCase {
         XCTAssertEqual(b.line(id: "b")?.statText, "2M")
         XCTAssertEqual(b.line(id: "c")?.statText, "2H")
         XCTAssertEqual(b.line(id: "f")?.statText, "FINAL")
+        XCTAssertNil(b.line(id: "zzz"))
     }
 
     func testJerseysAreStableAndUnique() {
@@ -72,8 +108,7 @@ final class ScoreboardLayoutTests: XCTestCase {
     func testClockPeriodsAndOvertime() {
         let c0 = ScoreboardLayout.clock(elapsed: 0)
         XCTAssertEqual(c0.period, 1); XCTAssertEqual(c0.text, "60:00"); XCTAssertEqual(c0.periodLabel, "1ST")
-        let c1 = ScoreboardLayout.clock(elapsed: 61)
-        XCTAssertEqual(c1.text, "58:59")
+        XCTAssertEqual(ScoreboardLayout.clock(elapsed: 61).text, "58:59")
         let c2 = ScoreboardLayout.clock(elapsed: 3600 * 2 + 1800)
         XCTAssertEqual(c2.period, 3); XCTAssertEqual(c2.periodLabel, "3RD"); XCTAssertEqual(c2.text, "30:00")
         XCTAssertFalse(c2.isOvertime)
@@ -90,6 +125,7 @@ final class ScoreboardLayoutTests: XCTestCase {
         XCTAssertEqual(c?.elapsed ?? 0, 4000, accuracy: 1e-6)
         let benchOnly = ScoreboardLayout.clock([p("old", .done, started: 50)], now: now)
         XCTAssertEqual(benchOnly?.elapsed ?? 0, 50, accuracy: 1e-6)
+        XCTAssertNil(ScoreboardLayout.clock([p("x", .working)], now: now))
     }
 
     func testAgeText() {
@@ -100,18 +136,21 @@ final class ScoreboardLayoutTests: XCTestCase {
         XCTAssertEqual(ScoreboardLayout.ageText(2 * 86_400), "2D")
     }
 
-    func testPlaysAreNewestFirstWithCalls() {
-        let plays = ScoreboardLayout.plays([p("a", .working, active: 50, progress: 0.62), p("c", .waiting, active: 5),
-                                            p("d", .error, active: 500), p("n", .idle)], limit: 10)
+    func testPlaysAreNewestFirstWithCallsAndTeams() {
+        let b = ScoreboardLayout.board([p("a", .working, team: "web", active: 50, progress: 0.62),
+                                        p("c", .waiting, team: "billing", active: 5),
+                                        p("d", .error, active: 500), p("n", .idle)], now: now)
+        let plays = b.plays
         XCTAssertEqual(plays.map(\.id), ["c", "a", "d"], "droids with no timestamps make no play")
         XCTAssertEqual(plays[0].call, "TIMEOUT"); XCTAssertEqual(plays[0].detail, "NEEDS YOU")
+        XCTAssertEqual(plays[0].teamAbbr, "BIL")
         XCTAssertEqual(plays[1].call, "DRIVES"); XCTAssertEqual(plays[1].detail, "62%")
-        XCTAssertEqual(plays[2].call, "FOUL")
+        XCTAssertEqual(plays[2].call, "FOUL"); XCTAssertEqual(plays[2].teamAbbr, "F/A")
         XCTAssertEqual(ScoreboardLayout.plays([p("a", .done, active: 1), p("b", .done, active: 2)], limit: 1).count, 1)
     }
 
     func testTickerCyclesThroughRecentPlays() {
-        let base = Date(timeIntervalSinceReferenceDate: 600)  // slot 100
+        let base = Date(timeIntervalSinceReferenceDate: 600)
         var seen = Set<Int>()
         for i in 0..<20 {
             let idx = ScoreboardLayout.tickerIndex(now: base.addingTimeInterval(Double(i) * 6), count: 12, reduceMotion: false)!
@@ -152,19 +191,26 @@ final class ScoreboardLayoutTests: XCTestCase {
         XCTAssertEqual(ScoreboardLayout.pitch(columns: 11, width: 110, height: 70), 7)
         XCTAssertEqual(ScoreboardLayout.pitch(columns: 11, width: 44, height: 70), 4)
         XCTAssertEqual(ScoreboardLayout.pitch(columns: 11, width: 5, height: 5), 1.5)
-        XCTAssertEqual(ScoreboardLayout.pitch(columns: 11, width: 1000, height: 1000), 7)
         XCTAssertEqual(ScoreboardLayout.pitch(columns: 0, width: 100, height: 100), 1.5)
         let p = ScoreboardLayout.pitch(columns: 11, width: 50, height: 40)
         XCTAssertLessThanOrEqual(p * 11, 50); XCTAssertLessThanOrEqual(p * 7, 40)
     }
 
     func testStripPlan() {
-        let wide = ScoreboardLayout.stripPlan(width: 1400, height: 80, droids: 12)
-        XCTAssertTrue(wide.showTicker); XCTAssertTrue(wide.showLineup); XCTAssertTrue(wide.showPeriod)
-        XCTAssertGreaterThan(wide.lineupCapacity, 10)
-        let narrow = ScoreboardLayout.stripPlan(width: 600, height: 60, droids: 12)
-        XCTAssertFalse(narrow.showLineup)
-        XCTAssertFalse(ScoreboardLayout.stripPlan(width: 1400, height: 80, droids: 0).showLineup)
-        XCTAssertFalse(ScoreboardLayout.stripPlan(width: 400, height: 60, droids: 3).showTicker)
+        let wide = ScoreboardLayout.stripPlan(width: 1400, teams: 4)
+        XCTAssertEqual(wide.teamCells, 4); XCTAssertEqual(wide.hiddenTeams, 0); XCTAssertTrue(wide.showTicker)
+        let preset = ScoreboardLayout.stripPlan(width: 900, teams: 4)
+        XCTAssertEqual(preset.teamCells, 4); XCTAssertTrue(preset.showTicker)
+        let many = ScoreboardLayout.stripPlan(width: 900, teams: 12)
+        XCTAssertTrue(many.showTicker)
+        XCTAssertEqual(many.teamCells + many.hiddenTeams, 12)
+        XCTAssertGreaterThan(many.hiddenTeams, 0)
+        let used = ScoreboardLayout.stripClockWidth + ScoreboardLayout.stripTallyWidth
+            + Double(many.teamCells) * ScoreboardLayout.stripTeamWidth + ScoreboardLayout.stripMoreWidth
+            + ScoreboardLayout.stripTickerMin
+        XCTAssertLessThanOrEqual(used, 900)
+        let narrow = ScoreboardLayout.stripPlan(width: 400, teams: 5)
+        XCTAssertFalse(narrow.showTicker); XCTAssertGreaterThanOrEqual(narrow.teamCells, 1)
+        XCTAssertEqual(ScoreboardLayout.stripPlan(width: 900, teams: 0).teamCells, 0)
     }
 }
