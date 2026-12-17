@@ -12,6 +12,7 @@ struct SettingsView: View {
             APIKeySettings().tabItem { Label("API Keys", systemImage: "key") }
             HUDSettings().tabItem { Label("HUD", systemImage: "rectangle.on.rectangle") }
             NotificationSettingsTab().tabItem { Label("Notifications", systemImage: "bell") }
+            IntegrationsSettings().tabItem { Label("Integrations", systemImage: "square.grid.2x2") }
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
         }
         .frame(width: 560, height: 480)

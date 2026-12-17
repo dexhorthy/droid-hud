@@ -31,6 +31,8 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     public var connectionDetail: String?
     public var isDemo: Bool
     public var profileName: String?
+    /// The HUD theme, so widgets match the app.
+    public var themeId: String?
     public var counts: Counts
     public var creditsToday: Double
     public var dailyCreditBudget: Double?
@@ -46,12 +48,15 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
                 connectionDetail: String? = nil, isDemo: Bool = false, profileName: String? = nil, counts: Counts = Counts(),
                 creditsToday: Double = 0, dailyCreditBudget: Double? = nil, creditBurnPerHour: Double? = nil,
                 sparkline: [Double] = [], needsSparkline: [Double] = [], sparklineWindow: TimeInterval = 7200,
-                droids: [WidgetDroid] = []) {
+                droids: [WidgetDroid] = [], themeId: String? = nil) {
         self.version = version; self.generatedAt = generatedAt; self.dataAt = dataAt; self.connection = connection
         self.connectionDetail = connectionDetail; self.isDemo = isDemo; self.profileName = profileName; self.counts = counts
         self.creditsToday = creditsToday; self.dailyCreditBudget = dailyCreditBudget; self.creditBurnPerHour = creditBurnPerHour
         self.sparkline = sparkline; self.needsSparkline = needsSparkline; self.sparklineWindow = sparklineWindow; self.droids = droids
+        self.themeId = themeId
     }
+
+    public var theme: HUDTheme { HUDTheme.named(themeId ?? HUDTheme.midnight.id) }
 
     /// What a widget shows before the app has ever run.
     public static func placeholder(now: Date = Date()) -> WidgetSnapshot {
@@ -131,7 +136,7 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     /// unchanged fleet doesn't spend the widget reload budget.
     public var contentSignature: Int {
         var h = Hasher()
-        h.combine(connection); h.combine(isDemo); h.combine(counts); h.combine(profileName)
+        h.combine(connection); h.combine(isDemo); h.combine(counts); h.combine(profileName); h.combine(themeId)
         h.combine(Int(creditsToday.rounded())); h.combine(dailyCreditBudget)
         h.combine(sparkline.map { Int($0.rounded()) }); h.combine(needsSparkline.map { Int($0.rounded()) })
         for d in droids { h.combine(d.id); h.combine(d.state); h.combine(d.title); h.combine(d.attentionLabel); h.combine(d.stalled) }
@@ -197,7 +202,7 @@ extension WidgetSnapshot {
     /// Builds the widget summary from the app's state.
     public static func make(snapshot: HUDSnapshot, history: ActivityHistory, connection: ConnectionState,
                             pinned: Set<String> = [], muted: Set<String> = [], thresholds: WatchThresholds = WatchThresholds(),
-                            profileName: String? = nil, now: Date = Date(), calendar: Calendar = .current,
+                            profileName: String? = nil, themeId: String? = nil, now: Date = Date(), calendar: Calendar = .current,
                             sparklineBuckets: Int = 24, sparklineWindow: TimeInterval = 7200) -> WidgetSnapshot {
         let stats = HUDStats(snapshot: snapshot, now: now, calendar: calendar)
         var counts = Counts()
@@ -250,7 +255,7 @@ extension WidgetSnapshot {
                               creditBurnPerHour: history.creditBurnPerHour(now: now),
                               sparkline: history.buckets(sparklineBuckets, window: sparklineWindow, now: now) { Double($0.active) },
                               needsSparkline: history.buckets(sparklineBuckets, window: sparklineWindow, now: now) { Double($0.needsInput) },
-                              sparklineWindow: sparklineWindow, droids: droids)
+                              sparklineWindow: sparklineWindow, droids: droids, themeId: themeId)
     }
 }
 
@@ -264,8 +269,15 @@ public struct WidgetSnapshotStore: Sendable {
     /// Refuse to parse anything this large; the real file is a few kilobytes.
     public static let maxBytes = 512 * 1024
 
+    /// Where the file lives inside the App Group container; the app and the widgets must agree.
+    public static let containerSubpath = "Library/Application Support/DroidHUD"
+
     public let directory: URL
     public init(directory: URL) { self.directory = directory }
+
+    public static func inContainer(_ container: URL) -> WidgetSnapshotStore {
+        WidgetSnapshotStore(directory: container.appendingPathComponent(containerSubpath, isDirectory: true))
+    }
 
     public var fileURL: URL { directory.appendingPathComponent(WidgetSnapshotStore.fileName) }
 

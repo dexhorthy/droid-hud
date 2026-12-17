@@ -117,6 +117,19 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(w.dataAt, now.addingTimeInterval(-5))
         XCTAssertEqual(w.headline, "3 need you")
         XCTAssertEqual(w.connectionLabel, nil)
+        XCTAssertEqual(w.theme.id, "midnight")
+    }
+
+    func testOlderFilesWithoutNewerFieldsStillDecode() throws {
+        var w = WidgetSnapshot.preview(now: now)
+        w.themeId = "phosphor"
+        XCTAssertEqual(w.theme, .phosphor)
+        let data = try WidgetSnapshotStore.encoder.encode(w)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json.removeValue(forKey: "themeId")
+        let old = try XCTUnwrap(WidgetSnapshotStore.decode(JSONSerialization.data(withJSONObject: json)))
+        XCTAssertNil(old.themeId)
+        XCTAssertEqual(old.theme, .midnight)
     }
 
     func testCapsDroidsAndMapsConnection() {

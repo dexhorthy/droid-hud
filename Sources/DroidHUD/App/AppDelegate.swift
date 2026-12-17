@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var dashboardWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var paletteWindow: NSPanel?
+    private(set) var integrations: SystemIntegrations?
+    private var linkThrottle = DeepLinkThrottle()
     private var cancellables = Set<AnyCancellable>()
 
     override init() {
@@ -41,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         self.notifier = notifier
 
         store.onEvents = { [weak notifier] events in notifier?.handle(events) }
+        integrations = SystemIntegrations(store: store)
         store.onHUDVisibilityChange = { [weak hud] visible in hud?.setVisible(visible) }
         store.start()
         if store.settings.hudVisible { hud.show() }
@@ -153,7 +156,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     @objc private func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let string = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
               let url = URL(string: string), let link = DeepLink(url: url) else { return }
-        handle(link)
+        switch linkThrottle.admit(link) {
+        case .drop: return
+        case .handle: handle(link, external: true)
+        case .confirm:
+            handle(link, external: true)
+            linkThrottle.confirmationClosed()
+        }
+    }
+
+    private func confirmLinkDemo(_ on: Bool?) -> Bool {
+        let alert = NSAlert()
+        let target = on ?? !store.settings.demoMode
+        alert.messageText = target ? "Switch to demo mode?" : "Leave demo mode?"
+        alert.informativeText = target ? "A link asked Droid HUD to show simulated droids instead of your real ones."
+                                       : "A link asked Droid HUD to go back to your real droids."
+        alert.addButton(withTitle: target ? "Use Demo" : "Leave Demo")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// Any web page can open a droidhud:// link, so a link never sends a message on its own.
@@ -169,7 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         Task { _ = await store.reply(to: id, text: text) }
     }
 
-    func handle(_ link: DeepLink) {
+    /// `external` is true for links opened by other apps or web pages.
+    func handle(_ link: DeepLink, external: Bool = false) {
         switch link {
         case .toggle: toggleHUD()
         case .show: store.settings.hudVisible = true
@@ -177,6 +199,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         case .dashboard: showDashboard()
         case .refresh: store.refresh()
         case .settings: showSettings()
+        case .next: jumpToNextNeedingSession()
+        case .needs:
+            store.filterText = DroidState.needsInput.filterQuery
+            store.settings.hudVisible = true
         case .session(let id): focusSession(id)
         case .open(let id): store.openInFactory(id)
         case .reply(let id, let text):
@@ -188,7 +214,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         case .filter(let q):
             store.filterText = q
             store.settings.hudVisible = true
-        case .demo(let on): store.settings.demoMode = on ?? !store.settings.demoMode
+        case .demo(let on):
+            if external && !confirmLinkDemo(on) { return }
+            store.settings.demoMode = on ?? !store.settings.demoMode
         case .theme(let id): store.settings.themeId = HUDTheme.named(id).id
         }
     }
