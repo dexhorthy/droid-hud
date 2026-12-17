@@ -10,6 +10,7 @@ enum ModeRegistry {
         HighScoresMode.descriptor,
         InitiativeMode.descriptor,
         IsometricColonyMode.descriptor,
+        KanbanMode.descriptor,
         ListMode.descriptor,
         OrbitsMode.descriptor,
         PartyMode.descriptor,
