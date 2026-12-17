@@ -118,7 +118,7 @@ public enum SolitairePlace: Hashable, Sendable {
     }
 }
 
-public struct SolitaireCard: Hashable, Sendable {
+public struct SolitaireCard: Equatable, Sendable {
     public let id: String
     public let place: SolitairePlace
     public let suit: SolitaireSuit
@@ -134,7 +134,7 @@ public struct SolitaireCard: Hashable, Sendable {
     public let exposed: CGFloat
 }
 
-public struct SolitaireSlot: Hashable, Sendable {
+public struct SolitaireSlot: Equatable, Sendable {
     /// Where the bottom card of the pile sits (the empty-slot outline).
     public let frame: CGRect
     /// The full area the pile may fan across.
@@ -146,7 +146,7 @@ public struct SolitaireSlot: Hashable, Sendable {
     public let hidden: Int
 }
 
-public struct SolitaireTable: Hashable, Sendable {
+public struct SolitaireTable: Equatable, Sendable {
     public let arrangement: SolitaireArrangement
     public let cardSize: CGSize
     public let tableau: [SolitairePile: SolitaireSlot]
