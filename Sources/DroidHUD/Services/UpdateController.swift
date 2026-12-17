@@ -162,7 +162,7 @@ struct UpdateSettingsSection: View {
     @ObservedObject private var updates = UpdateController.shared
 
     var body: some View {
-        Section("Updates") {
+        HUDSection("Updates") {
             LabeledContent("Version", value: updates.currentVersion.description)
             Toggle("Check for updates automatically", isOn: $updates.schedule.automatic)
             Toggle("Include pre-releases", isOn: $updates.schedule.includePrereleases)

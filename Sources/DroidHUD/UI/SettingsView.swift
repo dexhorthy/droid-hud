@@ -7,12 +7,20 @@ import DroidHUDCore
 /// labelled tabs in this width and hides all of them behind a ">>" overflow menu.
 struct SettingsView: View {
     @EnvironmentObject var store: HUDStore
-    @State private var pane: Pane? = .general
+    @State private var pane: Pane? = Pane.requestedAtLaunch ?? .general
 
     enum Pane: String, CaseIterable, Identifiable {
         case general = "General", apiKeys = "API Keys", hud = "HUD", look = "Look & Sound"
         case notifications = "Notifications", integrations = "Integrations", advanced = "Advanced"
         var id: String { rawValue }
+
+        /// `--settings-pane=look` opens Settings at a pane (matched on the start of its name), for screenshots and QA.
+        static var requestedAtLaunch: Pane? {
+            guard let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--settings-pane=") }) else { return nil }
+            let name = arg.dropFirst("--settings-pane=".count).lowercased()
+            return allCases.first { $0.rawValue.lowercased().hasPrefix(name) }
+        }
+
         var icon: String {
             switch self {
             case .general: return "gearshape"
@@ -27,21 +35,42 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        let theme = store.theme
+        let colors = ThemeColors(theme: theme)
         HStack(spacing: 0) {
-            List(Pane.allCases, selection: $pane) { p in
-                Label(p.rawValue, systemImage: p.icon).tag(p)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Pane.allCases) { p in
+                    let selected = (pane ?? .general) == p
+                    Button { pane = p } label: {
+                        Text(p.rawValue).hudLabel(colors, size: 10)
+                            .foregroundStyle(selected ? colors.text : colors.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .frame(height: 28)
+                            .background(selected ? colors.selection : .clear, in: RoundedRectangle(cornerRadius: 4))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                Spacer()
             }
-            .listStyle(.sidebar)
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
             .frame(width: 180)
-            Divider()
+            .frame(maxHeight: .infinity)
+            Rectangle().fill(colors.border).frame(width: 1)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding()
         }
         .frame(width: 740, height: 500)
+        .background(colors.background)
+        .hudTheme(theme)
+        .tint(colors.accent)
+        .preferredColorScheme(theme.prefersDark ? .dark : .light)
         .hudVisuals()
     }
-
     @ViewBuilder private var content: some View {
         switch pane ?? .general {
         case .general: GeneralSettings()
@@ -64,14 +93,14 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Section("Setup") {
+            HUDSection("Setup") {
                 LabeledContent("Welcome and setup") {
                     Button("Show Welcome Again…") { AppDelegate.shared?.showOnboarding() }
                 }
                 Text("Walks through the API key, a connection test, theme, HUD position and hotkey.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Startup") {
+            HUDSection("Startup") {
                 Toggle("Launch Droid HUD at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
                         launchError = LaunchAtLogin.set(enabled)
@@ -79,13 +108,13 @@ private struct GeneralSettings: View {
                     }
                 if let launchError { Text(launchError).font(.caption).foregroundStyle(.red) }
             }
-            Section("Menu bar") {
+            HUDSection("Menu bar") {
                 Picker("Show", selection: $store.settings.menuBarStyle) {
                     ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Animate the icon (pulse when a droid needs you, orbit while one works)", isOn: $store.settings.pulseMenuBar)
             }
-            Section("Keyboard") {
+            HUDSection("Keyboard") {
                 Toggle("Enable global hotkeys", isOn: $store.settings.hotkeyEnabled)
                 Picker("Show or hide the HUD", selection: $store.settings.hudHotkey) {
                     ForEach(HUDHotkey.presets) { Text($0.display).tag($0) }
@@ -95,7 +124,7 @@ private struct GeneralSettings: View {
                 LabeledContent("Jump to next droid that needs you", value: "⌥⌘J")
                 LabeledContent("Open menu bar popover", value: "⌥⌘B")
             }
-            Section("Behaviour") {
+            HUDSection("Behaviour") {
                 Toggle("Demo mode (simulated droids, no API calls)", isOn: $store.settings.demoMode)
                 Toggle("Confirm before granting “always allow” permissions", isOn: $store.settings.confirmBroadGrants)
                 Toggle("Celebrate when every droid is done", isOn: $store.settings.celebrateAllClear)
@@ -105,7 +134,7 @@ private struct GeneralSettings: View {
             }
             UpdateSettingsSection()
         }
-        .formStyle(.grouped)
+        .hudForm()
     }
 }
 
@@ -164,11 +193,11 @@ private struct APIKeySettings: View {
             keySection(profile, isActive: isActive)
             if isActive { diagnosticsSection }
         }
-        .formStyle(.grouped)
+        .hudForm()
     }
 
     private func profileSection(index i: Int, isActive: Bool) -> some View {
-        Section("Profile") {
+        HUDSection("Profile") {
             TextField("Name", text: $store.settings.profiles[i].name)
             TextField("API base URL", text: $store.settings.profiles[i].baseURL)
             TextField("Web app URL", text: $store.settings.profiles[i].webBaseURL)
@@ -186,7 +215,7 @@ private struct APIKeySettings: View {
     }
 
     private func keySection(_ profile: APIProfile, isActive: Bool) -> some View {
-        Section("Factory API key") {
+        HUDSection("Factory API key") {
             LabeledContent("Stored in Keychain", value: store.maskedKey(profile) ?? "None")
             if isActive, let source = store.credentialSource {
                 LabeledContent("Currently using", value: source.label)
@@ -220,7 +249,7 @@ private struct APIKeySettings: View {
     }
 
     private var diagnosticsSection: some View {
-        Section("Diagnostics") {
+        HUDSection("Diagnostics") {
             HStack {
                 Button("Run checks") { diagnose() }.disabled(diagnosing)
                 if diagnosing { ProgressView().controlSize(.small) }
@@ -299,7 +328,7 @@ private struct HUDSettings: View {
 
     var body: some View {
         Form {
-            Section("Look") {
+            HUDSection("Look") {
                 Picker("Theme", selection: $store.settings.themeId) {
                     ForEach(HUDTheme.all, id: \.id) { theme in
                         HStack {
@@ -325,7 +354,7 @@ private struct HUDSettings: View {
                 }
                 .disabled(!store.settings.attract.enabled)
             }
-            Section("Window") {
+            HUDSection("Window") {
                 Toggle("Show the HUD", isOn: $store.settings.hudVisible)
                 Toggle("Click-through (mouse passes to windows below)", isOn: $store.settings.clickThrough)
                 Toggle("Show on every Space and over full-screen apps", isOn: $store.settings.hudOnAllSpaces)
@@ -333,13 +362,13 @@ private struct HUDSettings: View {
                     ForEach(HUDCorner.allCases) { Text($0.label).tag($0) }
                 }
             }
-            Section("Content") {
+            HUDSection("Content") {
                 Stepper("Show up to \(store.settings.hudMaxRows) droids", value: $store.settings.hudMaxRows, in: 3...30)
                 Toggle("Hide idle droids", isOn: $store.settings.hideIdleInHUD)
                 Toggle("Show repository in compact rows", isOn: $store.settings.compactRowsShowRepo)
             }
         }
-        .formStyle(.grouped)
+        .hudForm()
     }
 }
 
@@ -356,7 +385,7 @@ private struct NotificationSettingsTab: View {
                 Toggle("Play sounds", isOn: $store.settings.notifications.playSounds)
                 Toggle("Speak alerts out loud", isOn: $store.settings.notifications.speak)
             }
-            Section("Notify me when") {
+            HUDSection("Notify me when") {
                 ForEach(HUDEventKind.allCases, id: \.self) { kind in
                     Toggle(kind.label, isOn: Binding(
                         get: { store.settings.notifications.kinds.contains(kind) },
@@ -367,7 +396,7 @@ private struct NotificationSettingsTab: View {
                 }
             }
             .disabled(!store.settings.notifications.enabled)
-            Section("Quiet hours") {
+            HUDSection("Quiet hours") {
                 Toggle("Hold notifications during quiet hours", isOn: $store.settings.notifications.quietHours.enabled)
                 minutePicker("From", $store.settings.notifications.quietHours.startMinute)
                 minutePicker("Until", $store.settings.notifications.quietHours.endMinute)
@@ -375,7 +404,7 @@ private struct NotificationSettingsTab: View {
             }
             .disabled(!store.settings.notifications.enabled)
             WatchdogSection()
-            Section("Muted droids") {
+            HUDSection("Muted droids") {
                 if store.settings.muted.isEmpty {
                     Text("None. Mute a droid from its context menu.").foregroundStyle(.secondary)
                 } else {
@@ -384,7 +413,7 @@ private struct NotificationSettingsTab: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .hudForm()
     }
 
     private func minutePicker(_ title: String, _ minutes: Binding<Int>) -> some View {
@@ -405,7 +434,7 @@ private struct WatchdogSection: View {
     @EnvironmentObject var store: HUDStore
 
     var body: some View {
-        Section("Watchdogs") {
+        HUDSection("Watchdogs") {
             Toggle("Warn when a running droid goes quiet", isOn: stallEnabled)
             if let stall = store.settings.watch.stallAfter {
                 Stepper("After \(Int(stall / 60)) minutes without activity", value: stallMinutes(stall), in: 5...240, step: 5)
@@ -464,7 +493,7 @@ private struct AdvancedSettings: View {
 
     var body: some View {
         Form {
-            Section("Polling") {
+            HUDSection("Polling") {
                 interval("While droids are running", $store.settings.scheduler.activeInterval, 2...60)
                 interval("While everything is idle", $store.settings.scheduler.idleInterval, 5...300)
                 interval("While the HUD is hidden", $store.settings.scheduler.backgroundInterval, 15...600)
@@ -472,11 +501,11 @@ private struct AdvancedSettings: View {
                 interval("Longest backoff after errors", $store.settings.scheduler.maxBackoff, 30...900)
                 Button("Restore defaults") { store.settings.scheduler = PollScheduler() }
             }
-            Section("Data") {
+            HUDSection("Data") {
                 Toggle("Include subagent sessions", isOn: $store.settings.includeSubagents)
                 Stepper("Track up to \(store.settings.maxSessions) sessions", value: $store.settings.maxSessions, in: 25...1000, step: 25)
             }
-            Section("Saved filters") {
+            HUDSection("Saved filters") {
                 ForEach(store.settings.savedFilters) { filter in
                     HStack {
                         Text(filter.name)
@@ -490,7 +519,7 @@ private struct AdvancedSettings: View {
                 }
                 Button("Reset to defaults") { store.settings.savedFilters = SavedFilter.defaults }
             }
-            Section("Reset") {
+            HUDSection("Reset") {
                 Button("Clear pins and mutes") {
                     store.settings.pinned.removeAll()
                     store.settings.muted.removeAll()
@@ -505,13 +534,42 @@ private struct AdvancedSettings: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .hudForm()
     }
 
     private func interval(_ title: String, _ value: Binding<TimeInterval>, _ range: ClosedRange<TimeInterval>) -> some View {
         Stepper(value: value, in: range, step: range.lowerBound < 5 ? 1 : 5) {
             LabeledContent(title, value: HUDFormat.duration(value.wrappedValue))
         }
+    }
+}
+/// A settings section with Factory's uppercase mono header and flat hairline rows.
+struct HUDSection<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+    @Environment(\.hudTheme) private var theme
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        Section {
+            content
+                .listRowBackground(colors.panel)
+                .listRowSeparatorTint(colors.border)
+        } header: {
+            Text(title).hudLabel(colors, size: 10).foregroundStyle(colors.tertiary)
+        }
+    }
+}
+
+extension View {
+    /// Grouped settings form on the theme's flat background instead of the system's grey.
+    func hudForm() -> some View {
+        formStyle(.grouped).scrollContentBackground(.hidden)
     }
 }
 #endif

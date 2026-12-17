@@ -14,7 +14,7 @@ struct IntegrationsSettings: View {
 
     var body: some View {
         Form {
-            Section("Widgets") {
+            HUDSection("Widgets") {
                 Toggle("Share droid status with widgets", isOn: $widgets)
                     .onChange(of: widgets) { _, on in integrations?.setWidgets(on) }
                 if let bridge = integrations?.widgets {
@@ -28,19 +28,19 @@ struct IntegrationsSettings: View {
                 }
                 note("Add widgets from the desktop (right-click → Edit Widgets) or Notification Center. They show what needs you, what's running, an activity sparkline and today's credits.")
             }
-            Section("Spotlight") {
+            HUDSection("Spotlight") {
                 Toggle("Show droids and workstreams in Spotlight", isOn: $spotlight)
                     .onChange(of: spotlight) { _, on in integrations?.setSpotlight(on) }
                 note("Titles, repositories and states are indexed on this Mac only. Turning this off removes them.")
             }
-            Section("Focus") {
+            HUDSection("Focus") {
                 LabeledContent("Active filter", value: focus.isActive ? focusSummary : "None")
                 Button("Open Focus Settings…") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") { NSWorkspace.shared.open(url) }
                 }
                 note("In System Settings → Focus, pick a Focus, then Add Filter → Droid HUD to choose which droids may interrupt you and whether the HUD hides.")
             }
-            Section("Shortcuts and links") {
+            HUDSection("Shortcuts and links") {
                 note("Shortcuts actions: Get Droid Status, Find Droids, Open Droid, Reply to Droid, Allow Droid Once, Show Next Droid, Snooze, Toggle HUD, Refresh. Replies and approvals always ask before sending.")
                 ForEach(examples, id: \.0) { label, link in
                     HStack {
@@ -53,7 +53,7 @@ struct IntegrationsSettings: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .hudForm()
         .onReceive(NotificationCenter.default.publisher(for: .focusFilterChanged)) { _ in focus = FocusBridge.current }
     }
 
