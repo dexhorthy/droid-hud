@@ -16,7 +16,12 @@ extension EnvironmentValues {
 
 extension HUDStore {
     /// The HUD's droids (filtered and sorted as the HUD shows them) as view modes see them.
-    var modeDroids: [ModeDroid] { ModeDroid.from(hudSessions, in: snapshot) }
+    var modeDroids: [ModeDroid] {
+        let droids = ModeDroid.from(hudSessions, in: snapshot)
+        // Live sessions have no progress; the demo world simulates one so progress-based views have data.
+        guard let demo = demoWorld?.progressBySession() else { return droids }
+        return droids.map { $0.with(progress: demo[$0.id]) }
+    }
 
     var currentMode: ModeDescriptor { ModeRegistry.mode(settings.hudModeId) }
 

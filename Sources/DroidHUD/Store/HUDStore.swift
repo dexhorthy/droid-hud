@@ -33,7 +33,7 @@ final class HUDStore: ObservableObject {
     private var engine: HUDEngine?
     private var client: FactoryClient?
     private var updatesTask: Task<Void, Never>?
-    private var demoWorld: DemoWorld?
+    private(set) var demoWorld: DemoWorld?
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()

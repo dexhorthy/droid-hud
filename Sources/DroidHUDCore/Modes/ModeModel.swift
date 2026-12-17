@@ -143,6 +143,12 @@ public struct ModeDroid: Identifiable, Hashable, Sendable {
                   progress: nil, tokens: tokens.flatMap { $0 > 0 ? $0 : nil })
     }
 
+    /// This droid with a different progress value.
+    public func with(progress: Double?) -> ModeDroid {
+        ModeDroid(id: id, title: title, status: status, workstream: workstream, machine: machine,
+                  startedAt: startedAt, lastActivity: lastActivity, progress: progress, tokens: tokens)
+    }
+
     /// Mode droids for a snapshot's sessions, with workstream titles filled in.
     public static func from(_ sessions: [DroidSession], in snapshot: HUDSnapshot) -> [ModeDroid] {
         let titles = Dictionary(snapshot.workstreams.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
