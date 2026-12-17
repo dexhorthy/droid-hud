@@ -6,11 +6,13 @@ final class SequencerLayoutTests: XCTestCase {
 
     func fleet(_ n: Int) -> [SequencerTrack] {
         let statuses = SequencerStatus.allCases
-        return (0..<n).map { i in
-            SequencerTrack(id: "d\(i)", title: "Droid \(i)", status: statuses[i % statuses.count],
-                           startedAt: now.addingTimeInterval(-Double(i) * 600),
-                           lastActivity: now.addingTimeInterval(-Double(i) * 20),
-                           progress: Double(i % 10) / 10)
+        return (0..<n).map { (i: Int) -> SequencerTrack in
+            let d = Double(i)
+            let started: Date = now.addingTimeInterval(-d * 600)
+            let active: Date = now.addingTimeInterval(-d * 20)
+            let progress: Double = Double(i % 10) / 10
+            return SequencerTrack(id: "d\(i)", title: "Droid \(i)", status: statuses[i % statuses.count],
+                                  startedAt: started, lastActivity: active, progress: progress)
         }
     }
 
