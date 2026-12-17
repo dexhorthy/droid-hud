@@ -10,8 +10,8 @@ enum StarMapMode {
 
 /// Status marks that read without colour (design language: dot, ring, hollow, square, check).
 enum StarMapGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -23,7 +23,7 @@ enum StarMapGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             let h = Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1))
-            g.stroke(h, with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+            g.stroke(h, with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             let sq = CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)
             g.stroke(Path(sq), with: .color(c), lineWidth: DS.Stroke.line)
@@ -37,11 +37,11 @@ enum StarMapGlyph {
     }
 
     /// The one allowed loop: a 1pt arc that turns once every 2.8s around a working droid.
-    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double) {
+    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double, palette: DS.Palette) {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: p, radius: r + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(palette.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 }
 
@@ -49,7 +49,7 @@ struct StarMapView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var isStrip: Bool { ctx.sizeClass == .strip }
     private var showsChrome: Bool { ctx.sizeClass == .regular || ctx.sizeClass == .large }
     private var topInset: CGFloat { showsChrome ? 36 : (ctx.sizeClass == .compact ? 22 : 12) }
@@ -72,7 +72,7 @@ struct StarMapView: View {
                                 / DS.Motion.workingArcPeriod
                         for sys in systems {
                             for pl in sys.planets where byId[pl.id]?.status == .working {
-                                StarMapGlyph.workingArc(g, at: pl.position, r: pr, phase: phase)
+                                StarMapGlyph.workingArc(g, at: pl.position, r: pr, phase: phase, palette: p)
                             }
                         }
                     }
@@ -88,7 +88,7 @@ struct StarMapView: View {
             .offset(y: topInset)
 
             if ctx.droids.isEmpty {
-                Text("NO SYSTEMS IN RANGE").dsLabel(p.text3)
+                Text("NO SYSTEMS IN RANGE").dsLabel(p.text3, in: p)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !isStrip { header }
@@ -120,7 +120,7 @@ struct StarMapView: View {
 
             for pl in sys.planets {
                 guard let d = byId[pl.id] else { continue }
-                StarMapGlyph.draw(g, d.status, at: pl.position, r: pr)
+                StarMapGlyph.draw(g, d.status, at: pl.position, r: pr, palette: p)
                 if pl.id == hovered {
                     let rr = pr + 5
                     g.stroke(Path(ellipseIn: CGRect(x: pl.position.x - rr, y: pl.position.y - rr, width: 2 * rr, height: 2 * rr)),
@@ -132,10 +132,10 @@ struct StarMapView: View {
     }
 
     private func drawLabel(_ g: GraphicsContext, _ sys: StarMapLayout.System) {
-        let name = Text(sys.name.uppercased()).font(DS.Typeface.micro).tracking(0.8).foregroundColor(p.text2)
-        var count = Text(" · \(sys.droidCount)").font(DS.Typeface.micro).foregroundColor(p.text3)
-        if sys.overflow > 0 { count = count + Text(" +\(sys.overflow)").font(DS.Typeface.micro).foregroundColor(p.text3) }
-        if sys.waiting > 0 && ctx.sizeClass != .compact && ctx.sizeClass != .strip { count = count + Text(" · \(sys.waiting) WAITING").font(DS.Typeface.micro).foregroundColor(p.accent) }
+        let name = Text(sys.name.uppercased()).font(p.mono(9)).tracking(0.8).foregroundColor(p.text2)
+        var count = Text(" · \(sys.droidCount)").font(p.mono(9)).foregroundColor(p.text3)
+        if sys.overflow > 0 { count = count + Text(" +\(sys.overflow)").font(p.mono(9)).foregroundColor(p.text3) }
+        if sys.waiting > 0 && ctx.sizeClass != .compact && ctx.sizeClass != .strip { count = count + Text(" · \(sys.waiting) WAITING").font(p.mono(9)).foregroundColor(p.accent) }
         let label = name + count
         switch sys.labelSide {
         case .below:
@@ -179,8 +179,8 @@ struct StarMapView: View {
         let x = min(max(pt.x + 12, 8), field.width - w - 8)
         let y = pt.y + 12 + h > field.height ? max(pt.y - 12 - h, 0) : pt.y + 12
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
-            Text("\(d.status.label) · \(d.workstream ?? StarMapLayout.unassigned)").dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text("\(d.status.label) · \(d.workstream ?? StarMapLayout.unassigned)").dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p)
                 .lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
@@ -197,10 +197,10 @@ struct StarMapView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("Star map").dsLabel(p.text2)
+            Text("Star map").dsLabel(p.text2, in: p)
             Spacer(minLength: 4)
             Text("\(systemsCount) SYS · \(ctx.droids.count) \(ctx.droids.count == 1 ? "DROID" : "DROIDS")")
-                .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit()
+                .font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).monospacedDigit()
                 .lineLimit(1)
         }
         .padding(.horizontal, 12)
@@ -212,9 +212,9 @@ struct StarMapView: View {
         HStack(spacing: 12) {
             ForEach([ModeStatus.waiting, .working, .idle, .error, .done], id: \.self) { s in
                 HStack(spacing: 5) {
-                    Canvas { g, size in StarMapGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in StarMapGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
                         .lineLimit(1)
                 }
             }

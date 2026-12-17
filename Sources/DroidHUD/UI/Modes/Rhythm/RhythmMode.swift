@@ -12,7 +12,7 @@ struct RhythmView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var W: Double { Double(ctx.size.width) }
     private var H: Double { Double(ctx.size.height) }
@@ -182,18 +182,18 @@ struct RhythmView: View {
             let shown = Set(marks.map(\.id))
             let hiddenWaiting = lane.notes.filter { $0.status == .waiting && !shown.contains($0.id) }.count
             if hiddenWaiting > 0 {
-                let t = g.resolve(Text("+\(hiddenWaiting)").font(DS.Typeface.micro).foregroundColor(p.accent))
+                let t = g.resolve(Text("+\(hiddenWaiting)").font(p.mono(9)).foregroundColor(p.accent))
                 let s = t.measure(in: CGSize(width: 40, height: 12))
                 g.draw(t, at: CGPoint(x: hw.edgeX(li + 1, depth: 0) - s.width / 2 - 3, y: hw.hitY - gemH - 6), anchor: .center)
             }
             let hiddenDone = lane.notes.filter { $0.status == .done && !shown.contains($0.id) }.count
             if hiddenDone > 0 && doneZone > 24 {
-                let t = g.resolve(Text("+\(hiddenDone)").font(DS.Typeface.micro).foregroundColor(p.text3))
+                let t = g.resolve(Text("+\(hiddenDone)").font(p.mono(9)).foregroundColor(p.text3))
                 g.draw(t, at: CGPoint(x: cx, y: hw.bottomY - 4), anchor: .center)
             }
             if hiddenWaiting == 0, let fresh = lane.notes.first(where: { $0.id == freshest }), sc != .compact,
                let m = marks.first(where: { $0.id == fresh.id }) {
-                let t = g.resolve(Text("PERFECT").font(DS.Typeface.mono(8)).tracking(0.8).foregroundColor(p.text2))
+                let t = g.resolve(Text("PERFECT").font(p.mono(8)).tracking(0.8).foregroundColor(p.text2))
                 let s = t.measure(in: CGSize(width: 80, height: 12))
                 if s.width < laneW - 4 {
                     g.draw(t, at: CGPoint(x: cx, y: hw.hitY - gemH / 2 - 9), anchor: .center)
@@ -204,14 +204,14 @@ struct RhythmView: View {
             let name = lane.name.uppercased()
             let maxChars = max(3, Int((laneW - 6) / 6.2))
             let label = name.count > maxChars ? String(name.prefix(maxChars - 1)) + "…" : name
-            var t = Text(label).font(DS.Typeface.micro).tracking(0.6).foregroundColor(p.text3)
-            if lane.waiting > 0 && sc != .compact { t = t + Text(" \(lane.waiting)").font(DS.Typeface.micro).foregroundColor(p.accent) }
+            var t = Text(label).font(p.mono(9)).tracking(0.6).foregroundColor(p.text3)
+            if lane.waiting > 0 && sc != .compact { t = t + Text(" \(lane.waiting)").font(p.mono(9)).foregroundColor(p.accent) }
             g.draw(g.resolve(t), at: CGPoint(x: cx, y: hw.bottomY + 9), anchor: .center)
         }
     }
 
     private func drawNote(_ g: GraphicsContext, _ m: Mark) {
-        let c = DS.status(m.status)
+        let c = p.status(m.status)
         let r = CGRect(x: m.point.x - m.size.width / 2, y: m.point.y - m.size.height / 2, width: m.size.width, height: m.size.height)
         let gem = Path(roundedRect: r, cornerRadius: m.size.height / 2)
         switch m.status {
@@ -256,12 +256,12 @@ struct RhythmView: View {
 
     private func header(combo: Int, score: Int) -> some View {
         HStack(spacing: 10) {
-            Text("Rhythm").dsLabel(p.text2).lineLimit(1)
+            Text("Rhythm").dsLabel(p.text2, in: p).lineLimit(1)
             Spacer(minLength: 4)
             if sc != .column {
-                Text("COMBO ×\(combo)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
+                Text("COMBO ×\(combo)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
             }
-            Text(RhythmLayout.scoreText(score)).font(DS.Typeface.mono(sc == .compact || sc == .column ? 10 : 12, .medium))
+            Text(RhythmLayout.scoreText(score)).font(p.mono(sc == .compact || sc == .column ? 10 : 12, weight: .medium))
                 .tracking(1).foregroundStyle(p.text).monospacedDigit().lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 12)
@@ -270,7 +270,7 @@ struct RhythmView: View {
     }
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -286,11 +286,11 @@ struct RhythmView: View {
                                          size: s == .done ? CGSize(width: 8, height: 8) : CGSize(width: 12, height: 5), status: s, perfect: false))
                     }
                     .frame(width: 20, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            Text("CLOSER TO THE LINE = FURTHER ALONG").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
+            Text("CLOSER TO THE LINE = FURTHER ALONG").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
         }
         .padding(.horizontal, 12)
         .frame(width: ctx.size.width, height: 28, alignment: .leading)
@@ -304,9 +304,9 @@ struct RhythmView: View {
         let y = sc == .strip ? 4 : (pt.y + 56 > ctx.size.height ? max(pt.y - 52, 0) : pt.y + 12)
         let detail = d.status == .working && d.progress != nil ? "\(Int(((d.progress ?? 0) * 100).rounded()))%" : d.status.label
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(detail) · \(d.workstream ?? RhythmLayout.unassignedName)")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -371,7 +371,7 @@ struct RhythmView: View {
                     let y = top + rowH * (Double(li) + 0.5)
                     let hidden = max(0, lane.waiting - 2)
                     if hidden > 0 {
-                        g.draw(g.resolve(Text("+\(hidden)").font(DS.Typeface.micro).foregroundColor(p.accent)),
+                        g.draw(g.resolve(Text("+\(hidden)").font(p.mono(9)).foregroundColor(p.accent)),
                                at: CGPoint(x: hitX + 34, y: y), anchor: .leading)
                     }
                 }
@@ -380,19 +380,19 @@ struct RhythmView: View {
             ForEach(marks, id: \.id) { m in hitTarget(m.id, at: m.point, size: m.size, byId: byId) }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lanes.enumerated()), id: \.offset) { _, lane in
-                    Text(lane.name.uppercased()).font(DS.Typeface.mono(lanes.count > 2 ? 8 : 9)).tracking(0.5)
+                    Text(lane.name.uppercased()).font(p.mono(lanes.count > 2 ? 8 : 9)).tracking(0.5)
                         .foregroundStyle(p.text3).lineLimit(1).frame(height: rowH)
                 }
             }
             .frame(width: 62, alignment: .leading)
             .offset(x: 12, y: top)
             if lanes.isEmpty {
-                Text("NO NOTES · NO DROIDS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("NO NOTES · NO DROIDS").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .frame(width: ctx.size.width, height: ctx.size.height)
             }
             HStack(spacing: 10) {
-                Text("×\(combo)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
-                Text(RhythmLayout.scoreText(score)).font(DS.Typeface.mono(12, .medium)).tracking(1).foregroundStyle(p.text)
+                Text("×\(combo)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+                Text(RhythmLayout.scoreText(score)).font(p.mono(12, weight: .medium)).tracking(1).foregroundStyle(p.text)
                     .monospacedDigit().fixedSize()
             }
             .frame(width: 150, height: ctx.size.height, alignment: .trailing)

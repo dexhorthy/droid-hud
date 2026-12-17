@@ -12,7 +12,7 @@ struct WeatherView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private func markR(_ pitch: Double) -> CGFloat { CGFloat(min(max(pitch * 0.2, 2.5), 3.5)) }
     private var listMarkR: CGFloat { 2.5 }
@@ -49,7 +49,7 @@ struct WeatherView: View {
                                 / DS.Motion.workingArcPeriod
                         for s in chart.systems {
                             for (id, pt) in zip(s.system.droidIDs, s.stations) where byId[id]?.status == .working {
-                                WeatherGlyph.workingArc(g, at: pt, r: markR, phase: phase)
+                                WeatherGlyph.workingArc(g, at: pt, r: markR, phase: phase, palette: p)
                             }
                         }
                     }
@@ -108,13 +108,13 @@ struct WeatherView: View {
             }
             let letterColor = s.system.waiting > 0 ? p.accent : (s.system.isLow ? p.text : p.text2)
             let size: CGFloat = sc == .large ? 15 : 13
-            let letter = g.resolve(Text(s.system.letter).font(DS.Typeface.mono(size, .medium)).foregroundColor(letterColor))
+            let letter = g.resolve(Text(s.system.letter).font(p.mono(size, weight: .medium)).foregroundColor(letterColor))
             let ls = letter.measure(in: CGSize(width: 40, height: 40))
             g.draw(letter, in: CGRect(x: s.center.x - ls.width / 2, y: s.center.y - ls.height / 2, width: ls.width, height: ls.height))
 
             for (id, pt) in zip(s.system.droidIDs, s.stations) {
                 guard let d = byId[id] else { continue }
-                WeatherGlyph.draw(g, d.status, at: pt, r: markR)
+                WeatherGlyph.draw(g, d.status, at: pt, r: markR, palette: p)
                 if id == hovered {
                     let rr = markR + 5
                     g.stroke(Path(ellipseIn: CGRect(x: pt.x - rr, y: pt.y - rr, width: 2 * rr, height: 2 * rr)),
@@ -123,8 +123,8 @@ struct WeatherView: View {
             }
 
             guard showNames else { continue }
-            var t = Text(s.system.name.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundColor(p.text2)
-            t = t + Text(" " + String(s.system.pressure)).font(DS.Typeface.micro).foregroundColor(p.text3)
+            var t = Text(s.system.name.uppercased()).font(p.mono(9)).tracking(0.7).foregroundColor(p.text2)
+            t = t + Text(" " + String(s.system.pressure)).font(p.mono(9)).foregroundColor(p.text3)
             let label = g.resolve(t)
             let lsz = label.measure(in: CGSize(width: 200, height: 12))
             let bounds = chartArea.insetBy(dx: -8, dy: -4).intersection(CGRect(origin: .zero, size: ctx.size).insetBy(dx: 2, dy: 2))
@@ -163,7 +163,7 @@ struct WeatherView: View {
     // MARK: Chrome
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -174,16 +174,16 @@ struct WeatherView: View {
         let forecast = WeatherLayout.forecast(systems)
         let stormy = systems.contains { $0.waiting > 0 }
         return HStack(spacing: 8) {
-            Text("Weather").dsLabel(p.text2).lineLimit(1)
+            Text("Weather").dsLabel(p.text2, in: p).lineLimit(1)
             Spacer(minLength: 4)
             if sc != .column && !systems.isEmpty {
                 Text(forecast)
-                    .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(stormy ? p.accent : p.text3)
+                    .font(p.mono(9)).tracking(0.7).foregroundStyle(stormy ? p.accent : p.text3)
                     .lineLimit(1).truncationMode(.tail)
             }
             if sc == .large || sc == .regular, let low = WeatherLayout.lowest(systems) {
                 Text("MIN \(WeatherLayout.pressureText(low.pressure).uppercased())")
-                    .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
+                    .font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
                     .fixedSize()
             }
         }
@@ -194,7 +194,7 @@ struct WeatherView: View {
 
     private func letterBox(_ s: WeatherLayout.System) -> some View {
         Text(s.letter)
-            .font(DS.Typeface.mono(10, .medium))
+            .font(p.mono(10, weight: .medium))
             .foregroundStyle(s.waiting > 0 ? p.accent : (s.isLow ? p.text : p.text2))
             .frame(width: 14, height: 14)
             .overlay(Circle().strokeBorder(s.isLow ? p.text3 : p.line, lineWidth: DS.Stroke.line))
@@ -204,7 +204,7 @@ struct WeatherView: View {
         HStack(spacing: 3) {
             ForEach(ids.prefix(n), id: \.self) { id in
                 if let d = byId[id] {
-                    Canvas { g, size in WeatherGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in WeatherGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
                         .contentShape(Rectangle())
                         .help("\(d.title) · \(d.status.label)")
@@ -213,7 +213,7 @@ struct WeatherView: View {
                 }
             }
             if ids.count > n {
-                Text("+\(ids.count - n)").font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                Text("+\(ids.count - n)").font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
             }
         }
     }
@@ -231,12 +231,12 @@ struct WeatherView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         letterBox(s)
-                        Text(s.name.uppercased()).font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
+                        Text(s.name.uppercased()).font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(s.condition.label).font(DS.Typeface.micro).tracking(0.7)
+                        Text(s.condition.label).font(p.mono(9)).tracking(0.7)
                             .foregroundStyle(s.waiting > 0 ? p.accent : p.text3).lineLimit(1)
                         if !narrow {
-                            Text(WeatherLayout.pressureText(s.pressure)).font(DS.Typeface.micro).foregroundStyle(p.text3)
+                            Text(WeatherLayout.pressureText(s.pressure)).font(p.mono(9)).foregroundStyle(p.text3)
                                 .monospacedDigit().lineLimit(1)
                         }
                     }
@@ -247,7 +247,7 @@ struct WeatherView: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(p.line).frame(height: DS.Stroke.hairline) }
             }
             if hidden > 0 {
-                Text("+\(hidden) MORE \(hidden == 1 ? "SYSTEM" : "SYSTEMS")").font(DS.Typeface.micro).tracking(0.7)
+                Text("+\(hidden) MORE \(hidden == 1 ? "SYSTEM" : "SYSTEMS")").font(p.mono(9)).tracking(0.7)
                     .foregroundStyle(p.text3).padding(.horizontal, 12).padding(.vertical, 8)
             }
         }
@@ -271,22 +271,22 @@ struct WeatherView: View {
         }
         let hidden = systems.count - shown.count
         return HStack(spacing: 16) {
-            Text("Weather").dsLabel(p.text2).lineLimit(1).fixedSize()
+            Text("Weather").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
             if systems.isEmpty {
-                Text("CLEAR SKIES · NO DROIDS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+                Text("CLEAR SKIES · NO DROIDS").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             }
             ForEach(shown) { s in
                 HStack(spacing: 6) {
                     letterBox(s)
                     Text(s.name.count > 18 ? String(s.name.prefix(17)).uppercased() + "…" : s.name.uppercased())
-                        .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
-                    Text(String(s.pressure)).font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                        .font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2).lineLimit(1)
+                    Text(String(s.pressure)).font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
                     droidDots(s.droidIDs, byId: byId, max: 6)
                 }
                 .fixedSize()
             }
             if hidden > 0 {
-                Text("+\(hidden)").font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit().fixedSize()
+                Text("+\(hidden)").font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit().fixedSize()
             }
         }
         .padding(.horizontal, 12)
@@ -298,13 +298,13 @@ struct WeatherView: View {
         HStack(spacing: 12) {
             ForEach([ModeStatus.waiting, .working, .idle, .error, .done], id: \.self) { s in
                 HStack(spacing: 5) {
-                    Canvas { g, size in WeatherGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in WeatherGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            Text("L LOW · NEEDS ATTENTION   H HIGH · CALM").font(DS.Typeface.micro).tracking(0.7)
+            Text("L LOW · NEEDS ATTENTION   H HIGH · CALM").font(p.mono(9)).tracking(0.7)
                 .foregroundStyle(p.text3).lineLimit(1)
         }
         .padding(.horizontal, 12)
@@ -320,9 +320,9 @@ struct WeatherView: View {
         let x = min(max(pt.x + 12, 8), ctx.size.width - w - 8)
         let y = sc == .strip ? 4 : (pt.y + 56 > ctx.size.height ? max(pt.y - 52, 0) : pt.y + 12)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(d.status.label) · \(d.workstream ?? WeatherLayout.noWorkstreamName)")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -335,8 +335,8 @@ struct WeatherView: View {
 
 /// Station marks that read without colour (design language: dot, ring, hollow, square, check).
 enum WeatherGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -348,7 +348,7 @@ enum WeatherGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             g.stroke(Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
-                     with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+                     with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
                      with: .color(c), lineWidth: DS.Stroke.line)
@@ -361,11 +361,11 @@ enum WeatherGlyph {
         }
     }
 
-    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double) {
+    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double, palette: DS.Palette) {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: p, radius: r + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(palette.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 }
 

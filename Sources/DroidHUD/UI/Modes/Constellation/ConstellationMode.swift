@@ -23,7 +23,7 @@ struct ConstellationView: View {
     @State private var hoverPoint: CGPoint = .zero
     @State private var pinned = 0
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var isStrip: Bool { ctx.sizeClass == .strip }
     private var showsChrome: Bool { ctx.sizeClass == .regular || ctx.sizeClass == .large }
     private var showsNames: Bool { ctx.sizeClass != .strip && ctx.sizeClass != .compact }
@@ -87,7 +87,7 @@ struct ConstellationView: View {
             .help(hovered.flatMap { byId[$0] }.map { "\($0.title) · \($0.status.label)" } ?? "")
 
             if ctx.droids.isEmpty {
-                Text("NO STARS IN VIEW").dsLabel(p.text3).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("NO STARS IN VIEW").dsLabel(p.text3, in: p).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !isStrip { header(sim) }
             if showsChrome && !ctx.droids.isEmpty { legend }
@@ -141,7 +141,7 @@ struct ConstellationView: View {
         if showsNames {
             for c in sim.clusters() where c.name != "" {
                 let t = Text(ConstellationLayout.truncate(c.name.uppercased(), max: ctx.sizeClass == .column ? 18 : 24))
-                    .font(DS.Typeface.micro).tracking(0.8).foregroundColor(p.text3)
+                    .font(p.mono(9)).tracking(0.8).foregroundColor(p.text3)
                 let r = g.resolve(t)
                 let s = r.measure(in: CGSize(width: 200, height: 12))
                 let x = min(max(c.top.x - s.width / 2, 4), ctx.size.width - s.width - 4)
@@ -157,7 +157,7 @@ struct ConstellationView: View {
             let dim = d.status == .working && ConstellationLayout.brightness(lastActivity: d.lastActivity, now: ctx.now) < 0.5
             var gg = g
             if dim { gg.opacity = 0.5 }
-            ConstellationGlyph.draw(gg, d.status, at: pt, r: n.radius)
+            ConstellationGlyph.draw(gg, d.status, at: pt, r: n.radius, palette: p)
             if pinnedIDs.contains(n.id) {
                 // A pinned star gets a small tick below it.
                 var tick = Path()
@@ -173,7 +173,7 @@ struct ConstellationView: View {
             if ctx.sizeClass == .large && d.status == .waiting {
                 let side = ConstellationLayout.labelSide(for: pt, in: field)
                 let t = Text(ConstellationLayout.truncate(d.title.uppercased(), max: 26))
-                    .font(DS.Typeface.micro).tracking(0.6).foregroundColor(p.text2)
+                    .font(p.mono(9)).tracking(0.6).foregroundColor(p.text2)
                 let r = g.resolve(t)
                 let s = r.measure(in: CGSize(width: 220, height: 12))
                 let x = side == .trailing ? pt.x + n.radius + 8 : pt.x - n.radius - 8 - s.width
@@ -191,7 +191,7 @@ struct ConstellationView: View {
 
     private func header(_ sim: ConstellationSimulation) -> some View {
         HStack(spacing: 8) {
-            Text("Constellation").dsLabel(p.text2).lineLimit(1)
+            Text("Constellation").dsLabel(p.text2, in: p).lineLimit(1)
             Spacer(minLength: 4)
             if pinned > 0 && ctx.sizeClass != .compact {
                 Button {
@@ -199,14 +199,14 @@ struct ConstellationView: View {
                     pinned = 0
                     live = true
                 } label: {
-                    Text("RELEASE \(pinned)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text2)
+                    Text("RELEASE \(pinned)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text2)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
                 }
                 .buttonStyle(.plain)
                 .help("Let pinned stars drift back")
             } else if ctx.sizeClass != .column {
-                Text("\(ctx.droids.count) \(ctx.droids.count == 1 ? "STAR" : "STARS")").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("\(ctx.droids.count) \(ctx.droids.count == 1 ? "STAR" : "STARS")").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .monospacedDigit().lineLimit(1)
             }
         }
@@ -219,9 +219,9 @@ struct ConstellationView: View {
         HStack(spacing: 12) {
             ForEach([ModeStatus.waiting, .working, .idle, .error, .done], id: \.self) { s in
                 HStack(spacing: 5) {
-                    Canvas { g, size in ConstellationGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in ConstellationGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
                         .lineLimit(1)
                 }
             }
@@ -229,9 +229,9 @@ struct ConstellationView: View {
             if ctx.sizeClass == .large {
                 HStack(spacing: 5) {
                     Rectangle().fill(p.lineStrong).frame(width: 14, height: 1)
-                    Text("WORKSTREAM").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                    Text("WORKSTREAM").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     Rectangle().fill(p.line).frame(width: 14, height: 0.5).padding(.leading, 6)
-                    Text("MACHINE").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                    Text("MACHINE").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                 }
                 .lineLimit(1)
             }
@@ -248,9 +248,9 @@ struct ConstellationView: View {
         let y = hoverPoint.y + 56 > ctx.size.height ? max(hoverPoint.y - 52, 0) : hoverPoint.y + 12
         let where_ = [d.workstream, d.machine].compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(d.status.label)\(where_.isEmpty ? "" : " · " + where_)")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -263,12 +263,12 @@ struct ConstellationView: View {
 
 /// Status marks that read without colour (design language: dot, ring, hollow, square, check).
 enum ConstellationGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         // Clear the links behind every star so lines end at its edge.
         g.fill(Path(ellipseIn: CGRect(x: p.x - r - 1.5, y: p.y - r - 1.5, width: 2 * r + 3, height: 2 * r + 3)),
-               with: .color(DS.bg))
+               with: .color(palette.bg))
         switch s {
         case .working:
             g.fill(dot, with: .color(c))
@@ -279,7 +279,7 @@ enum ConstellationGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             g.stroke(Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
-                     with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+                     with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
                      with: .color(c), lineWidth: DS.Stroke.line)

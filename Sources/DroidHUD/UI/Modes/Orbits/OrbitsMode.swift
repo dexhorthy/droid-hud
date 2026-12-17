@@ -20,7 +20,7 @@ struct OrbitsView: View {
     @State private var hovered: String?
     @State private var hoverPoint: CGPoint = .zero
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var isStrip: Bool { ctx.sizeClass == .strip }
     private var isColumn: Bool { ctx.sizeClass == .column }
     private var showsChrome: Bool { ctx.sizeClass == .regular || ctx.sizeClass == .large }
@@ -81,7 +81,7 @@ struct OrbitsView: View {
             .help(hovered.flatMap { byId[$0] }.map { "\($0.title) · \($0.status.label)" } ?? "")
 
             if ctx.droids.isEmpty {
-                Text("NO BODIES IN ORBIT").dsLabel(p.text3).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("NO BODIES IN ORBIT").dsLabel(p.text3, in: p).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !isStrip { header }
             if showsChrome && !ctx.droids.isEmpty { legend }
@@ -107,12 +107,12 @@ struct OrbitsView: View {
             if !isStrip && ctx.sizeClass != .compact && labelY - lastLabelY >= 14 {
                 lastLabelY = labelY
                 let at = ellipse.point(fraction: f, angle: -.pi / 2)
-                g.draw(Text(OrbitsLayout.tickLabel(tick)).font(DS.Typeface.micro).foregroundColor(p.text3),
+                g.draw(Text(OrbitsLayout.tickLabel(tick)).font(p.mono(9)).foregroundColor(p.text3),
                        at: CGPoint(x: at.x + 3, y: at.y - 1), anchor: .bottomLeading)
             }
         }
         if isStrip {
-            g.draw(Text("AGE →").font(DS.Typeface.micro).tracking(0.7).foregroundColor(p.text3),
+            g.draw(Text("AGE →").font(p.mono(9)).tracking(0.7).foregroundColor(p.text3),
                    at: CGPoint(x: ellipse.center.x + ellipse.rx, y: ellipse.center.y), anchor: .trailing)
         }
 
@@ -139,11 +139,11 @@ struct OrbitsView: View {
                 // Far side of an edge-on orbit reads dimmer (a discrete step, not a gradient).
                 var gg = g
                 gg.opacity = 0.5
-                OrbitsGlyph.draw(gg, d.status, at: e.pt, r: e.r)
+                OrbitsGlyph.draw(gg, d.status, at: e.pt, r: e.r, palette: p)
             } else {
-                OrbitsGlyph.draw(g, d.status, at: e.pt, r: e.r)
+                OrbitsGlyph.draw(g, d.status, at: e.pt, r: e.r, palette: p)
             }
-            if d.status == .working && !ctx.reduceMotion { OrbitsGlyph.workingArc(g, at: e.pt, r: e.r, phase: arcPhase) }
+            if d.status == .working && !ctx.reduceMotion { OrbitsGlyph.workingArc(g, at: e.pt, r: e.r, phase: arcPhase, palette: p) }
             if d.status == .waiting, let rp = sim.clock.ripple(of: d.id, at: t) {
                 let rr = e.r * (1 + 0.8 * CGFloat(rp)) * 1.7
                 var gg = g
@@ -158,7 +158,7 @@ struct OrbitsView: View {
             }
             if ctx.sizeClass == .large, d.status == .waiting {
                 let age = d.startedAt.map { OrbitsLayout.ageLabel(ctx.now.timeIntervalSince($0)) } ?? "—"
-                let label = Text("\(d.title.uppercased()) · \(age)").font(DS.Typeface.micro).tracking(0.6).foregroundColor(p.text2)
+                let label = Text("\(d.title.uppercased()) · \(age)").font(p.mono(9)).tracking(0.6).foregroundColor(p.text2)
                 let res = g.resolve(label)
                 let s = res.measure(in: CGSize(width: 180, height: 12))
                 let leftSide = e.pt.x + e.r + 8 + s.width > ctx.size.width - 8
@@ -186,10 +186,10 @@ struct OrbitsView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("Orbits").dsLabel(p.text2)
+            Text("Orbits").dsLabel(p.text2, in: p)
             Spacer(minLength: 4)
             Text(ctx.sizeClass == .compact || isColumn ? bodiesLabel : "RADIUS = AGE · " + bodiesLabel)
-                .font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
+                .font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).monospacedDigit().lineLimit(1)
         }
         .padding(.horizontal, 12)
         .padding(.top, showsChrome ? 12 : 8)
@@ -200,15 +200,15 @@ struct OrbitsView: View {
         HStack(spacing: 12) {
             ForEach([ModeStatus.waiting, .working, .idle, .error, .done], id: \.self) { s in
                 HStack(spacing: 5) {
-                    Canvas { g, size in OrbitsGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in OrbitsGlyph.draw(g, s, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(s.label).font(DS.Typeface.micro).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
+                    Text(s.label).font(p.mono(9)).tracking(0.7).textCase(.uppercase).foregroundStyle(p.text3)
                         .lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
             if ctx.sizeClass == .large {
-                Text("SIZE = TOKENS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
+                Text("SIZE = TOKENS").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1)
             }
         }
         .padding(.horizontal, 12)
@@ -226,12 +226,12 @@ struct OrbitsView: View {
             Rectangle().fill(p.line).frame(height: DS.Stroke.line)
             ForEach(sorted.prefix(rows)) { d in
                 HStack(spacing: 8) {
-                    Canvas { g, size in OrbitsGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3) }
+                    Canvas { g, size in OrbitsGlyph.draw(g, d.status, at: CGPoint(x: size.width / 2, y: size.height / 2), r: 3, palette: p) }
                         .frame(width: 12, height: 12)
-                    Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text2).lineLimit(1).truncationMode(.tail)
+                    Text(d.title).font(p.sans(11)).foregroundStyle(p.text2).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 4)
                     Text(d.startedAt.map { OrbitsLayout.ageLabel(ctx.now.timeIntervalSince($0)) } ?? "—")
-                        .font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                        .font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 24)
@@ -242,7 +242,7 @@ struct OrbitsView: View {
                 .help("\(d.title) · \(d.status.label)")
             }
             if sorted.count > rows && rows > 0 {
-                Text("+\(sorted.count - rows) MORE").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("+\(sorted.count - rows) MORE").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 4)
             }
         }
@@ -257,9 +257,9 @@ struct OrbitsView: View {
         let age = d.startedAt.map { OrbitsLayout.ageLabel(ctx.now.timeIntervalSince($0)) } ?? "—"
         let tokens = d.tokens.map { OrbitsLayout.tokenLabel($0) } ?? "—"
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
             Text("\(d.status.label) · AGE \(age) · \(tokens) TOK")
-                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+                .dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -272,8 +272,8 @@ struct OrbitsView: View {
 
 /// Status marks that read without colour (design language: dot, ring, hollow, square, check).
 enum OrbitsGlyph {
-    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat) {
-        let c = DS.status(s)
+    static func draw(_ g: GraphicsContext, _ s: ModeStatus, at p: CGPoint, r: CGFloat, palette: DS.Palette) {
+        let c = palette.status(s)
         let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -285,7 +285,7 @@ enum OrbitsGlyph {
                      with: .color(c), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
         case .idle:
             g.stroke(Path(ellipseIn: CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
-                     with: .color(DS.Palette.dark.text3), lineWidth: DS.Stroke.line)
+                     with: .color(palette.text3), lineWidth: DS.Stroke.line)
         case .error:
             g.stroke(Path(CGRect(x: p.x - r + 0.5, y: p.y - r + 0.5, width: 2 * r - 1, height: 2 * r - 1)),
                      with: .color(c), lineWidth: DS.Stroke.line)
@@ -298,11 +298,11 @@ enum OrbitsGlyph {
         }
     }
 
-    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double) {
+    static func workingArc(_ g: GraphicsContext, at p: CGPoint, r: CGFloat, phase: Double, palette: DS.Palette) {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: p, radius: r + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(palette.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 }
 

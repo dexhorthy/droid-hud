@@ -12,7 +12,7 @@ struct BattleView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var W: CGFloat { ctx.size.width }
     private var H: CGFloat { ctx.size.height }
@@ -90,15 +90,15 @@ struct BattleView: View {
     private func header(_ party: [BattleLayout.Member], foes: [BattleLayout.Enemy], waiting: Int) -> some View {
         let alive = foes.filter { !$0.defeated }.count
         return HStack(spacing: 10) {
-            Text("Battle").dsLabel(p.text2).lineLimit(1).fixedSize()
+            Text("Battle").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
             Spacer(minLength: 4)
             if waiting > 0 {
-                Text("CMD \(waiting)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
+                Text("CMD \(waiting)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
             }
             if !small {
-                Text("PARTY \(party.count)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
+                Text("PARTY \(party.count)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
             }
-            Text("FOES \(alive)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
+            Text("FOES \(alive)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 12)
         .padding(.top, small ? 6 : 10)
@@ -120,7 +120,7 @@ struct BattleView: View {
                     .position(c)
             }
             if grid.hidden > 0 && sc != .compact {
-                Text("+\(grid.hidden) FOES").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("+\(grid.hidden) FOES").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .position(x: box.maxX - 30, y: box.maxY - 4)
             }
         }
@@ -136,12 +136,12 @@ struct BattleView: View {
         return VStack(spacing: 3) {
             Canvas { g, s in drawFoe(g, in: s, scale: scale, defeated: e.defeated, hovered: hovered == key) }
                 .frame(width: spriteSide, height: spriteSide)
-            Text(e.name.uppercased()).font(DS.Typeface.micro).tracking(0.6)
+            Text(e.name.uppercased()).font(p.mono(9)).tracking(0.6)
                 .foregroundStyle(e.defeated ? p.text3 : p.text2).lineLimit(1).truncationMode(.tail)
             if !small || sc == .column {
                 HStack(spacing: 4) {
                     bar(e.hp, color: e.defeated ? p.line : p.text2, width: min(size.width * 0.6, 90))
-                    Text(e.defeated ? "DOWN" : "×\(e.remaining)").font(DS.Typeface.micro)
+                    Text(e.defeated ? "DOWN" : "×\(e.remaining)").font(p.mono(9))
                         .foregroundStyle(urgent ? p.accent : p.text3).monospacedDigit().fixedSize()
                 }
             }
@@ -193,9 +193,9 @@ struct BattleView: View {
         let shown = Array(party.prefix(party.count > maxRows ? maxRows - 1 : maxRows))
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("PARTY").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("PARTY").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                 Spacer()
-                if sc != .compact { Text("HP · MP").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3) }
+                if sc != .compact { Text("HP · MP").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3) }
             }
             .frame(height: 16)
             Rectangle().fill(p.line).frame(height: DS.Stroke.line)
@@ -204,7 +204,7 @@ struct BattleView: View {
                     .overlay(alignment: .bottom) { Rectangle().fill(p.line).frame(height: DS.Stroke.hairline) }
             }
             if party.count > shown.count {
-                Text("+\(party.count - shown.count) IN RESERVE").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("+\(party.count - shown.count) IN RESERVE").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                     .frame(height: rowH, alignment: .leading)
             }
         }
@@ -212,24 +212,24 @@ struct BattleView: View {
 
     private func member(_ m: BattleLayout.Member) -> some View {
         let barW: CGFloat = sc == .large ? 90 : (sc == .compact ? 54 : 64)
-        let hpColor: Color = m.status == .error ? DS.status(.error) : (m.status == .waiting ? p.accent : p.text2)
+        let hpColor: Color = m.status == .error ? p.status(.error) : (m.status == .waiting ? p.accent : p.text2)
         return HStack(spacing: 7) {
             glyph(m.status).frame(width: 12, height: 12)
             VStack(alignment: .leading, spacing: 3) {
-                Text(m.title).font(DS.Typeface.micro).foregroundStyle(hovered == m.id ? p.text : p.text2)
+                Text(m.title).font(p.mono(9)).foregroundStyle(hovered == m.id ? p.text : p.text2)
                     .lineLimit(1).truncationMode(.tail)
                 if sc != .compact {
                     HStack(spacing: 4) {
                         bar(m.hp, color: hpColor, width: barW)
                         bar(m.mp, color: p.text3, width: barW * 0.6)
-                        Text(BattleLayout.mpText(m.tokens)).font(DS.Typeface.micro).foregroundStyle(p.text3).monospacedDigit()
+                        Text(BattleLayout.mpText(m.tokens)).font(p.mono(9)).foregroundStyle(p.text3).monospacedDigit()
                             .lineLimit(1).fixedSize()
                     }
                 }
             }
             Spacer(minLength: 2)
             if sc == .compact { bar(m.hp, color: hpColor, width: barW) }
-            Text(BattleLayout.stateWord(m.status)).font(DS.Typeface.micro).tracking(0.5)
+            Text(BattleLayout.stateWord(m.status)).font(p.mono(9)).tracking(0.5)
                 .foregroundStyle(m.status == .waiting ? p.accent : p.text3)
                 .frame(width: 34, alignment: .trailing)
         }
@@ -258,7 +258,7 @@ struct BattleView: View {
     private func drawGlyph(_ g: GraphicsContext, _ s: ModeStatus, in size: CGSize, phase: Double?) {
         let c = CGPoint(x: size.width / 2, y: size.height / 2)
         let r: CGFloat = 2.6
-        let col = DS.status(s)
+        let col = p.status(s)
         let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
         switch s {
         case .working:
@@ -306,10 +306,10 @@ struct BattleView: View {
     private func logBox(_ lines: [BattleLayout.LogLine]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if lines.isEmpty {
-                Text("Nothing happened.").font(DS.Typeface.micro).foregroundStyle(p.text3)
+                Text("Nothing happened.").font(p.mono(9)).foregroundStyle(p.text3)
             }
             ForEach(lines, id: \.droidID) { l in
-                Text(l.text).font(DS.Typeface.micro).foregroundStyle(l.urgent ? p.accent : p.text2)
+                Text(l.text).font(p.mono(9)).foregroundStyle(l.urgent ? p.accent : p.text2)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -325,13 +325,13 @@ struct BattleView: View {
     private func commandBox(_ m: BattleLayout.Member, more: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
-                Text(m.title).font(DS.Typeface.micro).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
-                if more > 0 { Text("+\(more)").font(DS.Typeface.micro).foregroundStyle(p.accent).fixedSize() }
+                Text(m.title).font(p.mono(9)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+                if more > 0 { Text("+\(more)").font(p.mono(9)).foregroundStyle(p.accent).fixedSize() }
             }
             ForEach(Array(BattleLayout.commands.enumerated()), id: \.offset) { i, c in
                 HStack(spacing: 4) {
-                    Text(i == 0 ? "▶" : " ").font(DS.Typeface.micro).foregroundStyle(p.accent)
-                    Text(c).font(DS.Typeface.micro).tracking(0.8).foregroundStyle(i == 0 ? p.accent : p.text2)
+                    Text(i == 0 ? "▶" : " ").font(p.mono(9)).foregroundStyle(p.accent)
+                    Text(c).font(p.mono(9)).tracking(0.8).foregroundStyle(i == 0 ? p.accent : p.text2)
                 }
             }
             Spacer(minLength: 0)
@@ -345,7 +345,7 @@ struct BattleView: View {
     }
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -358,12 +358,12 @@ struct BattleView: View {
         let live = foes.filter { !$0.defeated }
         let fighters = party.filter { $0.status != .waiting }.prefix(4)
         return HStack(spacing: 12) {
-            Text("Battle").dsLabel(p.text2).lineLimit(1).fixedSize()
-            Text("FOES \(live.count)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+            Text("Battle").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
+            Text("FOES \(live.count)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             ForEach(live.prefix(W >= 1100 ? 3 : 2)) { e in
                 HStack(spacing: 4) {
                     Text(e.name.count > 12 ? String(e.name.prefix(11)).uppercased() + "…" : e.name.uppercased())
-                        .font(DS.Typeface.micro).tracking(0.6).foregroundStyle(p.text2).lineLimit(1)
+                        .font(p.mono(9)).tracking(0.6).foregroundStyle(p.text2).lineLimit(1)
                     bar(e.hp, color: p.text2, width: 36)
                 }
                 .fixedSize()
@@ -374,7 +374,7 @@ struct BattleView: View {
                 ForEach(Array(fighters)) { m in
                     HStack(spacing: 3) {
                         glyph(m.status).frame(width: 12, height: 12)
-                        bar(m.hp, color: m.status == .error ? DS.status(.error) : p.text2, width: 26)
+                        bar(m.hp, color: m.status == .error ? p.status(.error) : p.text2, width: 26)
                     }
                     .contentShape(Rectangle())
                     .help("\(m.title) · \(m.status.label)")
@@ -386,9 +386,9 @@ struct BattleView: View {
             if let first = waiting.first {
                 HStack(spacing: 6) {
                     Text(first.title.count > 12 ? String(first.title.prefix(11)) + "…" : first.title)
-                        .font(DS.Typeface.micro).foregroundStyle(p.text).lineLimit(1)
-                    Text("▶FIGHT  ITEM  RUN").font(DS.Typeface.micro).tracking(0.6).foregroundStyle(p.accent)
-                    if waiting.count > 1 { Text("+\(waiting.count - 1)").font(DS.Typeface.micro).foregroundStyle(p.accent) }
+                        .font(p.mono(9)).foregroundStyle(p.text).lineLimit(1)
+                    Text("▶FIGHT  ITEM  RUN").font(p.mono(9)).tracking(0.6).foregroundStyle(p.accent)
+                    if waiting.count > 1 { Text("+\(waiting.count - 1)").font(p.mono(9)).foregroundStyle(p.accent) }
                 }
                 .padding(.horizontal, 6).padding(.vertical, 3)
                 .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).strokeBorder(p.accent, lineWidth: DS.Stroke.line))
@@ -397,7 +397,7 @@ struct BattleView: View {
                 .help("\(first.title) · \(first.status.label)")
                 .onTapGesture { ctx.open(first.id) }
             } else if party.isEmpty {
-                Text("ALL QUIET").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).fixedSize()
+                Text("ALL QUIET").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).fixedSize()
             }
         }
         .padding(.leading, 12)
