@@ -65,7 +65,13 @@ final class HUDStore: ObservableObject {
             MainActor.assumeIsolated { self?.objectWillChange.send() }
         }
         attract.bind(self)
+        reconnectWatcher = ReconnectWatcher { [weak self] in
+            guard let self, !self.connection.isHealthy, let engine = self.engine else { return }
+            Task { await engine.refreshNow() }
+        }
     }
+
+    private var reconnectWatcher: ReconnectWatcher?
 
     /// Theme id from `--theme` / `DROIDHUD_THEME`. It wins over `settings.themeId` for this process and is
     /// never saved; picking a theme in the app clears it.
