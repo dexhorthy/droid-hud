@@ -1,6 +1,6 @@
 # Droid HUD
 
-A native macOS heads-up display for every Factory droid you have running. It lives in the menu bar, floats a translucent HUD over your desktop, and tells you the moment a droid finishes or needs you. You can approve permission prompts, answer questions and reply without opening Factory.
+A native macOS heads-up display for every Factory droid you have running. It lives in the menu bar, floats a HUD over your desktop, and tells you the moment a droid finishes or needs you. You can approve permission prompts, answer questions and reply without opening Factory.
 
 It ships with a terminal twin, `droidhud`, that runs anywhere Swift runs (including Linux) and uses the same engine.
 
@@ -8,14 +8,14 @@ It ships with a terminal twin, `droidhud`, that runs anywhere Swift runs (includ
 
 | HUD panel | Menu bar popover |
 | --- | --- |
-| ![HUD panel mockup](design/mockups/hud-panel-midnight.png) | ![Menu bar popover mockup](design/mockups/menubar-popover.png) |
+| ![HUD panel mockup](design/mockups/hud-panel.png) | ![Menu bar popover mockup](design/mockups/menubar-popover.png) |
 
-More: [dashboard](design/mockups/dashboard.png), [all six themes](design/mockups/hud-themes.png), [notification](design/mockups/notification.png).
+More: [dashboard](design/mockups/dashboard.png), [Factory Dark and Light themes](design/mockups/hud-themes.png), [notification](design/mockups/notification.png).
 
 ## What it does
 
 - **Menu bar item** with a live count of droids that need you, a pulsing icon, and a popover with every droid, workstream and recent event.
-- **Floating HUD panel** that stays on top across Spaces, with themes (Midnight Glass, Phosphor, Amber, Synthwave, Factory Orange, Paper), opacity, click-through and corner snapping.
+- **Floating HUD panel** that stays on top across Spaces, with themes (Factory Dark by default, Factory Light, Midnight Glass, Phosphor, Amber, Synthwave, Paper), opacity, click-through and corner snapping.
 - **Act in place**: allow or deny permission prompts, answer ask-user questions, send a reply, interrupt a droid. These use Factory's documented session endpoints. Factory enables replies and interrupts for selected orgs only, and some prompt options can only be chosen in Factory. When the API says no, the HUD tells you and opens the session in Factory.
 - **Notifications** with actions (Allow once, Reply, Open, Mute), quiet hours, per-event choices, sounds and optional speech.
 - **Dashboard window** with fleet stats, activity charts, a session browser, automations and their runs, computers and their metrics, and message search.

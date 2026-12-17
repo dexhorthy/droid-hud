@@ -48,7 +48,7 @@ Status legend:
 31. **built** Right-click menu with quick actions.
 32. **built** Floating HUD panel that stays on top, on every Space and over full-screen apps.
 33. **built** Compact and expanded HUD layouts.
-34. **built** Eight themes: Factory Dark (the default), Factory Light, and six others, including a retro phosphor theme with scanlines and glow.
+34. **built** Seven themes: Factory Dark (the default), Factory Light, Midnight Glass, Phosphor, Amber Terminal, Synthwave and Paper, including a retro phosphor theme with scanlines and glow.
 35. **built** Factory look: Geist and Geist Mono are bundled in the app (OFL), labels and buttons use uppercase Geist Mono, surfaces are flat with 1px hairlines and small corners, and the accent is Factory orange. Buttons pick black or white text by fill brightness.
 36. **built** HUD opacity, click-through and corner snapping, with a remembered position.
 37. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
