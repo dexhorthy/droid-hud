@@ -119,7 +119,7 @@ final class KitchenLayoutTests: XCTestCase {
                     d("s", .done, ws: "ops")]
         XCTAssertEqual(KitchenLayout.quiet(list), [.init(name: "prep", resting: 2), .init(name: "ops", resting: 1)])
         XCTAssertEqual(KitchenLayout.footer(list), "4 resting · 1 served")
-        XCTAssertEqual(KitchenLayout.footer(list, shown: 3), "1 resting · 1 served")
+        XCTAssertEqual(KitchenLayout.footer(list, shown: 3), "1 more resting · 1 served")
     }
 
     /// The live fleet's calm shape at 296×445: one busy station with 12 cooking, five quiet ones.
@@ -159,5 +159,51 @@ final class KitchenLayoutTests: XCTestCase {
                 for i in p.rails.indices { XCTAssertLessThanOrEqual(p.shown(i), p.lines[i] * p.perLine) }
             }
         }
+    }
+    /// The live window on real data: one busy station with 12 cooking (some titles wrap), five quiet
+    /// stations, and nothing for the bottom line, so its room goes to tickets.
+    func testNoRailShowsMoreWhileAnotherTicketFits() {
+        let busy = (0..<12).map { d("w\($0)", .working, ws: "droid-hud", start: Double($0)) }
+        let resting = [("sec", 7), ("none", 3), ("research", 2), ("migration", 1), ("local", 1)].flatMap { (s: (String, Int)) -> [ModeDroid] in
+            (0..<s.1).map { d("\(s.0)-\($0)", .idle, ws: s.0) }
+        }
+        let all = busy + resting
+        let quiet = KitchenLayout.quiet(all)
+        let tall: Set<String> = ["w3", "w5", "w8"]
+        func cost(_ x: ModeDroid) -> Double { tall.contains(x.id) ? 57 : 41 }
+        let footerAlways = KitchenLayout.footer(all, shown: quiet.reduce(0) { $0 + $1.resting }) != nil
+        XCTAssertFalse(footerAlways)
+        for h in stride(from: 200.0, through: 700, by: 7) {
+            let p = KitchenLayout.plan(KitchenLayout.rails(all), perLine: 1, height: h, railOverhead: 18,
+                                       quiet: quiet.count, quietHeight: 22, footer: 32, footerAlways: footerAlways,
+                                       lineHeight: cost)
+            for i in p.rails.indices where p.hidden(i) > 0 {
+                let next = p.rails[i].droids[p.shown(i)]
+                XCTAssertLessThan(p.spare, cost(next), "h=\(h): +\(p.hidden(i)) with \(p.spare)pt left")
+            }
+            XCTAssertGreaterThanOrEqual(p.spare, 0, "h=\(h)")
+        }
+        // 296×445 live window: 401pt below the title bar, 12pt padding. Without a bottom line to reserve,
+        // the station shows a ticket more than it did with 32pt held back.
+        let live = KitchenLayout.plan(KitchenLayout.rails(all), perLine: 1, height: 401 - 24, railOverhead: 18,
+                                      quiet: quiet.count, quietHeight: 22, footer: 32, lineHeight: cost)
+        let reserved = KitchenLayout.plan(KitchenLayout.rails(all), perLine: 1, height: 401 - 24 - 32,
+                                          railOverhead: 18, quiet: quiet.count, quietHeight: 22, lineHeight: cost)
+        XCTAssertEqual(live.quiet, 5)
+        XCTAssertGreaterThan(live.shown(0), reserved.shown(0))
+    }
+
+    func testBottomLineIsReservedOnlyWhenItShows() {
+        let busy = (0..<12).map { d("w\($0)", .working, ws: "hud", start: Double($0)) }
+        let quiet = (0..<6).map { d("q\($0)", .idle, ws: "q\($0)") }
+        // Not every quiet row fits, so the bottom line will show and its room is held back.
+        let p = KitchenLayout.plan(KitchenLayout.rails(busy + quiet), perLine: 1, height: 120, railOverhead: 18,
+                                   quiet: 6, quietHeight: 22, footer: 32, lineHeight: { _ in 41 })
+        XCTAssertLessThan(p.quiet, 6)
+        XCTAssertLessThanOrEqual(18 + 41 * Double(p.shown(0)) + 22 * Double(p.quiet), 120 - 32)
+        // A served droid always puts a bottom line up.
+        let served = KitchenLayout.plan(KitchenLayout.rails(busy), perLine: 1, height: 200, railOverhead: 18,
+                                        footer: 32, footerAlways: true, lineHeight: { _ in 41 })
+        XCTAssertEqual(served.shown(0), 3)
     }
 }

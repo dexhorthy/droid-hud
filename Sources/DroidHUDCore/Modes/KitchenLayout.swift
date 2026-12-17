@@ -133,11 +133,12 @@ public enum KitchenLayout {
     }
 
     /// The quiet bottom line, e.g. "14 resting · 3 served"; nil when both are zero. `shown` resting
-    /// droids already have a quiet-station row and aren't counted again.
+    /// droids already have a quiet-station row and aren't counted again; the rest are "N more resting"
+    /// so the rows and the bottom line add up.
     /// `cooking` is station tickets with no room on screen ("4 more cooking").
     public static func footer(_ droids: [ModeDroid], shown: Int = 0, cooking: Int = 0) -> String? {
         let resting = max(0, resting(droids).count - shown), served = pass(droids).count
-        let parts = [cooking > 0 ? "\(cooking) more cooking" : nil, resting > 0 ? "\(resting) resting" : nil,
+        let parts = [cooking > 0 ? "\(cooking) more cooking" : nil, resting > 0 ? (shown > 0 ? "\(resting) more resting" : "\(resting) resting") : nil,
                      served > 0 ? "\(served) served" : nil].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -162,6 +163,8 @@ public enum KitchenLayout {
         public var quiet: Int = 0
         /// Station tickets with no room at all (the needs-you rail took it); counted in the footer.
         public var dropped: Int = 0
+        /// Height left over once everything is placed; always less than the next hidden line needs.
+        public var spare: Double = 0
 
         /// Tickets rail `i` can show; the rest are counted as "+N" beside the rail's name.
         public func shown(_ i: Int) -> Int { min(rails[i].droids.count, lines[i] * perLine) }
@@ -183,10 +186,26 @@ public enum KitchenLayout {
     /// The needs-you rail comes first and gets every line it needs that fits, so a droid waiting on you is
     /// never hidden while a working one shows. Station rails then get one line each in order; ones that
     /// don't fit merge into a last "Other stations" rail, or are dropped (and counted) if even that won't
-    /// fit. Then `quiet` station rows of `quietHeight`, then more lines for crowded stations in order.
+    /// fit. Then `quiet` station rows of `quietHeight`, then more lines for crowded stations in order,
+    /// each line added while it fits, whatever its height.
+    ///
+    /// `footer` is the bottom line's height. It is only taken from `height` when the bottom line will show:
+    /// always if `footerAlways`, otherwise only when quiet rows fold or tickets are dropped.
     public static func plan(_ rails: [Rail], perLine: Int, height: Double, railOverhead: Double = 0,
-                            quiet: Int = 0, quietHeight: Double = 0,
+                            quiet: Int = 0, quietHeight: Double = 0, footer: Double = 0, footerAlways: Bool = false,
                             lineHeight: (ModeDroid) -> Double) -> Plan {
+        func lay(_ h: Double) -> Plan {
+            layout(rails, perLine: perLine, height: h, railOverhead: railOverhead, quiet: quiet,
+                   quietHeight: quietHeight, lineHeight: lineHeight)
+        }
+        if footer <= 0 { return lay(height) }
+        if footerAlways { return lay(height - footer) }
+        let full = lay(height)
+        return full.quiet < quiet || full.dropped > 0 ? lay(height - footer) : full
+    }
+
+    private static func layout(_ rails: [Rail], perLine: Int, height: Double, railOverhead: Double,
+                               quiet: Int, quietHeight: Double, lineHeight: (ModeDroid) -> Double) -> Plan {
         let per = max(1, perLine)
         func lineCost(_ r: Rail, _ k: Int) -> Double {
             r.droids.dropFirst(k * per).prefix(per).map(lineHeight).max() ?? 0
@@ -246,6 +265,7 @@ public enum KitchenLayout {
         var plan = Plan(rails: kept, lines: lines, perLine: per)
         plan.quiet = quietRows
         plan.dropped = dropped
+        plan.spare = spare
         return plan
     }
 

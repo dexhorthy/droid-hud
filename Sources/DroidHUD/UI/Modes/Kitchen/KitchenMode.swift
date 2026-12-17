@@ -84,11 +84,11 @@ struct KitchenModeView: View {
             let quietStations = KitchenLayout.quiet(ctx.droids)
             let fit = KitchenLayout.fit(width: Double(width), minTicket: Double(m.minTicket), gap: Double(m.gap))
             let ticketW = CGFloat(fit.ticket)
-            // The footer's room is always reserved, so quiet rows never push it off.
-            let railsHeight = geo.size.height - 2 * m.pad - 24 - DS.space(2)
-            let plan = KitchenLayout.plan(rails, perLine: fit.perLine, height: Double(railsHeight),
+            let allQuiet = quietStations.reduce(0) { $0 + $1.resting }
+            let plan = KitchenLayout.plan(rails, perLine: fit.perLine, height: Double(geo.size.height - 2 * m.pad),
                                           railOverhead: Double(m.label), quiet: quietStations.count,
-                                          quietHeight: Double(Self.quietRow)) {
+                                          quietHeight: Double(Self.quietRow), footer: Double(24 + DS.space(2)),
+                                          footerAlways: KitchenLayout.footer(ctx.droids, shown: allQuiet) != nil) {
                 Double(ticketHeight($0, width: ticketW) + m.clip + m.gap)
             }
             let quietShown = Array(quietStations.prefix(plan.quiet))
