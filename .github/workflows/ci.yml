@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-secrets.sh --all
+
+  linux-core:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --product droidhud
+      - run: swift test --parallel
+      - name: CLI smoke test (demo mode)
+        run: |
+          .build/debug/droidhud --demo --no-color status
+          .build/debug/droidhud --demo --no-color needs
+          .build/debug/droidhud --demo --no-color export md > /dev/null
+
+  macos-app:
+    name: macOS app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: swift --version
+      - run: swift build -c release
+      - run: swift test --parallel
+      - name: Bundle app
+        run: scripts/bundle-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidHUD-app
+          path: dist/DroidHUD.zip
+          if-no-files-found: error
