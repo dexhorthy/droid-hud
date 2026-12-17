@@ -30,7 +30,7 @@ enum HUDCorner: String, Codable, CaseIterable, Identifiable {
 /// User preferences, persisted as one JSON blob in UserDefaults. Never holds API keys.
 struct AppSettings: Codable, Equatable {
     var themeId = HUDTheme.defaultTheme.id
-    var hudOpacity = 0.92
+    var hudOpacity = HUDOpacity.default
     /// Id of the selected HUD view mode (see `ModeRegistry`).
     var hudModeId = "cards"
     /// Last window size preset picked in the view switcher; `free` once the user resizes by hand.
@@ -102,7 +102,8 @@ struct AppSettings: Codable, Equatable {
             do { if let value = try c.decodeIfPresent(T.self, forKey: k) { return value } } catch {}
             return fallback
         }
-        themeId = v(.themeId, d.themeId); hudOpacity = v(.hudOpacity, d.hudOpacity)
+        themeId = v(.themeId, d.themeId)
+        hudOpacity = HUDOpacity.migrate(try? c.decodeIfPresent(Double.self, forKey: .hudOpacity))
         if let id = try? c.decodeIfPresent(String.self, forKey: .hudModeId) {
             hudModeId = id
         } else {
