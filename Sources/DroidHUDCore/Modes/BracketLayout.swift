@@ -104,8 +104,9 @@ public enum BracketLayout {
     public static let roundNames = ["Round 1", "Quarters", "Semis", "Final"]
     public static let shortNames = ["R1", "QF", "SF", "F"]
     public static var roundCount: Int { roundNames.count }
-    /// A droid with no progress figure advances by age and reaches the final after this long.
-    public static let fullRun: TimeInterval = 2 * 3600
+    /// Share of the field without a progress figure seeded into each round by age, youngest
+    /// first: a bracket halves each round, so 8/15 play round 1, 4/15 the quarters, and so on.
+    public static let rankCuts: [Double] = [8.0 / 15, 12.0 / 15, 14.0 / 15]
     public static let matchHeight: CGFloat = 30
 
     public static func arrangement(_ size: CGSize) -> BracketArrangement {
@@ -116,13 +117,29 @@ public enum BracketLayout {
         return .bracket
     }
 
-    /// The round a droid has reached, or nil once it is done (a winner). Idle droids without a
-    /// progress figure stay in round 1 rather than advancing by age.
+    /// The round a droid's progress puts it in, or nil once it is done (a winner). Without a
+    /// progress figure this is round 1; `layout` seeds those droids by age rank instead.
     public static func round(_ c: BracketInput, now: Date) -> Int? {
         if c.status == .done { return nil }
-        let byAge = c.status == .idle ? nil : c.startedAt.map { now.timeIntervalSince($0) / fullRun }
-        let p = max(0, min(1, c.progress ?? byAge ?? 0))
+        let p = max(0, min(1, c.progress ?? 0))
         return min(roundCount - 1, Int(p * Double(roundCount)))
+    }
+
+    /// The round for the droid at `rank` (0 is the youngest) among `count` droids seeded by age.
+    /// Real sessions run for hours with no progress figure, so an absolute age scale would put
+    /// them all in the final; ranking them keeps the bracket's shape.
+    public static func roundByRank(_ rank: Int, of count: Int) -> Int {
+        let f = (Double(rank) + 0.5) / Double(max(count, 1))
+        return rankCuts.firstIndex { f < $0 } ?? roundCount - 1
+    }
+
+    /// Droids without progress that are still playing, youngest first (idle ones stay in round 1).
+    static func seeded(_ inputs: [BracketInput]) -> [String: Int] {
+        let field = inputs.filter { $0.progress == nil && $0.status != .done && $0.status != .idle }
+            .sorted { ($0.startedAt ?? .distantFuture, $0.id) > ($1.startedAt ?? .distantFuture, $1.id) }
+        var out: [String: Int] = [:]
+        for (i, c) in field.enumerated() { out[c.id] = roundByRank(i, of: field.count) }
+        return out
     }
 
     /// Pairs a round's droids into matches, most urgent first, so droids that need you meet early in the column.
@@ -146,8 +163,9 @@ public enum BracketLayout {
                               arrangement: BracketArrangement, now: Date) -> BracketBoard {
         var byRound = Array(repeating: [BracketInput](), count: roundCount)
         var done: [BracketInput] = []
+        let seeds = seeded(inputs)
         for c in inputs {
-            if let r = round(c, now: now) { byRound[r].append(c) } else { done.append(c) }
+            if let r = round(c, now: now) { byRound[seeds[c.id] ?? r].append(c) } else { done.append(c) }
         }
         let winners = done.sorted { ($0.startedAt ?? .distantPast, $0.id) > ($1.startedAt ?? .distantPast, $1.id) }.map(\.id)
         let paired = byRound.map(pairs)

@@ -29,9 +29,22 @@ final class BracketLayoutTests: XCTestCase {
         XCTAssertEqual(BracketLayout.round(.init(id: "a", status: .working, progress: 0.6), now: now), 2)
         XCTAssertEqual(BracketLayout.round(.init(id: "a", status: .working, progress: 1), now: now), 3)
         XCTAssertNil(BracketLayout.round(.init(id: "a", status: .done, progress: 0.2), now: now))
-        let old = now.addingTimeInterval(-10 * BracketLayout.fullRun)
-        XCTAssertEqual(BracketLayout.round(.init(id: "a", status: .working, startedAt: old), now: now), 3)
-        XCTAssertEqual(BracketLayout.round(.init(id: "a", status: .idle, startedAt: old), now: now), 0)
+        XCTAssertEqual(BracketLayout.round(.init(id: "a", status: .working), now: now), 0)
+    }
+
+    func testDroidsWithoutProgressAreSeededByAgeIntoABracketShape() {
+        // 15 long-running droids with no progress figure: 8 / 4 / 2 / 1 from youngest to oldest.
+        let field = (0..<15).map {
+            BracketInput(id: "d\($0)", status: .working, startedAt: now.addingTimeInterval(-3600 * Double(3 + $0)))
+        }
+        let b = BracketLayout.layout(field, size: .init(width: 800, height: 600), arrangement: .bracket, now: now)
+        XCTAssertEqual(b.rounds.map(\.droids), [8, 4, 2, 1])
+        XCTAssertEqual(b.match(containing: "d14")?.round, 3)
+        XCTAssertEqual(b.match(containing: "d0")?.round, 0)
+        let idle = BracketInput(id: "i", status: .idle, startedAt: now.addingTimeInterval(-36_000))
+        let one = BracketLayout.layout([idle, field[14]], size: .init(width: 800, height: 600), arrangement: .bracket, now: now)
+        XCTAssertEqual(one.match(containing: "i")?.round, 0)
+        XCTAssertEqual(one.match(containing: "d14")?.round, 0)
     }
 
     func testPairsPutNeedsYouFirstAndLeaveAByeLast() {
