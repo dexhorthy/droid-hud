@@ -105,7 +105,8 @@ struct FishingModeView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 PondCanvas(pond: layout, inset: inset, top: top, hovered: hovered, reduceMotion: ctx.reduceMotion,
-                           start: ctx.now, showLines: layout.droids.count <= 24 && ctx.sizeClass != .strip)
+                           start: ctx.now, showLines: layout.droids.count <= 24 && ctx.sizeClass != .strip,
+                           labels: labelPolicy(count: layout.droids.count))
                 if layout.hidden > 0 {
                     Text("+\(layout.hidden)").font(DS.Typeface.micro).foregroundStyle(DS.textDim)
                         .padding(.horizontal, 4).background(DS.bg).padding(4)
@@ -150,6 +151,17 @@ struct FishingModeView: View {
         .frame(height: 20)
     }
 
+    /// Which bobbers get a title beside them: everyone at regular and large while that stays legible,
+    /// otherwise only bites. The strip has no room, so it relies on tooltips.
+    private func labelPolicy(count: Int) -> PondLabels {
+        switch ctx.sizeClass {
+        case .strip: return .none
+        case .column, .compact: return .bites(maxChars: 12)
+        case .regular: return count <= 24 ? .all(maxChars: 16) : .bites(maxChars: 14)
+        case .large: return count <= 24 ? .all(maxChars: 22) : .bites(maxChars: 18)
+        }
+    }
+
     static func word(_ s: ModeStatus) -> String {
         switch s {
         case .waiting: return "a bite: needs you"
@@ -161,6 +173,12 @@ struct FishingModeView: View {
     }
 }
 
+enum PondLabels {
+    case none
+    case bites(maxChars: Int)
+    case all(maxChars: Int)
+}
+
 /// The water, drawn in one Canvas so 60 bobbers cost one layer.
 private struct PondCanvas: View {
     let pond: FishingLayout.Pond
@@ -170,6 +188,7 @@ private struct PondCanvas: View {
     let reduceMotion: Bool
     let start: Date
     let showLines: Bool
+    let labels: PondLabels
 
     var body: some View {
         let moving = !reduceMotion && pond.droids.contains { $0.status == .working || $0.status == .waiting }
@@ -180,6 +199,7 @@ private struct PondCanvas: View {
                 for (i, d) in pond.droids.enumerated() {
                     draw(d, at: center(i, t: t), t: t, in: &gc)
                 }
+                drawLabels(in: &gc, size: size, t: t)
             }
         }
         .allowsHitTesting(false)
@@ -204,6 +224,36 @@ private struct PondCanvas: View {
             path.addQuadCurve(to: bank, control: CGPoint(x: c.x, y: (c.y + bank.y) / 2 + 6))
             let color = d.status == .waiting ? p.accent.opacity(0.7) : p.line
             gc.stroke(path, with: .color(color), lineWidth: DS.Stroke.hairline)
+        }
+    }
+
+    private func drawLabels(in gc: inout GraphicsContext, size: CGSize, t: Double) {
+        let maxChars: Int
+        let bitesOnly: Bool
+        switch labels {
+        case .none: return
+        case .bites(let n): maxChars = n; bitesOnly = true
+        case .all(let n): maxChars = n; bitesOnly = false
+        }
+        let p = DS.Palette.dark
+        let texts: [GraphicsContext.ResolvedText?] = pond.droids.map { d in
+            guard !bitesOnly || d.status == .waiting else { return nil }
+            let ink: Color = d.status == .waiting ? p.accent : d.status == .error ? p.error
+                : d.status == .idle ? p.faint : p.text2
+            return gc.resolve(Text(FishingLayout.shortTitle(d.title, max: maxChars))
+                .font(DS.Typeface.micro).foregroundStyle(ink))
+        }
+        let sizes: [(w: Double, h: Double)?] = texts.map { t in
+            t.map { let s = $0.measure(in: CGSize(width: 400, height: 40)); return (w: Double(s.width), h: Double(s.height)) }
+        }
+        let w = Double(size.width) - 2 * inset, h = Double(size.height) - top - inset
+        let rects = FishingLayout.labels(pond, sizes: sizes, width: w, height: h)
+        for (i, rect) in rects.enumerated() {
+            guard let rect, let text = texts[i] else { continue }
+            let d = pond.droids[i]
+            let off = d.status == .working
+                ? FishingLayout.drift(d.id, t: t, amplitude: reduceMotion ? 0 : pond.radius * 0.35) : .init(x: 0, y: 0)
+            gc.draw(text, at: CGPoint(x: rect.x + off.x + inset, y: rect.y + off.y + top), anchor: .topLeading)
         }
     }
 

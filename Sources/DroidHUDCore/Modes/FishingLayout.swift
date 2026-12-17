@@ -157,4 +157,54 @@ public enum FishingLayout {
         parts.append("\(caught) in the creel")
         return parts.joined(separator: " · ")
     }
+
+    // MARK: Labels
+
+    public struct Rect: Equatable, Sendable {
+        public var x, y, w, h: Double
+        public init(x: Double, y: Double, w: Double, h: Double) { self.x = x; self.y = y; self.w = w; self.h = h }
+        func intersects(_ o: Rect) -> Bool { x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h }
+    }
+
+    /// A title cut to `max` characters with an ellipsis.
+    public static func shortTitle(_ title: String, max: Int) -> String {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard max > 1, t.count > max else { return t }
+        return String(t.prefix(max - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// Places a label beside each bobber that asks for one (`sizes[i]` non-nil): right, left, below,
+    /// then the lower diagonals (above is kept free for a bite's "!"), never over another label or
+    /// bobber and never outside the pond. Bites are placed first
+    /// so they always win the space; a label with nowhere to go is dropped (the tooltip still has it).
+    public static func labels(_ pond: Pond, sizes: [(w: Double, h: Double)?], width: Double, height: Double,
+                              gap: Double = 3) -> [Rect?] {
+        let r = pond.radius
+        let bobbers = pond.centers.map { Rect(x: $0.x - r, y: $0.y - r, w: 2 * r, h: 2 * r) }
+        var placed: [Rect] = []
+        var out = [Rect?](repeating: nil, count: pond.centers.count)
+        let order = pond.centers.indices.sorted { a, b in
+            let ba = pond.droids[a].status == .waiting, bb = pond.droids[b].status == .waiting
+            return ba != bb ? ba : a < b
+        }
+        for i in order {
+            guard i < sizes.count, let s = sizes[i] else { continue }
+            let c = pond.centers[i]
+            let y = c.y - s.h / 2
+            let candidates = [Rect(x: c.x + r + gap, y: y, w: s.w, h: s.h),
+                              Rect(x: c.x - r - gap - s.w, y: y, w: s.w, h: s.h),
+                              Rect(x: c.x - s.w / 2, y: c.y + r + gap, w: s.w, h: s.h),
+                              Rect(x: c.x + r, y: c.y + r, w: s.w, h: s.h),
+                              Rect(x: c.x - r - s.w, y: c.y + r, w: s.w, h: s.h)]
+            for cand in candidates {
+                guard cand.x >= 0, cand.y >= 0, cand.x + cand.w <= width, cand.y + cand.h <= height else { continue }
+                if placed.contains(where: cand.intersects) { continue }
+                if bobbers.enumerated().contains(where: { $0.offset != i && cand.intersects($0.element) }) { continue }
+                out[i] = cand
+                placed.append(cand)
+                break
+            }
+        }
+        return out
+    }
 }

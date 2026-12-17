@@ -66,6 +66,29 @@ final class FishingLayoutTests: XCTestCase {
         XCTAssertGreaterThan(abs(a - b), 0.01)
     }
 
+    func testShortTitle() {
+        XCTAssertEqual(FishingLayout.shortTitle("Fix flaky login test", max: 12), "Fix flaky l…")
+        XCTAssertEqual(FishingLayout.shortTitle("  Short ", max: 12), "Short")
+    }
+
+    func testLabelsNeverOverlapAndBitesWin() {
+        let all = ModeDroid.demo(count: 60)
+        let p = FishingLayout.pond(all, width: 388, height: 400, radius: 8)
+        let sizes: [(w: Double, h: Double)?] = p.droids.map { _ in (w: 70, h: 10) }
+        let rects = FishingLayout.labels(p, sizes: sizes, width: 388, height: 400)
+        let placed = rects.compactMap { $0 }
+        for (i, a) in placed.enumerated() {
+            XCTAssertTrue(a.x >= 0 && a.y >= 0 && a.x + a.w <= 388 && a.y + a.h <= 400)
+            for b in placed[(i + 1)...] {
+                XCTAssertFalse(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
+            }
+        }
+        let biteCount = p.droids.filter { $0.status == .waiting }.count
+        let bitesLabelled = p.droids.indices.filter { p.droids[$0].status == .waiting && rects[$0] != nil }.count
+        XCTAssertGreaterThanOrEqual(bitesLabelled, biteCount - 1)
+        XCTAssertGreaterThan(placed.count, biteCount)
+    }
+
     func testCreelFitAndTally() {
         XCTAssertEqual(FishingLayout.fish(3, width: 100, glyph: 16, gap: 4).hidden, 0)
         let many = FishingLayout.fish(30, width: 100, glyph: 16, gap: 4)
