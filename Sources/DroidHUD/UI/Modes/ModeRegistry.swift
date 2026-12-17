@@ -8,6 +8,7 @@ enum ModeRegistry {
         ConstellationMode.descriptor,
         ConveyorMode.descriptor,
         DeparturesMode.descriptor,
+        DotMatrixMode.descriptor,
         DotsMode.descriptor,
         DungeonMode.descriptor,
         FogOfWarMode.descriptor,
