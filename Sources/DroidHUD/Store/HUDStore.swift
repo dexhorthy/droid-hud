@@ -187,6 +187,22 @@ final class HUDStore: ObservableObject {
         catch { return .failure((error as? APIError) ?? .transport(error.localizedDescription)) }
     }
 
+    func copyDigest(since: Date? = nil) {
+        let start = since ?? Calendar.current.startOfDay(for: Date())
+        copyToPasteboard(Digest.build(snapshot, since: start), label: "Digest")
+    }
+
+    func snooze(_ option: SnoozeOption?) {
+        settings.notifications.snoozedUntil = option?.until(from: Date())
+        if let until = settings.notifications.snoozedUntil {
+            showToast("Notifications snoozed until \(HUDFormat.timeOfDay(until))")
+        } else {
+            showToast("Notifications back on")
+        }
+    }
+
+    var isSnoozed: Bool { settings.notifications.isSnoozed(at: Date()) }
+
     /// Read-only connectivity checks for the active profile.
     func runDiagnostics() async -> [DiagnosticCheck] {
         guard let client else { return [DiagnosticCheck("API key", .fail, "No key found for \(activeProfile.name)")] }

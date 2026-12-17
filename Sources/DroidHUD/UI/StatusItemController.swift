@@ -124,6 +124,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(ActionMenuItem(title: "Open Dashboard", key: "1") { [weak self] in self?.actions?.showDashboard() })
         menu.addItem(ActionMenuItem(title: "Command Palette…", key: "k") { [weak self] in self?.actions?.showPalette() })
         menu.addItem(ActionMenuItem(title: "Refresh Now", key: "r") { [weak self] in self?.store.refresh() })
+        menu.addItem(ActionMenuItem(title: "Copy Today's Digest") { [weak self] in self?.store.copyDigest() })
+        let snoozeMenu = NSMenu()
+        if store.isSnoozed {
+            snoozeMenu.addItem(ActionMenuItem(title: "Resume Notifications") { [weak self] in self?.store.snooze(nil) })
+            snoozeMenu.addItem(.separator())
+        }
+        for option in SnoozeOption.allCases {
+            snoozeMenu.addItem(ActionMenuItem(title: option.label) { [weak self] in self?.store.snooze(option) })
+        }
+        let snoozeTitle = store.settings.notifications.snoozedUntil.flatMap { store.isSnoozed ? "Snoozed Until \(HUDFormat.timeOfDay($0))" : nil }
+            ?? "Snooze Notifications"
+        let snooze = NSMenuItem(title: snoozeTitle, action: nil, keyEquivalent: "")
+        snooze.submenu = snoozeMenu
+        menu.addItem(snooze)
         menu.addItem(.separator())
         if store.settings.profiles.count > 1 {
             let sub = NSMenu()

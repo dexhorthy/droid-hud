@@ -97,7 +97,14 @@ Status legend:
 73. **built** The same checks in the app under Settings → API Keys → Diagnostics.
 74. **done** `--json` output for `droidhud status` (respects filters) and `droidhud needs`.
 
+## Catch-up
+
+75. **done** Daily digest: started, finished, still working, waiting on you, PRs and credits. `droidhud digest [hours]`.
+76. **built** "Copy Today's Digest" in the menu bar menu.
+77. **done** Snooze policy: silences all notifications until a time (30 min, 1 hour, 4 hours, tomorrow 9:00).
+78. **built** Snooze submenu in the menu bar menu, showing when the snooze ends, with a resume option.
+
 ## Planned
 
-70. **planned** Desktop widget.
-71. **planned** Screenshots in the README.
+79. **planned** Desktop widget.
+80. **planned** Screenshots in the README.

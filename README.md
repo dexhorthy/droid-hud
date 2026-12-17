@@ -69,6 +69,9 @@ swift run droidhud                 # snapshot of every droid
 swift run droidhud watch           # live view with an event feed
 swift run droidhud needs           # only droids waiting on you
 swift run droidhud approve <id>    # allow a pending permission prompt once
+swift run droidhud doctor          # check the key and API access
+swift run droidhud digest          # what happened today, ready to paste into a stand-up
+swift run droidhud status --json   # machine-readable output for scripts
 swift run droidhud help
 ```
 

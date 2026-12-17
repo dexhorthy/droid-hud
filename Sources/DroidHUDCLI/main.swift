@@ -29,6 +29,7 @@ USAGE
   droidhud export [json|csv|md]      Export a snapshot to stdout
   droidhud whoami                    Show the key's identity and API health
   droidhud doctor                    Check the key, connectivity and API access
+  droidhud digest [hours]            What happened today (or in the last N hours)
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -221,7 +222,7 @@ func runMain() async {
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
     let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
-                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor"]
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest"]
     let cmd = knownCommands.contains(command) ? command : "status"
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
@@ -441,6 +442,12 @@ func runMain() async {
             print(st.dim("principal ") + m.userId + (m.isServiceAccount ? st.dim(" (service account)") : ""))
             print(st.dim("org       ") + (m.orgId ?? "—"))
             print(st.dim("api       ") + client.credentials.baseURL.absoluteString + "  " + (h.isOK ? st.green("healthy") : st.red(h.status)))
+
+        case "digest":
+            let now = Date()
+            let since = args.first.flatMap(Double.init).map { now.addingTimeInterval(-$0 * 3600) } ?? Calendar.current.startOfDay(for: now)
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            print(Digest.build(snap, since: since, now: now), terminator: "")
 
         case "doctor":
             let source = o.demo ? CredentialSource.demo : CredentialResolver.resolve(keychainKey: nil)?.source

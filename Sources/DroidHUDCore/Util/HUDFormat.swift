@@ -30,6 +30,15 @@ public enum HUDFormat {
     }
 
     /// Clock-style elapsed time for running droids: "04:12" or "1:04:12".
+    /// Short local time, e.g. "14:05" or "2:05 PM" depending on the locale.
+    public static func timeOfDay(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        f.dateStyle = .none
+        f.timeZone = timeZone
+        return f.string(from: date)
+    }
+
     public static func clock(_ interval: TimeInterval) -> String {
         let s = max(0, Int(interval))
         if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) }

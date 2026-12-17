@@ -29,7 +29,36 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
     public var onlyPinned = false
     public var playSounds = true
     public var speak = false
+    /// Silences every notification until this time.
+    public var snoozedUntil: Date?
     public init() {}
+
+    public func isSnoozed(at now: Date) -> Bool { snoozedUntil.map { now < $0 } ?? false }
+}
+
+public enum SnoozeOption: String, CaseIterable, Sendable, Identifiable {
+    case thirtyMinutes, oneHour, fourHours, tomorrowMorning
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .thirtyMinutes: return "For 30 minutes"
+        case .oneHour: return "For 1 hour"
+        case .fourHours: return "For 4 hours"
+        case .tomorrowMorning: return "Until tomorrow, 9:00"
+        }
+    }
+
+    public func until(from now: Date, calendar: Calendar = .current) -> Date {
+        switch self {
+        case .thirtyMinutes: return now.addingTimeInterval(30 * 60)
+        case .oneHour: return now.addingTimeInterval(3600)
+        case .fourHours: return now.addingTimeInterval(4 * 3600)
+        case .tomorrowMorning:
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+            return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
+        }
+    }
 }
 
 public struct NotificationDecision: Hashable, Sendable {
@@ -67,7 +96,7 @@ public enum NotificationPolicy {
     public static func decide(_ event: HUDEvent, settings: NotificationSettings, muted: Set<String>, pinned: Set<String>,
                               now: Date = Date(), calendar: Calendar = .current) -> NotificationDecision {
         let none = NotificationDecision(show: false, sound: nil)
-        guard settings.enabled, settings.kinds.contains(event.kind) else { return none }
+        guard settings.enabled, settings.kinds.contains(event.kind), !settings.isSnoozed(at: now) else { return none }
         if let id = event.sessionId {
             if muted.contains(id) { return none }
             if settings.onlyPinned && !pinned.contains(id) && event.kind != .automationFailed { return none }
