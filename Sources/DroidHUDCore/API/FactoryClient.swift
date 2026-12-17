@@ -79,6 +79,35 @@ public struct APICredentials: Sendable, Hashable {
     }
 }
 
+/// How a `FactoryClient` retries a failed request on its own. The HUD's poll loop has its own
+/// backoff, so the default is no retries; one-shot commands (the CLI) use `.oneShot` so a
+/// single 429 or 503 doesn't fail the whole command.
+public struct RetryPolicy: Sendable, Equatable {
+    public var maxRetries: Int
+    /// A `Retry-After` longer than this is not waited out; the error is returned instead.
+    public var maxWait: TimeInterval
+    /// First backoff for errors without `Retry-After`; doubles on each retry.
+    public var baseDelay: TimeInterval
+
+    public init(maxRetries: Int, maxWait: TimeInterval, baseDelay: TimeInterval) {
+        self.maxRetries = maxRetries; self.maxWait = maxWait; self.baseDelay = baseDelay
+    }
+
+    public static let none = RetryPolicy(maxRetries: 0, maxWait: 0, baseDelay: 0)
+    public static let oneShot = RetryPolicy(maxRetries: 2, maxWait: 10, baseDelay: 0.5)
+
+    /// Seconds to wait before retry number `attempt + 1`, or nil when this error shouldn't be retried.
+    public func delay(for error: APIError, attempt: Int) -> TimeInterval? {
+        guard error.isRetryable else { return nil }
+        if case .server(let status, _) = error, status == 501 || status == 505 { return nil }
+        let backoff = baseDelay * pow(2, Double(attempt))
+        if case .rateLimited(let after) = error, let after {
+            return after <= maxWait ? max(after, backoff) : nil
+        }
+        return min(backoff, maxWait)
+    }
+}
+
 /// Typed client for the Factory public API (`/api/v0`).
 public final class FactoryClient: @unchecked Sendable {
     public let credentials: APICredentials
@@ -86,6 +115,9 @@ public final class FactoryClient: @unchecked Sendable {
     public var userAgent = "DroidHUD/1.0"
     /// Tracks the server's clock from response `Date` headers.
     public let serverClock = ServerClock()
+    /// Set before the client is shared; see `RetryPolicy`.
+    public var retryPolicy: RetryPolicy = .none
+    var sleeper: @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
 
     public init(credentials: APICredentials, transport: HTTPTransport = URLSessionTransport()) {
         self.credentials = credentials
@@ -136,13 +168,30 @@ public final class FactoryClient: @unchecked Sendable {
     }
 
     func perform<T: Decodable>(_ req: URLRequest, as: T.Type = T.self) async throws -> T {
-        let (data, response) = try await transport.send(req)
-        serverClock.record(response)
-        try Self.check(response, data: data, path: req.url?.path ?? "")
+        let data = try await performWithRetry(req)
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
             throw APIError.decoding("\(req.url?.path ?? ""): \(error)")
+        }
+    }
+
+    private func performWithRetry(_ req: URLRequest) async throws -> Data {
+        // Only requests that are safe to repeat: GETs, and POSTs carrying an Idempotency-Key.
+        let repeatable = req.httpMethod == "GET" || req.value(forHTTPHeaderField: "Idempotency-Key") != nil
+        var attempt = 0
+        while true {
+            do {
+                let (data, response) = try await transport.send(req)
+                serverClock.record(response)
+                try Self.check(response, data: data, path: req.url?.path ?? "")
+                return data
+            } catch let error as APIError {
+                guard repeatable, attempt < retryPolicy.maxRetries,
+                      let wait = retryPolicy.delay(for: error, attempt: attempt) else { throw error }
+                attempt += 1
+                try await sleeper(wait)
+            }
         }
     }
 
@@ -272,12 +321,15 @@ public final class FactoryClient: @unchecked Sendable {
     public func homeWorkstreams(limit: Int = 50, maxPages: Int = 4) async throws -> [WorkstreamSummary] {
         var out: [WorkstreamSummary] = []
         var cursor: String?
+        var seenCursors = Set<String>()
         var pages = 0
         repeat {
             let page: WorkstreamHomeList = try await get("api/v0/sessions/workstreams/home",
                                                          query: ["limit": String(limit), "cursor": cursor])
             out.append(contentsOf: page.workstreams)
             cursor = (page.pagination?.hasMore ?? false) ? page.pagination?.nextCursor : nil
+            if let c = cursor, !seenCursors.insert(c).inserted { break }
+            if page.workstreams.isEmpty { break }
             pages += 1
         } while cursor != nil && pages < maxPages
         return out

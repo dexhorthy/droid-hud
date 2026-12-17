@@ -93,21 +93,27 @@ public struct SnapshotLoader: Sendable {
             async let me = try? client.whoami()
             async let health = try? client.health()
             inputs.computers = await comps ?? previous?.computers ?? []
-            let automations = await autos ?? []
             inputs.runStats = await stats ?? previous?.runStats
             inputs.identity = await me ?? previous?.identity
             inputs.health = await health ?? previous?.health
-            let perAuto = opts.automationRunsPerAutomation
-            let runs = await withTaskGroup(of: (String, [AutomationRun]).self) { group in
-                for a in automations.prefix(25) {
-                    group.addTask { (a.id, (try? await client.automationRuns(a.id, limit: perAuto)) ?? []) }
+            // A failed fetch keeps what the last snapshot had: an empty run list would make the
+            // next good refresh see every old run as new and notify about each one again.
+            let previousRuns = Dictionary((previous?.automations ?? []).map { ($0.id, $0.recentRuns) },
+                                          uniquingKeysWith: { a, _ in a })
+            if let automations = await autos {
+                let perAuto = opts.automationRunsPerAutomation
+                let runs = await withTaskGroup(of: (String, [AutomationRun]?).self) { group in
+                    for a in automations.prefix(25) {
+                        group.addTask { (a.id, try? await client.automationRuns(a.id, limit: perAuto)) }
+                    }
+                    var out: [String: [AutomationRun]] = [:]
+                    for await (id, r) in group { out[id] = r ?? previousRuns[id] }
+                    return out
                 }
-                var out: [String: [AutomationRun]] = [:]
-                for await (id, r) in group { out[id] = r }
-                return out
-            }
-            inputs.automations = automations.map { AutomationInfo(automation: $0, recentRuns: runs[$0.id] ?? []) }
-        } else if let previous {
+                inputs.automations = automations.map { AutomationInfo(automation: $0, recentRuns: runs[$0.id] ?? []) }
+            } else {
+                inputs.automations = previous?.automations ?? []
+            }        } else if let previous {
             inputs.computers = previous.computers
             inputs.automations = previous.automations
             inputs.runStats = previous.runStats

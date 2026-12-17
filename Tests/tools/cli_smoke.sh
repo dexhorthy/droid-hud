@@ -48,6 +48,27 @@ run computer c-1
 run automation a-1
 run reply "$ws" ship it
 
+# Faults: arm the mock, then check the CLI either rides them out or fails with a clear message.
+fault() { curl -fsS -X POST "$base/__fault" -d "$1" >/dev/null; }
+expect_fail() {
+  local want="$1"; shift
+  if out=$("$bin" --no-color "$@" 2>&1); then
+    printf '✗ %s should have failed\n' "$*"; fails=$((fails + 1))
+  elif [[ "$out" != *"$want"* ]]; then
+    printf '✗ %s: expected "%s", got:\n%s\n' "$*" "$want" "$out"; fails=$((fails + 1))
+  else
+    printf '✓ %s fails with "%s"\n' "$*" "$want"
+  fi
+}
+fault '{"status": 503, "count": 1, "path": "/api/v0/sessions"}'; run status
+fault '{"status": 429, "count": 1, "retry_after": "1"}'; run whoami
+fault '{"status": 502, "count": 2}'; run usage
+fault '{"status": 503}'; expect_fail "Server error 503" status
+fault '{"status": 429, "retry_after": "600"}'; expect_fail "Rate limited, retry in 600s" needs
+fault '{"status": 401}'; expect_fail "API key was rejected" whoami
+fault '{}'
+run status
+
 violations=$(curl -fsS "$base/__violations")
 if [[ "$violations" != '{"violations": []}' ]]; then echo "✗ undocumented requests: $violations"; fails=$((fails + 1)); fi
 [[ $fails -eq 0 ]] && echo "All CLI commands passed against the mock API." || { echo "$fails failed"; exit 1; }
