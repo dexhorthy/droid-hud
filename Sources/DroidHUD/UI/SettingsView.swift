@@ -204,7 +204,7 @@ private struct APIKeySettings: View {
             if let url = FactoryLinks.apiKeys(webBase: profile.webBaseURL) {
                 Link("Create a key in Factory…", destination: url).font(.caption)
             }
-            Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY and ~/.config/droid-hud/config.json.")
+            Text("Keys are kept in the macOS Keychain. Droid HUD also reads FACTORY_API_KEY from the environment or ~/.env, and ~/.config/droid-hud/config.json.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

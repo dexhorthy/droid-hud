@@ -234,11 +234,36 @@ final class LinksConfigExportTests: XCTestCase {
         XCTAssertEqual(kc?.credentials.baseURL.absoluteString, "https://staging.example.com")
         XCTAssertEqual(kc?.credentials.orgId, "org9")
         XCTAssertEqual(CredentialResolver.resolve(keychainKey: "  ", environment: env, config: cfg)?.source, .environment)
-        let fromCfg = CredentialResolver.resolve(keychainKey: nil, environment: [:], config: cfg)
+        let fromCfg = CredentialResolver.resolve(keychainKey: nil, environment: [:], dotenv: nil, config: cfg)
         XCTAssertEqual(fromCfg?.source, .configFile)
         XCTAssertEqual(fromCfg?.credentials.baseURL.absoluteString, "https://cfg.example.com")
-        XCTAssertNil(CredentialResolver.resolve(keychainKey: nil, environment: [:], config: nil))
-        XCTAssertEqual(CredentialResolver.resolve(keychainKey: "k", environment: [:], config: nil)?.credentials.baseURL, APICredentials.defaultBaseURL)
+        XCTAssertNil(CredentialResolver.resolve(keychainKey: nil, environment: [:], dotenv: nil, config: nil))
+        XCTAssertEqual(CredentialResolver.resolve(keychainKey: "k", environment: [:], dotenv: nil, config: nil)?.credentials.baseURL, APICredentials.defaultBaseURL)
+        let dot = DotEnvFile(apiKey: "dot-key-aaaaaaaaaaaaaaaa", baseURL: "https://dot.example.com")
+        XCTAssertEqual(CredentialResolver.resolve(keychainKey: nil, environment: env, dotenv: dot, config: cfg)?.source, .environment)
+        let fromDot = CredentialResolver.resolve(keychainKey: nil, environment: [:], dotenv: dot, config: cfg)
+        XCTAssertEqual(fromDot?.source, .dotenv)
+        XCTAssertEqual(fromDot?.credentials.apiKey, "dot-key-aaaaaaaaaaaaaaaa")
+        XCTAssertEqual(fromDot?.credentials.baseURL.absoluteString, "https://dot.example.com")
+        XCTAssertEqual(CredentialResolver.resolve(keychainKey: nil, environment: [:], dotenv: DotEnvFile(apiKey: " "), config: cfg)?.source, .configFile)
+        XCTAssertEqual(CredentialSource.dotenv.label, "~/.env")
+    }
+
+    func testDotEnvParsing() {
+        let text = """
+        # Factory
+        OTHER_SECRET=nope
+
+        export FACTORY_API_KEY="fk-quoted-1234 # not a comment"
+        FACTORY_API_BASE_URL = https://api.example.com # comment
+        """
+        let d = DotEnvFile.parse(text)
+        XCTAssertEqual(d.apiKey, "fk-quoted-1234 # not a comment")
+        XCTAssertEqual(d.baseURL, "https://api.example.com")
+        XCTAssertEqual(DotEnvFile.parse("FACTORY_API_KEY='fk-single'\r\n").apiKey, "fk-single")
+        XCTAssertEqual(DotEnvFile.parse("export FACTORY_API_KEY=fk-bare").apiKey, "fk-bare")
+        XCTAssertEqual(DotEnvFile.parse("#FACTORY_API_KEY=x\nFACTORY_API_KEYS=y\nNOEQUALS").apiKey, nil)
+        XCTAssertEqual(DotEnvFile.parse("FACTORY_API_KEY=").apiKey, "")
     }
 
     func testKeyMaskAndShape() {
