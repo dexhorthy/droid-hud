@@ -96,7 +96,7 @@ A full-screen terminal dashboard that runs on macOS and Linux with no dependenci
 
 Keys: `j`/`k` move, `Tab` switches pane, `Enter` answers the selected prompt or shows details, `a` allows once, `d` denies, `r` replies, `i` interrupts, `n` jumps to the next droid waiting on you, `/` filters with the query language, `s` sorts, `t` picks a theme, `z` zooms a pane, `p` pauses, `o` opens in Factory, `?` lists everything. Every write shows what it will send and the endpoint, and waits for `y`; grants broader than one request need a capital `Y`. If Factory refuses, the dashboard says why and `o` opens the session in Factory.
 
-Options: `--theme midnight|phosphor|amber|synthwave|factory|paper`, `--color truecolor|256|none` (detected by default; `NO_COLOR` is respected), `--interval S`, plus `--stall`, `--budget` and `--remind` like `watch`. Trailing words are an initial filter: `droidhud top is:running repo:web`.
+Options: `--theme <id>` (any app theme, such as `factory`, `midnight`, `phosphor`, `tron` or `paper`; `t` lists them), `--color truecolor|256|none` (detected by default; `NO_COLOR` is respected), `--interval S`, plus `--stall`, `--budget` and `--remind` like `watch`. Trailing words are an initial filter: `droidhud top is:running repo:web`.
 
 `scripts/tui-screenshots.sh` captures PNGs of it running in demo mode (needs tmux and Chrome).
 
