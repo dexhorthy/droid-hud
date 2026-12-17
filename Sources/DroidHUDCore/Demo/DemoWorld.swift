@@ -390,7 +390,9 @@ public final class DemoWorld: @unchecked Sendable {
                 return ok(AutomationRunList(runs: runs[tail[1]] ?? [], pagination: Pagination(hasMore: false, nextCursor: nil)))
             }
         }
-        if path.hasSuffix("billing/limits") { return ok(BillingLimits(usesTokenRateLimitsBilling: false, hasActiveSubscription: true, overagePreference: "demo")) }
+        if path.hasSuffix("billing/limits") { return ok(DemoCoverage.billing(now: clock())) }
+        if let reply = DemoCoverage.respond(method: method, tail: tail, query: query, now: clock(),
+                                            computers: computers, automations: automations, runs: runs) { return reply }
         return notFound()
     }
 }

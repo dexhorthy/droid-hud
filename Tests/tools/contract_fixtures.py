@@ -25,7 +25,7 @@ OPERATIONS = [
     "listSessions", "getSession", "listChildSessions", "getMessages", "searchSessions",
     "listSessionElicitations", "answerSessionElicitation", "postMessage", "interruptSession",
     "listWorkstreams", "listHomeWorkstreams",
-    "listComputers", "getComputer", "getComputerMetrics", "listAvailableComputerProviders",
+    "listComputers", "getComputer", "getComputerByName", "getComputerMetrics", "listAvailableComputerProviders",
     "listAutomations", "getAutomation", "listAutomationRuns", "getAutomationRunStats",
     "listAutomationRunAlerts", "getAutomationOrgDefaultTarget",
     "listReadinessReports", "getReadinessReport",

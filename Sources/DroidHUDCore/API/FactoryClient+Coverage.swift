@@ -9,6 +9,10 @@ extension FactoryClient {
         try await get("api/v0/computers/\(Self.segment(id))")
     }
 
+    public func computer(named name: String) async throws -> Computer {
+        try await get("api/v0/computers/name/\(Self.segment(name))")
+    }
+
     public func computerProviders() async throws -> [String] {
         let list: ComputerProviderList = try await get("api/v0/computers/providers")
         return list.providers

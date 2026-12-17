@@ -33,6 +33,7 @@ USAGE
   droidhud prs [filter…]             Pull requests your droids opened, newest first
   droidhud repos                     Droids, credits and PRs per repository
   droidhud open <id>                 Open a session in Factory (prints the link)
+\(coverageUsage)
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -43,7 +44,7 @@ OPTIONS
   --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
   --budget N        watch: alert once today's credits reach N
   --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
-  --json            status, needs, prs, repos: print JSON instead of a table
+  --json            status, needs, prs, repos and the commands above: print JSON
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -264,8 +265,9 @@ func runMain() async {
     var o = parse(Array(CommandLine.arguments.dropFirst()))
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
-    let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
-                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs", "repos", "open"]
+    let knownCommands = Set<String>(["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs", "repos", "open"])
+        .union(coverageCommands)
     let cmd = knownCommands.contains(command) ? command : "status"
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
@@ -540,6 +542,7 @@ func runMain() async {
             if overall == .fail { exit(1) }
 
         default:
+            if try await runCoverageCommand(cmd, args, client: client, st: st, json: o.json) { return }
             print(usage)
         }
     } catch {

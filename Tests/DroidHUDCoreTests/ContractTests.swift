@@ -25,6 +25,7 @@ final class ContractTests: XCTestCase {
             "listHomeWorkstreams": d(WorkstreamHomeList.self),
             "listComputers": d(ComputerList.self),
             "getComputer": d(Computer.self),
+            "getComputerByName": d(Computer.self),
             "getComputerMetrics": d([ComputerMetricSample].self),
             "listAvailableComputerProviders": d(ComputerProviderList.self),
             "listAutomations": d(AutomationList.self),
@@ -127,6 +128,7 @@ final class RequestContractTests: XCTestCase {
             ("listWorkstreams", { _ = try await c.workstreamSessions(limit: 5) }),
             ("listComputers", { _ = try await c.computers() }),
             ("getComputer", { _ = try await c.computer("c-1") }),
+            ("getComputerByName", { _ = try await c.computer(named: "dev box") }),
             ("getComputerMetrics", { _ = try await c.computerMetrics("c-1", since: Date()) }),
             ("listAvailableComputerProviders", { _ = try await c.computerProviders() }),
             ("listAutomations", { _ = try await c.automations() }),
@@ -202,5 +204,34 @@ final class RequestContractTests: XCTestCase {
         let snap = try await SnapshotLoader(client: client).load(includeFleet: true, previous: nil)
         for s in snap.sessions.prefix(3) { _ = try? await client.messages(of: s.id) }
         XCTAssertEqual(rec.problems, [], rec.problems.joined(separator: "\n"))
+    }
+
+    func testDemoModeServesCoverageEndpoints() async throws {
+        let world = DemoWorld(seed: 9)
+        let demo = DemoTransport.client(world: world)
+        let snap = try await SnapshotLoader(client: demo).load(includeFleet: true, previous: nil)
+        if let comp = snap.computers.first {
+            let byId = try await demo.computer(comp.id)
+            XCTAssertEqual(byId.id, comp.id)
+            let byName = try await demo.computer(named: comp.name)
+            XCTAssertEqual(byName.id, comp.id)
+        }
+        _ = try await demo.computerProviders()
+        if let auto = snap.automations.first {
+            let a = try await demo.automation(auto.id)
+            XCTAssertEqual(a.id, auto.id)
+            _ = try await demo.automationRunAlerts(auto.id)
+        }
+        _ = try await demo.automationDefaultTarget()
+        let reports = try await demo.allReadinessReports()
+        if let r = reports.first {
+            let one = try await demo.readinessReport(r.id)
+            XCTAssertEqual(one.id, r.id)
+            if let repo = r.repoUrl { _ = try await demo.wikiHistory(repoUrl: repo) }
+        }
+        let runs = try await demo.wikiRuns()
+        if let run = runs.first { _ = try await demo.wikiRun(run.id) }
+        _ = try await demo.environments()
+        _ = try await demo.tokenAnalytics(from: Date().addingTimeInterval(-7 * 86_400), to: Date())
     }
 }
