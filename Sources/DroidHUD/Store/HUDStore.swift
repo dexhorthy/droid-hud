@@ -1,0 +1,309 @@
+#if os(macOS)
+import AppKit
+import Combine
+import DroidHUDCore
+import SwiftUI
+
+/// The app's single source of truth: wraps a `HUDEngine`, keeps user state (pins, mutes,
+/// filters, settings) and performs actions against the API.
+@MainActor
+final class HUDStore: ObservableObject {
+    @Published private(set) var snapshot: HUDSnapshot = .empty
+    @Published private(set) var connection: ConnectionState = .connecting
+    @Published private(set) var history = ActivityHistory()
+    @Published private(set) var feed: [HUDEvent] = []
+    @Published private(set) var credentialSource: CredentialSource?
+    @Published private(set) var lastUpdated: Date?
+    @Published private(set) var isRefreshing = false
+    @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
+    @Published var filterText = ""
+    @Published var selectedSessionId: String?
+    @Published var toast: Toast?
+    @Published var allClearFlash = false
+
+    /// Called with each batch of new events (notifications, sounds).
+    var onEvents: (([HUDEvent]) -> Void)?
+    /// Called when the HUD panel should change visibility.
+    var onHUDVisibilityChange: ((Bool) -> Void)?
+
+    private var engine: HUDEngine?
+    private var client: FactoryClient?
+    private var updatesTask: Task<Void, Never>?
+    private var demoWorld: DemoWorld?
+
+    struct Toast: Identifiable, Equatable {
+        let id = UUID()
+        var text: String
+        var isError: Bool
+    }
+
+    init() {
+        settings = AppSettings.load()
+        if ProcessInfo.processInfo.arguments.contains("--demo") { settings.demoMode = true }
+    }
+
+    var theme: HUDTheme { HUDTheme.named(settings.themeId) }
+    var stats: HUDStats { HUDStats(snapshot: snapshot) }
+    var activeProfile: APIProfile { settings.activeProfile }
+
+    var queryContext: SessionQuery.Context {
+        SessionQuery.Context(pinned: settings.pinned, muted: settings.muted,
+                             workstreamTitles: Dictionary(snapshot.workstreams.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }))
+    }
+
+    /// Sessions after the filter box and sort order, pinned first.
+    var visibleSessions: [DroidSession] {
+        let filtered = SessionQuery(filterText).filter(snapshot.sessions, context: queryContext)
+        return settings.sort.sort(filtered, pinned: settings.pinned)
+    }
+
+    /// What the floating HUD shows.
+    var hudSessions: [DroidSession] {
+        var list = visibleSessions.filter { $0.state != .archived }
+        if settings.hideIdleInHUD { list = list.filter { $0.isActive || settings.pinned.contains($0.id) } }
+        return list
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        restartEngine()
+    }
+
+    func restartEngine() {
+        updatesTask?.cancel()
+        let old = engine
+        Task { await old?.stop() }
+        engine = nil
+        client = nil
+        snapshot = .empty
+        history = ActivityHistory()
+
+        let newClient: FactoryClient
+        if settings.demoMode {
+            let world = DemoWorld(seed: UInt64(Date().timeIntervalSince1970))
+            demoWorld = world
+            newClient = DemoTransport.client(world: world)
+            credentialSource = .demo
+        } else {
+            let profile = settings.activeProfile
+            let keychainKey = Keychain.read(account: profile.keychainAccount)
+            guard let resolved = CredentialResolver.resolve(keychainKey: keychainKey, baseURLOverride: profile.baseURL,
+                                                            orgId: profile.orgId) else {
+                credentialSource = nil
+                connection = .noKey
+                return
+            }
+            credentialSource = resolved.source
+            newClient = FactoryClient(credentials: resolved.credentials)
+        }
+        newClient.userAgent = "DroidHUD/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev") (macOS)"
+        client = newClient
+
+        var options = LoaderOptions()
+        options.includeSubagents = settings.includeSubagents
+        options.maxSessions = settings.maxSessions
+        let engine = HUDEngine(loader: SnapshotLoader(client: newClient, options: options), scheduler: settings.scheduler,
+                               isDemo: settings.demoMode)
+        self.engine = engine
+        connection = settings.demoMode ? .demo : .connecting
+        updatesTask = Task { [weak self] in
+            let stream = await engine.updates()
+            await engine.setHUDVisible(self?.settings.hudVisible ?? true)
+            await engine.start()
+            for await update in stream {
+                guard let self, !Task.isCancelled else { break }
+                self.apply(update)
+            }
+        }
+    }
+
+    private func apply(_ update: HUDEngine.Update) {
+        let wasBusy = snapshot.sessions.contains { $0.isActive }
+        snapshot = update.snapshot
+        connection = update.connection
+        history = update.history
+        isRefreshing = false
+        if update.lastError == nil { lastUpdated = Date() }
+        if !update.events.isEmpty {
+            feed = Array((update.events.reversed() + feed).prefix(200))
+            onEvents?(update.events)
+        }
+        let nowBusy = snapshot.sessions.contains { $0.isActive }
+        if wasBusy && !nowBusy && settings.celebrateAllClear && lastUpdated != nil {
+            allClearFlash = true
+            // A Task inherits main-actor isolation; DispatchQueue's @Sendable closure would not.
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                self?.allClearFlash = false
+            }
+        }
+        if let id = selectedSessionId, snapshot.session(id) == nil, !snapshot.sessions.isEmpty { selectedSessionId = nil }
+    }
+
+    private func settingsChanged(from old: AppSettings) {
+        settings.save()
+        let needsRestart = old.demoMode != settings.demoMode || old.activeProfileId != settings.activeProfileId
+            || old.includeSubagents != settings.includeSubagents || old.maxSessions != settings.maxSessions
+            || old.profiles.first(where: { $0.id == settings.activeProfileId }) != settings.activeProfile
+        if needsRestart { restartEngine(); return }
+        if old.scheduler != settings.scheduler, let engine { let s = settings.scheduler; Task { await engine.setScheduler(s) } }
+        if old.hudVisible != settings.hudVisible {
+            onHUDVisibilityChange?(settings.hudVisible)
+            if let engine { let v = settings.hudVisible; Task { await engine.setHUDVisible(v) } }
+        }
+    }
+
+    func refresh() {
+        isRefreshing = true
+        if let engine { Task { await engine.refreshNow() } } else { restartEngine() }
+    }
+
+    // MARK: Keys and profiles
+
+    func saveAPIKey(_ key: String, for profile: APIProfile) -> Bool {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ok = trimmed.isEmpty ? Keychain.delete(account: profile.keychainAccount) : Keychain.write(trimmed, account: profile.keychainAccount)
+        if profile.id == settings.activeProfileId { restartEngine() }
+        return ok
+    }
+
+    func hasStoredKey(_ profile: APIProfile) -> Bool { Keychain.read(account: profile.keychainAccount) != nil }
+
+    func maskedKey(_ profile: APIProfile) -> String? { Keychain.read(account: profile.keychainAccount).map(CredentialResolver.mask) }
+
+    /// Verifies a key by calling whoami without changing the running engine.
+    func testKey(_ key: String?, profile: APIProfile) async -> Result<Whoami, APIError> {
+        let candidate = key?.isEmpty == false ? key : Keychain.read(account: profile.keychainAccount)
+        guard let resolved = CredentialResolver.resolve(keychainKey: candidate, baseURLOverride: profile.baseURL, orgId: profile.orgId) else {
+            return .failure(.missingAPIKey)
+        }
+        do { return .success(try await FactoryClient(credentials: resolved.credentials).whoami()) }
+        catch { return .failure((error as? APIError) ?? .transport(error.localizedDescription)) }
+    }
+
+    func switchProfile(_ id: UUID) {
+        settings.demoMode = false
+        settings.activeProfileId = id
+    }
+
+    // MARK: Pins, mutes, filters
+
+    func togglePin(_ id: String) {
+        if settings.pinned.contains(id) { settings.pinned.remove(id) } else { settings.pinned.insert(id) }
+    }
+
+    func toggleMute(_ id: String) {
+        if settings.muted.contains(id) { settings.muted.remove(id) } else { settings.muted.insert(id) }
+    }
+
+    func isPinned(_ id: String) -> Bool { settings.pinned.contains(id) }
+    func isMuted(_ id: String) -> Bool { settings.muted.contains(id) }
+
+    func saveCurrentFilter(named name: String) {
+        guard !filterText.isEmpty else { return }
+        settings.savedFilters.append(SavedFilter(name: name, query: filterText))
+    }
+
+    // MARK: Actions
+
+    func reply(to id: String, text: String) async -> Bool {
+        await perform("Message sent") { try await $0.sendMessage(to: id, text: text) }
+    }
+
+    func approve(_ id: String, request: PermissionRequest, option: PermissionOption, comment: String? = nil) async -> Bool {
+        await perform(option.isCancel ? "Denied" : "Approved: \(option.label)") {
+            try await $0.answer(session: id, requestId: request.requestId, with: .option(option.value, comment: comment))
+        }
+    }
+
+    func answer(_ id: String, request: AskUserRequest, answers: [Int: String]) async -> Bool {
+        let items = request.questions.map { q in
+            ElicitationAnswerItem(index: q.index, question: q.question, answer: answers[q.index] ?? "")
+        }
+        return await perform("Answer sent") { try await $0.answer(session: id, requestId: request.requestId, with: .answers(items)) }
+    }
+
+    func dismiss(_ id: String, request: AskUserRequest) async -> Bool {
+        await perform("Question dismissed") { try await $0.answer(session: id, requestId: request.requestId, with: .cancel) }
+    }
+
+    func interrupt(_ id: String) async -> Bool {
+        await perform("Interrupted") { try await $0.interrupt(id) }
+    }
+
+    func messages(for id: String, limit: Int = 30) async -> [SessionMessage] {
+        guard let client else { return [] }
+        guard let page = try? await client.messages(of: id, limit: limit) else { return [] }
+        return Array(page.messages.reversed())
+    }
+
+    func search(_ query: String) async -> Result<[SearchSessionResult], APIError> {
+        guard let client else { return .failure(.missingAPIKey) }
+        do { return .success(try await client.search(query, limit: 25)) }
+        catch { return .failure((error as? APIError) ?? .transport(error.localizedDescription)) }
+    }
+
+    func metrics(for computerId: String) async -> [ComputerMetricSample] {
+        guard let client else { return [] }
+        return (try? await client.computerMetrics(computerId, since: Date().addingTimeInterval(-3600))) ?? []
+    }
+
+    func automationRuns(_ id: String) async -> [AutomationRun] {
+        guard let client else { return [] }
+        return (try? await client.automationRuns(id, limit: 25)) ?? []
+    }
+
+    private func perform<T>(_ success: String, _ action: @escaping (FactoryClient) async throws -> T) async -> Bool {
+        guard let client else { showToast("Not connected", error: true); return false }
+        do {
+            _ = try await action(client)
+            showToast(success)
+            refresh()
+            return true
+        } catch {
+            showToast((error as? APIError)?.description ?? error.localizedDescription, error: true)
+            return false
+        }
+    }
+
+    func showToast(_ text: String, error: Bool = false) {
+        let t = Toast(text: text, isError: error)
+        toast = t
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if self?.toast == t { self?.toast = nil }
+        }
+    }
+
+    // MARK: Links
+
+    func webURL(for id: String) -> URL? { FactoryLinks.session(id, webBase: activeProfile.webBaseURL) }
+
+    func openInFactory(_ id: String) {
+        guard let url = webURL(for: id) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    func copyToPasteboard(_ text: String, label: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showToast("Copied \(label)")
+    }
+
+    func export(_ format: ExportFormat) {
+        guard let text = try? SnapshotExporter.export(snapshot, as: format) else { return }
+        let panel = NSSavePanel()
+        let stamp = ISO8601DateFormatter().string(from: Date()).prefix(16).replacingOccurrences(of: ":", with: "")
+        panel.nameFieldStringValue = "droid-hud-\(stamp).\(format.fileExtension)"
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try text.write(to: url, atomically: true, encoding: .utf8); showToast("Exported \(format.label)") }
+            catch { showToast(error.localizedDescription, error: true) }
+        }
+    }
+
+    /// The session the user most likely wants to deal with next.
+    var nextNeedingSession: DroidSession? { snapshot.needsInput.first }
+}
+#endif

@@ -1,0 +1,185 @@
+#if os(macOS)
+import AppKit
+import Carbon.HIToolbox
+import Combine
+import DroidHUDCore
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
+    static private(set) weak var shared: AppDelegate?
+
+    let store = HUDStore()
+    private var statusItem: StatusItemController?
+    private var hud: HUDPanelController?
+    private var notifier: Notifier?
+    private var dashboardWindow: NSWindow?
+    private var settingsWindow: NSWindow?
+    private var paletteWindow: NSPanel?
+    private var cancellables = Set<AnyCancellable>()
+
+    override init() {
+        super.init()
+        AppDelegate.shared = self
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let hud = HUDPanelController(store: store)
+        self.hud = hud
+        let status = StatusItemController(store: store)
+        status.actions = self
+        statusItem = status
+        let notifier = Notifier(store: store)
+        notifier.actions = self
+        notifier.requestAuthorization()
+        self.notifier = notifier
+
+        store.onEvents = { [weak notifier] events in notifier?.handle(events) }
+        store.onHUDVisibilityChange = { [weak hud] visible in hud?.setVisible(visible) }
+        store.start()
+        if store.settings.hudVisible { hud.show() }
+
+        registerHotKeys()
+        store.$settings.map(\.hotkeyEnabled).removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.registerHotKeys() }
+            .store(in: &cancellables)
+
+        if case .noKey = store.connection, !store.settings.demoMode {
+            showSettings()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showDashboard()
+        return true
+    }
+
+    // MARK: Hotkeys
+
+    private func registerHotKeys() {
+        HotKeyCenter.shared.unregisterAll()
+        guard store.settings.hotkeyEnabled else { return }
+        let mods = cmdKey | optionKey
+        HotKeyCenter.shared.register(key: kVK_ANSI_D, modifiers: mods) { [weak self] in self?.toggleHUD() }
+        HotKeyCenter.shared.register(key: kVK_ANSI_K, modifiers: mods) { [weak self] in self?.showPalette() }
+        HotKeyCenter.shared.register(key: kVK_ANSI_J, modifiers: mods) { [weak self] in self?.jumpToNextNeedingSession() }
+        HotKeyCenter.shared.register(key: kVK_ANSI_B, modifiers: mods) { [weak self] in self?.statusItem?.showPopover() }
+    }
+
+    // MARK: AppActions
+
+    func toggleHUD() {
+        store.settings.hudVisible.toggle()
+    }
+
+    func closePopover() {
+        NSApp.keyWindow?.performClose(nil)
+    }
+
+    func showDashboard() {
+        if dashboardWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.title = "Droid HUD"
+            window.titlebarAppearsTransparent = true
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: DashboardView().environmentObject(store))
+            window.setFrameAutosaveName("DroidHUD.dashboard")
+            if window.frame.origin == .zero { window.center() }
+            dashboardWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        dashboardWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "Droid HUD Settings"
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: SettingsView().environmentObject(store))
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showPalette() {
+        if paletteWindow == nil {
+            let panel = HUDPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380))
+            panel.level = .modalPanel
+            panel.hidesOnDeactivate = true
+            panel.contentView = NSHostingView(rootView: CommandPaletteView(close: { [weak panel] in panel?.orderOut(nil) })
+                .environmentObject(store))
+            paletteWindow = panel
+        }
+        guard let panel = paletteWindow else { return }
+        if let screen = NSScreen.main {
+            let f = screen.visibleFrame
+            panel.setFrameOrigin(NSPoint(x: f.midX - panel.frame.width / 2, y: f.maxY - panel.frame.height - f.height * 0.18))
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name: .paletteOpened, object: nil)
+    }
+
+    func focusSession(_ id: String) {
+        store.selectedSessionId = id
+        store.filterText = ""
+        if !store.settings.hudVisible { store.settings.hudVisible = true }
+        hud?.focus()
+    }
+
+    func jumpToNextNeedingSession() {
+        let needing = store.snapshot.needsInput
+        guard !needing.isEmpty else { store.showToast("Nobody needs you right now"); hud?.show(); return }
+        let currentIndex = store.selectedSessionId.flatMap { id in needing.firstIndex { $0.id == id } }
+        let next = needing[((currentIndex ?? -1) + 1) % needing.count]
+        focusSession(next.id)
+    }
+
+    // MARK: URL scheme
+
+    @objc private func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let string = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              let url = URL(string: string), let link = DeepLink(url: url) else { return }
+        handle(link)
+    }
+
+    func handle(_ link: DeepLink) {
+        switch link {
+        case .toggle: toggleHUD()
+        case .show: store.settings.hudVisible = true
+        case .hide: store.settings.hudVisible = false
+        case .dashboard: showDashboard()
+        case .refresh: store.refresh()
+        case .settings: showSettings()
+        case .session(let id): focusSession(id)
+        case .open(let id): store.openInFactory(id)
+        case .reply(let id, let text):
+            if let text, !text.isEmpty { Task { _ = await store.reply(to: id, text: text) } } else { focusSession(id) }
+        case .search(let q):
+            showDashboard()
+            NotificationCenter.default.post(name: .dashboardSearch, object: q)
+        case .filter(let q):
+            store.filterText = q
+            store.settings.hudVisible = true
+        case .demo(let on): store.settings.demoMode = on ?? !store.settings.demoMode
+        case .theme(let id): store.settings.themeId = HUDTheme.named(id).id
+        }
+    }
+}
+
+extension Notification.Name {
+    static let paletteOpened = Notification.Name("DroidHUD.paletteOpened")
+    static let dashboardSearch = Notification.Name("DroidHUD.dashboardSearch")
+}
+#endif
