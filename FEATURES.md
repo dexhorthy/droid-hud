@@ -208,6 +208,6 @@ The macOS items in this section were written against the macOS 14 SDK and review
 141. **built** Optional Developer ID signing and notarization (`scripts/sign-notarize.sh`), used when the signing secrets are set; ad-hoc signing otherwise.
 142. **done** Homebrew cask and CLI formula templates (`packaging/homebrew`), rendered with real checksums per release.
 143. **done** `scripts/release.sh`: moves Unreleased notes in CHANGELOG.md under the new version, stamps it, commits and tags.
-144. **done** Landing page in `site/` (plain HTML and CSS, theme switcher, real CLI demo output), published to GitHub Pages by `.github/workflows/pages.yml`.
+144. **done** Landing page in `site/` (plain HTML and CSS, theme switcher, real CLI demo output), built by `.github/workflows/pages.yml`, which deploys to GitHub Pages once Pages is turned on and `PAGES_ENABLED` is set.
 145. **done** README with hero image and feature tour, CONTRIBUTING, SECURITY, LICENSE (MIT), CHANGELOG, docs/RELEASING.md, issue and pull request templates, Dependabot for actions.
 146. **done** Lint workflow: actionlint, shellcheck, Ruby syntax of the Homebrew templates and a release-tooling dry run.

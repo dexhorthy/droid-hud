@@ -1,7 +1,8 @@
 name: Site
 
 # Publishes /site to GitHub Pages. Enable Pages with "GitHub Actions" as the source first
-# (Settings → Pages).
+# (Settings → Pages), then set the repository variable PAGES_ENABLED to "true". Until then the
+# site is only built, so pushes to main stay green and no github-pages environment is created.
 on:
   push:
     branches: [main]
@@ -36,6 +37,7 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    if: vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
