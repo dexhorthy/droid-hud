@@ -5,79 +5,91 @@ final class MissionControlLayoutTests: XCTestCase {
     typealias L = MissionControlLayout
     let now = ModeDroid.demoNow
 
-    func d(_ id: String, _ s: ModeStatus, ws: String? = nil, started: Double? = -600, last: Double? = -10, progress: Double? = nil) -> ModeDroid {
-        ModeDroid(id: id, title: "T \(id)", status: s, workstream: ws, startedAt: started.map { now.addingTimeInterval($0) },
-                  lastActivity: last.map { now.addingTimeInterval($0) }, progress: progress)
+    func d(_ id: String, _ s: ModeStatus, ws: String? = nil, title: String? = nil, started: Double? = -600,
+           last: Double? = -10) -> ModeDroid {
+        ModeDroid(id: id, title: title ?? "T \(id)", status: s, workstream: ws,
+                  startedAt: started.map { now.addingTimeInterval($0) }, lastActivity: last.map { now.addingTimeInterval($0) })
     }
 
-    func testStationsPerWorkstreamWithCallsignsAndOps() {
+    func testStationsAreWorkstreamsNamedInFullWithUnassignedLast() {
         let st = L.stations(ModeDroid.demo(count: 60))
-        XCTAssertEqual(st.map(\.workstream), ["billing", "droid-hud", "web", nil])
-        XCTAssertEqual(st.map(\.callsign), ["FIDO", "GUIDO", "EECOM", "OPS"])
+        XCTAssertEqual(Set(st.compactMap(\.workstream)), ["billing", "droid-hud", "web"])
         XCTAssertEqual(st.reduce(0) { $0 + $1.droids.count }, 60)
+        let calm = L.stations([d("a", .idle, ws: "zeta"), d("b", .idle, ws: "alpha"), d("c", .idle)])
+        XCTAssertEqual(calm.map(\.name), ["alpha", "zeta", "Unassigned"])
+        XCTAssertEqual(L.stations(ModeDroid.demo(count: 30)).map(\.id), L.stations(ModeDroid.demo(count: 30).reversed()).map(\.id))
     }
 
-    func testCallsignsDoNotDependOnInputOrder() {
-        let ds = ModeDroid.demo(count: 30)
-        XCTAssertEqual(L.stations(ds).map(\.callsign), L.stations(ds.reversed()).map(\.callsign))
-        XCTAssertEqual(L.stations(ds).map(\.workstream), L.stations(ds.reversed()).map(\.workstream))
-    }
-
-    func testManyWorkstreamsRunPastTheCallsignList() {
-        let ds = (0..<20).map { d("x\($0)", .working, ws: String(format: "ws%02d", $0)) }
-        let signs = L.stations(ds).map(\.callsign)
-        XCTAssertEqual(Set(signs).count, 20)
-        XCTAssertEqual(signs.last, "STN-20")
-    }
-
-    func testPollHoldBeatsNoGoBeatsGo() {
-        let st = L.stations([d("a", .working, ws: "w"), d("b", .error, ws: "w"), d("c", .waiting, ws: "w")])
-        XCTAssertEqual(st[0].poll, .hold)
+    func testStationsOrderByCallAndPollIsTheMostUrgentDroid() {
+        let st = L.stations([d("a", .idle, ws: "a-idle"), d("b", .working, ws: "b-go"), d("c", .waiting, ws: "c-hold"),
+                             d("d", .working, ws: "c-hold"), d("e", .error, ws: "d-nogo")])
+        XCTAssertEqual(st.map(\.name), ["c-hold", "d-nogo", "b-go", "a-idle"])
+        XCTAssertEqual(st.map(\.poll), [.hold, .noGo, .go, .standby])
         XCTAssertEqual(st[0].droids.first?.id, "c")
-        XCTAssertEqual(L.stations([d("a", .working, ws: "w"), d("b", .error, ws: "w")])[0].poll, .noGo)
-        XCTAssertEqual(L.stations([d("a", .working, ws: "w"), d("b", .idle, ws: "w")])[0].poll, .go)
-        XCTAssertEqual(L.stations([d("a", .done, ws: "w")])[0].poll, .safed)
-        let all = L.stations([d("a", .working, ws: "x"), d("b", .waiting, ws: "y")])
-        XCTAssertEqual(L.overall(all), .hold)
+        XCTAssertEqual(L.overall(st), .hold)
         XCTAssertEqual(L.overall([]), .standby)
         XCTAssertEqual(L.Poll.hold.word, "HOLD"); XCTAssertEqual(L.Poll.noGo.word, "NO-GO")
     }
 
-    func testClocks() {
-        XCTAssertEqual(L.clock(0), "000:00:00")
-        XCTAssertEqual(L.clock(3 * 3600 + 25 * 60 + 7), "003:25:07")
-        XCTAssertEqual(L.missionElapsed([d("a", .working, started: -900), d("b", .done, started: -5000)], now: now), 900)
-        XCTAssertNil(L.missionElapsed([], now: now))
-        // Halfway after 10 minutes: 10 more to go. The soonest finisher wins.
-        let cd = L.countdown([d("a", .working, started: -600, progress: 0.5), d("b", .working, started: -600, progress: 0.25)], now: now)
-        XCTAssertEqual(cd!, 600, accuracy: 1e-6)
-        XCTAssertNil(L.countdown([d("a", .idle, progress: 0.5), d("b", .working, progress: nil)], now: now))
+    func testSharedPrefixIsDroppedOnlyWhenSharedInTheStation() {
+        let ds = [d("a", .working, ws: "w", title: "Mac views: Radar, RTS"), d("b", .working, ws: "w", title: "Mac views: Subway"),
+                  d("c", .idle, ws: "w", title: "Mac: minimal restyle"), d("e", .idle, ws: "other", title: "Mac views: Kanban"),
+                  d("f", .idle, ws: "w", title: "Fix: login"), d("g", .idle, ws: "w", title: "Ratio 3:2 tests")]
+        let t = L.titles(L.stations(ds))
+        XCTAssertEqual(t["a"], "Radar, RTS")
+        XCTAssertEqual(t["b"], "Subway")
+        XCTAssertEqual(t["c"], "Mac: minimal restyle")
+        XCTAssertEqual(t["e"], "Mac views: Kanban", "alone in its station, so the prefix stays")
+        XCTAssertEqual(t["f"], "Fix: login")
+        XCTAssertEqual(t["g"], "Ratio 3:2 tests")
     }
 
-    func testLoopIsNewestFirstAndSaysHold() {
-        let ds = [d("a", .working, ws: "w", last: -100, progress: 0.4), d("b", .waiting, ws: "w", last: -5)]
-        let loop = L.loop(L.stations(ds), droids: ds, now: now)
-        XCTAssertEqual(loop.map(\.id), ["b", "a"])
-        XCTAssertTrue(loop[0].text.contains("Hold"))
-        XCTAssertTrue(loop[1].text.contains("40%"))
-        XCTAssertEqual(loop[0].met!, 595, accuracy: 1e-6)
-        let big = L.loop(L.stations(ModeDroid.demo(count: 60)), droids: ModeDroid.demo(count: 60), now: now, limit: 10)
-        XCTAssertEqual(big.count, 10)
-        XCTAssertEqual(Set(big.prefix(4).map(\.callsign)).count, 4, "the first round visits every station")
-        XCTAssertEqual(L.countdownClock(3725), "01:02:05")
-        XCTAssertEqual(L.countdownClock(1e9), "99:59:59")
-        XCTAssertTrue(L.loop([], droids: [], now: now).isEmpty)
+    func testRowsPerStationFitsTheHeight() {
+        let st = L.stations((0..<6).flatMap { w in (0..<4).map { d("\(w)-\($0)", .idle, ws: "w\(w)") } })
+        // 6 stations x (26 header + 10 gap) = 216 with no rows; each row 19.
+        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 216 + 6 * 19, header: 26, row: 19, gap: 10), 0)
+        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 216 + 6 * 2 * 19, header: 26, row: 19, gap: 10), 1)
+        XCTAssertEqual(L.rowsPerStation(st, columns: 1, height: 10_000, header: 26, row: 19, gap: 10), 3)
+        XCTAssertEqual(L.rowsPerStation(st, columns: 2, height: 3 * (36 + 4 * 19), header: 26, row: 19, gap: 10), 3)
+        XCTAssertEqual(L.rowsPerStation([], columns: 1, height: 100, header: 26, row: 19, gap: 10), 0)
+        // A station with one droid needs no "+N" row.
+        XCTAssertEqual(L.rowsPerStation(L.stations([d("a", .idle, ws: "w")]), columns: 1, height: 26 + 10 + 19, header: 26, row: 19, gap: 10), 3)
     }
 
-    func testCrawlAndColumns() {
-        for t in stride(from: 0.0, to: 100, by: 3.3) {
-            let x = L.crawlOffset(t: t, width: 400, viewport: 200)
-            XCTAssertLessThanOrEqual(x, 200); XCTAssertGreaterThan(x, -400)
-        }
-        XCTAssertEqual(L.crawlOffset(t: 0, width: 400, viewport: 200), 200)
-        XCTAssertEqual(L.columns(count: 4, width: 760, minWidth: 180), 4)
-        XCTAssertEqual(L.columns(count: 4, width: 400, minWidth: 180), 2)
-        XCTAssertEqual(L.columns(count: 0, width: 400, minWidth: 180), 1)
-        XCTAssertEqual(L.columns(count: 2, width: 2000, minWidth: 180), 2)
+    func testSeededLoopUsesRealTimestampsNewestFirst() {
+        let ds = [d("go", .working, started: -900, last: -5), d("idle", .idle, started: -9000, last: -300),
+                  d("hold", .waiting, started: -600, last: -60), d("none", .idle, started: nil, last: nil)]
+        let loop = L.Loop(seed: ds)
+        XCTAssertEqual(loop.events.map(\.droidId), ["hold", "idle", "go"])
+        XCTAssertEqual(loop.events.map(\.poll), [.hold, .standby, .go])
+        XCTAssertEqual(loop.events[2].at, now.addingTimeInterval(-900), "a working droid is logged when it started")
+        XCTAssertEqual(L.Loop(seed: ModeDroid.demo(count: 60), limit: 10).events.count, 10)
+        XCTAssertTrue(L.Loop(seed: []).events.isEmpty)
+    }
+
+    func testObserveLogsOnlyRealChanges() {
+        var loop = L.Loop(seed: [d("a", .working), d("b", .idle)])
+        let before = loop.events
+        loop.observe([d("a", .working), d("b", .idle)], now: now)
+        XCTAssertEqual(loop.events, before, "no change, no line")
+        let t1 = now.addingTimeInterval(30)
+        loop.observe([d("a", .waiting), d("b", .idle)], now: t1)
+        XCTAssertEqual(loop.events.first, L.LoopEvent(droidId: "a", poll: .hold, at: t1))
+        let t2 = now.addingTimeInterval(60)
+        loop.observe([d("a", .waiting), d("b", .idle), d("c", .working, started: 45)], now: t2)
+        XCTAssertEqual(loop.events.first, L.LoopEvent(droidId: "c", poll: .go, at: now.addingTimeInterval(45)),
+                       "a droid that started since the last snapshot is logged at its start time")
+        loop.observe([d("b", .idle)], now: now.addingTimeInterval(90))
+        XCTAssertEqual(loop.events.count, before.count + 2, "a droid leaving adds nothing")
+        loop.observe([d("b", .idle), d("a", .done)], now: now.addingTimeInterval(120))
+        XCTAssertEqual(loop.events.first?.poll, .safed, "a droid coming back with a new state is logged")
+    }
+
+    func testClock() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let noon = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12, minute: 5))!
+        XCTAssertEqual(L.clock(noon.addingTimeInterval(-3600), now: noon, calendar: cal), "11:05")
+        XCTAssertEqual(L.clock(noon.addingTimeInterval(-86_400), now: noon, calendar: cal), "1d")
+        XCTAssertEqual(L.clock(noon.addingTimeInterval(-3 * 86_400), now: noon, calendar: cal), "3d")
     }
 }
