@@ -147,12 +147,13 @@ struct DroidRow: View {
     }
 
     @ViewBuilder private var timeLabel: some View {
+        // .timer counts up as mm:ss / h:mm:ss, the same clock the HUD cards show.
         if let since = droid.waitingSince {
-            Text(since, style: .relative).font(p.font(10, .semibold)).foregroundStyle(p.state(.needsInput))
-                .monospacedDigit().lineLimit(1).frame(maxWidth: 56, alignment: .trailing)
+            Text(since, style: .timer).font(p.font(10, .semibold)).foregroundStyle(p.state(.needsInput))
+                .monospacedDigit().lineLimit(1).multilineTextAlignment(.trailing).frame(maxWidth: 60, alignment: .trailing)
         } else if droid.state == .running || droid.state == .queued {
-            Text(droid.startedAt, style: .relative).font(p.font(10)).foregroundStyle(p.secondary)
-                .monospacedDigit().lineLimit(1).frame(maxWidth: 56, alignment: .trailing)
+            Text(droid.startedAt, style: .timer).font(p.font(10)).foregroundStyle(p.secondary)
+                .monospacedDigit().lineLimit(1).multilineTextAlignment(.trailing).frame(maxWidth: 60, alignment: .trailing)
         } else if droid.pullRequests > 0 {
             Label("\(droid.pullRequests)", systemImage: "arrow.triangle.pull").font(p.font(10)).foregroundStyle(p.secondary)
         }
