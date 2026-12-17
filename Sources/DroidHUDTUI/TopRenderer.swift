@@ -569,9 +569,9 @@ public struct TopRenderer {
         default:
             // Least important first to go when the terminal is narrow; help and quit always stay.
             var hints: [(String, String)] = [("j/k", "move"), ("tab", "pane"), ("⏎", "open"), ("a", "allow"), ("d", "deny"), ("r", "reply"),
-                                             ("i", "stop"), ("n", "next"), ("/", "filter"), ("s", "sort"), ("t", "theme"), ("z", "zoom"),
+                                             ("i", "stop"), ("n", "next"), ("/", "filter"), ("f", "find"), ("s", "sort"), ("t", "theme"), ("z", "zoom"),
                                              ("?", "help"), ("q", "quit")]
-            let dropOrder = ["zoom", "sort", "pane", "stop", "theme", "next", "deny", "move", "reply", "allow"]
+            let dropOrder = ["zoom", "find", "sort", "pane", "stop", "theme", "next", "deny", "move", "reply", "allow"]
             var drop = dropOrder.makeIterator()
             while keyHints(hints, bg: bg).width > r.width - 18, let label = drop.next() { hints.removeAll { $0.1 == label } }
             buf.put([Span(" ", CellStyle(bg: bg))] + keyHints(hints, bg: bg), x: r.x, y: r.y, maxWidth: r.width - 18)
@@ -623,6 +623,7 @@ public struct TopRenderer {
         case .detail(let id): drawSessionDetail(&buf, id)
         case .help: drawHelp(&buf)
         case .themes(let i): drawThemes(&buf, i)
+        case .search(let s): drawSearch(&buf, s)
         default: break
         }
     }
@@ -709,6 +710,52 @@ public struct TopRenderer {
         buf.put(keyHints(footer, bg: nil), x: inner.x, y: r.maxY - 2, maxWidth: inner.width)
     }
 
+    func drawSearch(_ buf: inout ScreenBuffer, _ s: SearchState) {
+        let w = min(100, width - 4)
+        let results = s.results ?? []
+        let r = modalRect(width: w, height: 7 + max(1, results.count * 2))
+        let inner = modalFrame(&buf, r, title: "SEARCH MESSAGES", color: p.accent)
+        var x = buf.put("› ", x: inner.x, y: inner.y, style: ink(p.accent, bold: true))
+        x = buf.put(TextWidth.truncate(s.query, inner.width - 4), x: x, y: inner.y, style: ink(p.text, bold: true))
+        if s.editing { buf.put("▏", x: x, y: inner.y, style: ink(p.accent)) }
+        let endpoint = " POST /api/v0/sessions/search "
+        if r.width > TextWidth.of(endpoint) + 24 { buf.put(endpoint, x: r.maxX - TextWidth.of(endpoint) - 2, y: r.y, style: dim) }
+        let listTop = inner.y + 2
+        let rowsRoom = r.maxY - 3 - listTop
+        if s.loading {
+            buf.put("Searching…", x: inner.x, y: listTop, style: dim)
+        } else if let err = s.error {
+            buf.put("Search failed: \(err)", x: inner.x, y: listTop, style: ink(p.danger, bold: true), maxWidth: inner.width)
+        } else if s.results != nil && results.isEmpty {
+            buf.put("No messages match “\(s.query)”.", x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+        } else if s.results == nil {
+            buf.put("Type words to find in any session's messages, then press ⏎.", x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+        } else {
+            let visible = max(1, rowsRoom / 2)
+            let offset = Widgets.scrollOffset(selected: s.index, count: results.count, visible: visible)
+            for (i, hit) in results.enumerated().dropFirst(offset).prefix(visible) {
+                let y = listTop + (i - offset) * 2
+                let isSel = i == s.index && !s.editing
+                if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 2), style: selected(text)) }
+                func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
+                let session = model.snapshot.session(hit.sessionId)
+                let age = HUDFormat.relative(Date(epochMillis: hit.updatedAt), now: now)
+                let title = session?.title ?? String(hit.sessionId.prefix(8)) + "  (not in the current list)"
+                let glyph = session.map { $0.state.glyph + " " } ?? "· "
+                var cx = buf.put(glyph, x: inner.x, y: y, style: st(session.map { stateStyle($0.state, bold: true) } ?? dim))
+                cx = buf.put(TextWidth.truncate(title, inner.width - 4 - TextWidth.of(age)), x: cx, y: y, style: st(ink(p.text, bold: true)))
+                buf.put(age, x: inner.maxX - TextWidth.of(age), y: y, style: st(dim))
+                let snippet = hit.hits.first.map { HUDFormat.cleanSnippet($0.snippet) } ?? ""
+                let more = hit.hits.count > 1 ? "  +\(hit.hits.count - 1)" : ""
+                buf.put([Span("  " + snippet, st(dim)), Span(more, st(ink(p.accent)))], x: inner.x, y: y + 1, maxWidth: inner.width)
+            }
+        }
+        let hints: [(String, String)] = s.editing
+            ? [("⏎", "search"), ("Esc", "close")]
+            : [("j/k", "move"), ("⏎", "details"), ("o", "open in Factory"), ("f", "new search"), ("Esc", "close")]
+        buf.put(keyHints(hints, bg: nil), x: inner.x, y: r.maxY - 2, maxWidth: inner.width)
+    }
+
     func drawSessionDetail(_ buf: inout ScreenBuffer, _ id: String) {
         guard let s = model.snapshot.session(id) else { return }
         let w = min(100, width - 4)
@@ -760,7 +807,8 @@ public struct TopRenderer {
                   ("1 2 3 4", "needs / droids / workstreams / events"), ("n", "next droid waiting on you"), ("z", "zoom pane"),
                   ("click wheel", "select · click again to open · scroll")]),
         ("Act", [("⏎", "answer prompt · details · filter to workstream"), ("a", "allow once (asks first)"), ("d", "deny or dismiss (asks first)"),
-                 ("r", "reply to the droid (asks first)"), ("i", "interrupt (asks first)"), ("v", "details and recent messages"), ("o", "open in Factory")]),
+                 ("r", "reply to the droid (asks first)"), ("i", "interrupt (asks first)"), ("v", "details and recent messages"), ("o", "open in Factory"),
+                 ("f", "search every session's messages")]),
         ("View", [("/", "filter: is:running repo:web ws:… -is:idle"), ("s", "sort"), ("w", "group by workstream"), (".", "show or hide idle"),
                   ("t T", "theme picker / next theme"), ("p", "pause updates"), ("R", "refresh now"), ("q", "quit")]),
     ]

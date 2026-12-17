@@ -59,6 +59,18 @@ public struct PromptState: Hashable, Sendable {
     public init(sessionId: String, elicitation: Elicitation) { self.sessionId = sessionId; self.elicitation = elicitation }
 }
 
+/// Searching session messages (POST /api/v0/sessions/search).
+public struct SearchState: Hashable, Sendable {
+    public var query: String
+    public var editing = true
+    public var loading = false
+    /// nil until a search comes back.
+    public var results: [SearchSessionResult]?
+    public var error: String?
+    public var index = 0
+    public init(query: String = "") { self.query = query }
+}
+
 public indirect enum TopMode: Hashable, Sendable {
     case normal
     case filter(String)
@@ -68,6 +80,7 @@ public indirect enum TopMode: Hashable, Sendable {
     case detail(String)
     case help
     case themes(Int)
+    case search(SearchState)
 }
 
 public struct Toast: Hashable, Sendable {
@@ -86,6 +99,7 @@ public enum TopEffect: Hashable, Sendable {
     case loadMessages(String)
     case open(URL)
     case setPaused(Bool)
+    case search(String)
 }
 
 /// One line of the droids table: a session, or a workstream heading above its agents.
@@ -274,7 +288,62 @@ public struct TopModel: Sendable {
             mode = .normal
             return []
         case .themes(let i): return handleThemes(key, index: i)
+        case .search(let s): return handleSearch(key, s, now: now)
         }
+    }
+
+    mutating func handleSearch(_ key: Key, _ state: SearchState, now: Date) -> [TopEffect] {
+        var s = state
+        if s.editing {
+            switch key {
+            case .escape: mode = .normal; return []
+            case .enter:
+                let q = s.query.trimmingCharacters(in: .whitespaces)
+                guard !q.isEmpty else { return [] }
+                s.query = q; s.editing = false; s.loading = true; s.results = nil; s.error = nil; s.index = 0
+                mode = .search(s)
+                return [.search(q)]
+            default:
+                if let next = Self.edit(s.query, key) { s.query = String(next.prefix(200)) }
+                mode = .search(s)
+                return []
+            }
+        }
+        let results = s.results ?? []
+        switch key {
+        case .escape, .char("q"): mode = .normal
+        case .char("f"), .char("/"): s.editing = true; mode = .search(s)
+        case .char("j"), .down: s.index = min(max(0, results.count - 1), s.index + 1); mode = .search(s)
+        case .char("k"), .up: s.index = max(0, s.index - 1); mode = .search(s)
+        case .enter, .char("v"):
+            guard let hit = results[safe: s.index] else { return [] }
+            if snapshot.session(hit.sessionId) != nil {
+                mode = .detail(hit.sessionId)
+                return [.loadMessages(hit.sessionId)]
+            }
+            return openInFactory(hit.sessionId, why: "That session isn't in the current list", now: now)
+        case .char("o"):
+            guard let hit = results[safe: s.index] else { return [] }
+            return openInFactory(hit.sessionId, why: nil, now: now)
+        default: break
+        }
+        return []
+    }
+
+    mutating func openInFactory(_ id: String, why: String?, now: Date) -> [TopEffect] {
+        guard let url = FactoryLinks.session(id) else { return [] }
+        showToast((why.map { $0 + ". " } ?? "") + "Opening \(url.absoluteString)", now: now, seconds: 4)
+        return [.open(url)]
+    }
+
+    /// Results for the search the user is looking at; stale ones (an older query) are dropped.
+    public mutating func searchFinished(query: String, results: [SearchSessionResult], error: String?) {
+        guard case .search(var s) = mode, s.loading, s.query == query else { return }
+        s.loading = false
+        s.results = error == nil ? results : nil
+        s.error = error
+        s.index = 0
+        mode = .search(s)
     }
 
     /// A click or wheel turn over `target` (from the frame on screen). Clicking a row focuses
@@ -371,6 +440,7 @@ public struct TopModel: Sendable {
             guard let s = selectedSession(now: now) else { return [] }
             mode = .detail(s.id)
             return [.loadMessages(s.id)]
+        case .char("f"): mode = .search(SearchState())
         case .char("a"): return allowOnce(now: now)
         case .char("d"), .char("x"): return deny(now: now)
         case .char("r"):

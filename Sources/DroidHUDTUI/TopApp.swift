@@ -22,6 +22,7 @@ final class Inbox: @unchecked Sendable {
         case update(HUDEngine.Update)
         case wrote(TopWrite, APIError?)
         case messages(String, [SessionMessage])
+        case searched(String, [SearchSessionResult], String?)
     }
     private let lock = NSLock()
     private var items: [Item] = []
@@ -116,6 +117,7 @@ public final class TopApp {
                     case .open(let url): open(url)
                     case .loadMessages(let id): loadMessages(id)
                     case .write(let w): perform(w)
+                    case .search(let q): search(q)
                     }
                 }
             }
@@ -131,6 +133,8 @@ public final class TopApp {
                     if case .detail(let id) = model.mode { loadMessages(id) }
                 case .messages(let id, let list):
                     model.messages[id] = list
+                case .searched(let q, let results, let error):
+                    model.searchFinished(query: q, results: results, error: error)
                 }
             }
             if model.windowTitle != title {
@@ -180,6 +184,16 @@ public final class TopApp {
         Task { [client, inbox] in
             let list = (try? await client.messages(of: id, limit: 20))?.messages ?? []
             inbox.post(.messages(id, list.sorted { $0.createdAt < $1.createdAt }))
+        }
+    }
+
+    func search(_ query: String) {
+        Task { [client, inbox] in
+            do {
+                inbox.post(.searched(query, try await client.search(query, limit: 20), nil))
+            } catch {
+                inbox.post(.searched(query, [], ((error as? APIError) ?? .transport(String(describing: error))).description))
+            }
         }
     }
 
