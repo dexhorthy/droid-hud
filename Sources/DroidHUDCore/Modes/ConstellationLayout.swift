@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Force-directed layout for the Constellation view: droids are stars, linked into constellations by
 // shared workstream (solid) and shared machine (dashed). Pure Foundation so it builds and tests on Linux.
@@ -173,7 +176,8 @@ public final class ConstellationSimulation {
         public var alphaMin: CGFloat = 0.012
         public var workstreamStrength: CGFloat = 0.7
         public var machineStrength: CGFloat = 0.18
-        public var charge: CGFloat = 0.55
+        // Tuned on the Mac at every HUD preset: 0.55 pushed most stars onto the walls.
+        public var charge: CGFloat = 0.15
         public var gravity: CGFloat = 0.05
         public var collidePadding: CGFloat = 4
         public init() {}

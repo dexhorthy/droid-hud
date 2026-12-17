@@ -12,13 +12,11 @@ final class ConstellationLayoutTests: XCTestCase {
     ]
 
     private func makeNodes(_ count: Int, workstreams: Int = 4, machines: Int = 3) -> [ConstellationNode] {
-        (0..<count).map { i in
-            ConstellationNode(
-                id: "d\(i)",
-                workstream: i % 7 == 6 ? nil : "ws\(i % workstreams)",
-                machine: i % 5 == 4 ? nil : "m\(i % machines)",
-                order: Double(i),
-                radius: ConstellationLayout.starRadius(tokens: i * 40_000))
+        (0..<count).map { (i: Int) -> ConstellationNode in
+            let ws: String? = i % 7 == 6 ? nil : "ws\(i % workstreams)"
+            let machine: String? = i % 5 == 4 ? nil : "m\(i % machines)"
+            let radius: CGFloat = ConstellationLayout.starRadius(tokens: i * 40_000)
+            return ConstellationNode(id: "d\(i)", workstream: ws, machine: machine, order: Double(i), radius: radius)
         }
     }
 
