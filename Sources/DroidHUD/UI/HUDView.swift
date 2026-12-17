@@ -21,8 +21,11 @@ struct HUDRootView: View {
                     AllClearConfetti()
                     AllClearBanner().transition(.scale.combined(with: .opacity))
                 }
+                AttractCaption(attract: store.attract)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .onAppear { store.attract.sizeClass = sizeClass }
+            .onChange(of: sizeClass) { _, c in store.attract.sizeClass = c }
         }
         .background { ModeShortcuts() }
         .background { HUDBackdrop(theme: theme) }
@@ -48,6 +51,9 @@ struct HUDRootView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: store.toast)
         .animation(.spring(duration: 0.4), value: store.allClearFlash)
+        // Any hover or key press holds attract mode on the current view.
+        .onContinuousHover { phase in store.attract.hover(phase != .ended) }
+        .onKeyPress(phases: .down) { _ in store.attract.interact(); return .ignored }
     }
 
     /// Chrome around the selected mode. Big windows keep the full header; small ones get a one-line
