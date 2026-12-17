@@ -168,7 +168,7 @@ Status legend:
 ## Planned
 
 114. **built** Desktop widget: see 99–102.
-115. **planned** Screenshots in the README.
+115. **partial** Screenshots in the README: the README shows a hero image and mockups rendered from demo data; real screenshots need a Mac build.
 
 ## Look, motion and sound
 
@@ -198,3 +198,16 @@ The macOS items in this section were written against the macOS 14 SDK and review
 134. **done** More API coverage in the core client: computer by id and by name, computer providers, automation detail, automation run alerts, org default automation target, readiness reports, wiki runs and history, environments, token analytics. Each is a documented GET; demo mode answers all of them.
 135. **done** CLI: `droidhud usage` (credit windows and limits), `readiness [repo]`, `wiki [repo-url]`, `environments`, `computer <id|name>`, `automation <id>`, each with `--json`. Run read-only against the live API: the service account has no usage windows, readiness reports or wikis, and token analytics returns 403 for it, which the CLI explains.
 136. **planned** Show the new endpoints in the macOS app (readiness, wiki, environments, usage windows).
+
+## Release and distribution
+
+137. **done** Update check against GitHub releases: SemVer comparison, pre-release channel, skip this version, rate-limit handling, once a day by default. Tested against mocked GitHub responses and run live (`droidhud update`).
+138. **done** `droidhud version` and `droidhud update [--pre] [--json]`; neither needs a Factory key.
+139. **built** In-app update check: "Check for Updates…" / "Update Available…" in the menu bar menu, Settings → General → Updates, and a toast when a daily check finds one. Homebrew installs are pointed at `brew upgrade --cask droid-hud`. Nothing installs on its own.
+140. **built** Release workflow (`.github/workflows/release.yml`): on a `v*` tag, a universal app, DMG, zip, CLI tarballs for macOS and Linux x86_64, SHA-256 checksums, rendered Homebrew cask and formula, and a draft GitHub release with notes from CHANGELOG.md. Passes actionlint; the Linux CLI, Homebrew rendering, release notes and `scripts/release.sh` run on Linux. The macOS jobs haven't run yet.
+141. **built** Optional Developer ID signing and notarization (`scripts/sign-notarize.sh`), used when the signing secrets are set; ad-hoc signing otherwise.
+142. **done** Homebrew cask and CLI formula templates (`packaging/homebrew`), rendered with real checksums per release.
+143. **done** `scripts/release.sh`: moves Unreleased notes in CHANGELOG.md under the new version, stamps it, commits and tags.
+144. **done** Landing page in `site/` (plain HTML and CSS, theme switcher, real CLI demo output), published to GitHub Pages by `.github/workflows/pages.yml`.
+145. **done** README with hero image and feature tour, CONTRIBUTING, SECURITY, LICENSE (MIT), CHANGELOG, docs/RELEASING.md, issue and pull request templates, Dependabot for actions.
+146. **done** Lint workflow: actionlint, shellcheck, Ruby syntax of the Homebrew templates and a release-tooling dry run.

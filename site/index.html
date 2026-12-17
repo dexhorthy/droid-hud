@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Droid HUD · a heads-up display for your Factory droids</title>
+  <meta name="description" content="A native macOS menu bar app and floating HUD for Factory droids. See who's running, who's done and who needs you, and answer without leaving your editor.">
+  <meta name="theme-color" content="#0b0d14">
+  <meta property="og:title" content="Droid HUD">
+  <meta property="og:description" content="Every Factory droid you're running, one glance away.">
+  <meta property="og:image" content="assets/hero.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="logo" href="#top" aria-label="Droid HUD home">
+      <span class="reticle" aria-hidden="true"><i></i></span>
+      <span>Droid <b>HUD</b></span>
+    </a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#themes">Themes</a>
+      <a href="#cli">CLI</a>
+      <a href="#install">Install</a>
+      <a href="#security">Security</a>
+      <a class="gh" href="https://github.com/dexhorthy/droid-hud">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> For people running a fleet of Factory droids</p>
+        <h1>Every droid.<br><span class="grad">One glance.</span></h1>
+        <p class="lede">Droid HUD lives in your menu bar and floats a heads-up display over your desktop. It tells you the moment a droid finishes or needs you, and lets you allow a command, answer a question or send a reply without opening Factory.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/dexhorthy/droid-hud/releases/latest">Download for macOS</a>
+          <button class="btn copy" data-copy="brew install --cask dexhorthy/tap/droid-hud"><code>brew install --cask dexhorthy/tap/droid-hud</code><span class="copied">Copied</span></button>
+        </div>
+        <p class="fine">Free and open source · macOS 14 Sonoma or later · MIT license</p>
+        <div class="counters" aria-label="Example fleet status">
+          <span class="c needs"><b data-count="3">3</b> need you</span>
+          <span class="c run"><b data-count="8">8</b> running</span>
+          <span class="c queue"><b>0</b> queued</span>
+          <span class="c idle"><b>13</b> idle</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <div class="glow" aria-hidden="true"></div>
+        <div class="hud-shot" role="img" aria-label="Mockup of the floating HUD panel with three droids waiting on you"></div>
+        <div class="toast" aria-hidden="true">
+          <span class="dot"></span>
+          <div><b>Ledger migration needs you</b><br><code>$ kubectl rollout restart deploy/api</code></div>
+          <span class="mini-btn">Allow once</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="track">
+        <span><i class="y">◆</i> Migrate auth middleware needs you</span>
+        <span><i class="g">✓</i> SLO dashboards finished</span>
+        <span><i class="m">⇡</i> Payments lead engineer opened PR #5986</span>
+        <span><i class="g">●</i> Bump Next.js to 16 started</span>
+        <span><i class="r">⌛</i> p99 latency spike quiet for 26m</span>
+        <span><i class="g">✓</i> Q1 reliability push: 2/2 agents done</span>
+        <span><i class="y">◆</i> Ledger migration wants to run a command</span>
+        <span><i class="g">✓</i> Nightly triage automation succeeded</span>
+        <span><i class="y">◆</i> Migrate auth middleware needs you</span>
+        <span><i class="g">✓</i> SLO dashboards finished</span>
+        <span><i class="m">⇡</i> Payments lead engineer opened PR #5986</span>
+        <span><i class="g">●</i> Bump Next.js to 16 started</span>
+        <span><i class="r">⌛</i> p99 latency spike quiet for 26m</span>
+        <span><i class="g">✓</i> Q1 reliability push: 2/2 agents done</span>
+        <span><i class="y">◆</i> Ledger migration wants to run a command</span>
+        <span><i class="g">✓</i> Nightly triage automation succeeded</span>
+      </div>
+    </div>
+
+    <section id="features" class="section">
+      <h2>Stop alt-tabbing to check on droids</h2>
+      <p class="section-lede">Factory droids run for minutes or hours, then stop to ask you something. Droid HUD makes sure you never leave one waiting.</p>
+      <div class="cards">
+        <article class="card"><div class="icon">◳</div><h3>Floating HUD</h3><p>A translucent panel on top of every Space and full-screen app. Compact or expanded, click-through, snaps to a corner.</p></article>
+        <article class="card hot"><div class="icon">◆</div><h3>Answer in place</h3><p>Allow a command once, pick an answer, reply or interrupt, right from the HUD or the notification. Uses Factory's documented API.</p></article>
+        <article class="card"><div class="icon">◉</div><h3>Menu bar pulse</h3><p>A live count of droids that need you, and an icon that pulses until you look. Snooze when you're heads-down.</p></article>
+        <article class="card"><div class="icon">⌛</div><h3>Watchdogs</h3><p>Flags droids that go quiet, droids left waiting on you, and a daily credit budget, once each.</p></article>
+        <article class="card"><div class="icon">▤</div><h3>Fleet dashboard</h3><p>Stats, an activity chart, top repos, models and spenders, pull requests, automation runs, computers and message search.</p></article>
+        <article class="card"><div class="icon">⌘</div><h3>Keyboard first</h3><p>⌥⌘D toggles the HUD, ⌥⌘J jumps to the next droid that needs you, ⌥⌘K opens a command palette.</p></article>
+        <article class="card"><div class="icon">⌕</div><h3>Query language</h3><p><code>is:running repo:web -is:idle model:opus</code> filters the HUD, the dashboard and the CLI the same way.</p></article>
+        <article class="card"><div class="icon">⇄</div><h3>Workstreams</h3><p>Orchestrators and their agents grouped together, with progress bars: done, working and waiting.</p></article>
+        <article class="card"><div class="icon">↗</div><h3>Links and Shortcuts</h3><p><code>droidhud://</code> links, Shortcuts actions, launch at login, and export to JSON, CSV or Markdown.</p></article>
+      </div>
+    </section>
+
+    <section class="section showcase">
+      <figure class="wide">
+        <img src="assets/mockups/menubar-popover.png" alt="Menu bar popover with droids and activity, and the right-click menu" loading="lazy">
+        <figcaption><b>The menu bar.</b> Droids, workstreams and an activity feed in the popover; quick actions, snooze and today's digest on right-click.</figcaption>
+      </figure>
+      <div class="pair">
+        <figure>
+          <img src="assets/mockups/dashboard.png" alt="Dashboard overview with metrics, fleet activity and pull requests" loading="lazy">
+          <figcaption><b>The dashboard.</b> The whole fleet in one window.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/mockups/notification.png" alt="Notification with Allow once and Reply buttons" loading="lazy">
+          <figcaption><b>Notifications you can act on.</b> Allow once or reply inline, with quiet hours and per-event choices.</figcaption>
+          <div class="quote">
+            <p>“Three droids were waiting on me for twenty minutes.”</p>
+            <span>Nobody, after installing Droid HUD.</span>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="themes" class="section">
+      <h2>Six themes, one for every desk</h2>
+      <p class="section-lede">From glassy Midnight to a retro phosphor terminal with scanlines and glow.</p>
+      <div class="themes">
+        <div class="theme-tabs" role="tablist" aria-label="Themes">
+          <button role="tab" aria-selected="true" data-theme="0" style="--dot:#7C5CFF">Midnight Glass</button>
+          <button role="tab" aria-selected="false" data-theme="1" style="--dot:#39FF6A">Phosphor</button>
+          <button role="tab" aria-selected="false" data-theme="2" style="--dot:#FF9F1C">Amber Terminal</button>
+          <button role="tab" aria-selected="false" data-theme="3" style="--dot:#FF2E97">Synthwave</button>
+          <button role="tab" aria-selected="false" data-theme="4" style="--dot:#EE6018">Factory Orange</button>
+          <button role="tab" aria-selected="false" data-theme="5" style="--dot:#5B4BDB">Paper</button>
+        </div>
+        <div class="theme-view" role="tabpanel" aria-live="polite"><div class="theme-shot" data-index="0" role="img" aria-label="Compact HUD in the Midnight Glass theme"></div></div>
+      </div>
+    </section>
+
+    <section id="cli" class="section cli">
+      <div>
+        <h2>And a twin for your terminal</h2>
+        <p class="section-lede"><code>droidhud</code> runs the same engine on macOS and Linux. Watch the fleet live, list who's waiting, approve a prompt, or pipe <code>--json</code> into your own scripts.</p>
+        <ul class="cmds">
+          <li><code>droidhud watch</code><span>live view with an event feed</span></li>
+          <li><code>droidhud needs</code><span>who's waiting on you, longest first</span></li>
+          <li><code>droidhud approve &lt;id&gt;</code><span>allow a prompt once</span></li>
+          <li><code>droidhud digest</code><span>today, ready for stand-up</span></li>
+          <li><code>droidhud prs</code><span>every pull request your droids opened</span></li>
+          <li><code>droidhud --demo</code><span>try it without a key</span></li>
+        </ul>
+      </div>
+      <div class="term" aria-label="droidhud status output on demo data">
+        <div class="term-bar"><i></i><i></i><i></i><span>droidhud --demo</span></div>
+        <div class="term-tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-term="status">status</button>
+          <button role="tab" aria-selected="false" data-term="needs">needs</button>
+        </div>
+<pre class="term-body" data-term-body="status"><span class="prompt">$</span> droidhud --demo
+<span class="b m">◢◤ DROID HUD</span>  <span class="y">◆ 2 need you</span>  <span class="g">● 10 running</span>  <span class="r">⌛ 1 quiet 20m+</span>  <span class="d">○ 12 idle</span>  <span class="d">⚡ 6M cr</span>
+<span class="d">──────────────────────────────────────────────────────────────────────────────</span>
+<span class="b y">NEEDS YOU</span>
+<span class="b y">◆</span> Ledger migration                             <span class="b y">Needs you</span> <span class="d">1:28:00  </span> <span class="d">web · opus 4.5            </span> <span class="d">0000002b</span>
+    <span class="y">↳ </span>$ rm -rf node_modules &amp;&amp; pnpm i
+<span class="b y">◆</span> Migrate auth middleware to edge runtime      <span class="b y">Needs you</span> <span class="d">57:46    </span> <span class="d">droid-hud · gemini-3-pro  </span> <span class="d">00000004</span>
+    <span class="y">↳ </span>Which name do you prefer for the new CLI command?
+
+<span class="b c">▣ Payments v3 rollout</span><span class="d">  workstream · running · 30s ago</span><span class="y"> ◆ 1 waiting</span>  <span class="g">███░░░░░░░</span><span class="d"> 1/4 done · 2 working · 1 waiting</span>
+  <span class="g">●</span> Payments v3 rollout                        <span class="g">Running  </span> <span class="d">1:30:00  </span> <span class="d">mobile · gemini-3-pro     </span> <span class="d">00000025</span>
+  <span class="g">●</span> Payments lead engineer                     <span class="g">Running  </span> <span class="d">1:29:00  </span> <span class="d">web · opus 4.5            </span> <span class="d">00000028</span>
+  <span class="g">●</span> Stripe webhook hardening                   <span class="g">Running  </span> <span class="d">1:27:00  </span> <span class="d">api · opus 4.5            </span> <span class="d">0000002e</span>
+  <span class="d">○</span> QA: payment flows                          <span class="d">Idle     </span> <span class="d">2m ago   </span> <span class="d">droid-hud · gpt-5.1-codex </span> <span class="d">00000031</span></pre>
+<pre class="term-body" data-term-body="needs" hidden><span class="prompt">$</span> droidhud --demo needs
+<span class="b y">◆ Migrate auth middleware to edge runtime</span><span class="y">  waiting 18m</span><span class="d">  00000004-3fc8-46d8-a605-c86d8605f4b7</span>
+  <span class="b">Which name do you prefer for the new CLI command?</span>
+    1. droidhud watch
+    2. droidhud live
+
+<span class="b y">◆ Ledger migration</span><span class="d">  0000002b-2fb2-4510-a9c1-b25109c1312c</span>
+  wants to: <span class="b">$ rm -rf node_modules &amp;&amp; pnpm i</span><span class="d"> [high impact]</span>
+  options: Allow once (proceed_once), Allow, auto-run low risk (proceed_auto_run_low), Deny (cancel)</pre>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <h2>Install</h2>
+      <div class="install">
+        <article class="card">
+          <h3>Download</h3>
+          <p>Grab <code>DroidHUD-&lt;version&gt;.dmg</code> from the latest release and drag it into Applications. Every release lists SHA-256 checksums.</p>
+          <a class="btn primary small" href="https://github.com/dexhorthy/droid-hud/releases/latest">Latest release</a>
+        </article>
+        <article class="card">
+          <h3>Homebrew</h3>
+          <button class="btn copy block" data-copy="brew install --cask dexhorthy/tap/droid-hud"><code>brew install --cask dexhorthy/tap/droid-hud</code><span class="copied">Copied</span></button>
+          <button class="btn copy block" data-copy="brew install dexhorthy/tap/droidhud"><code>brew install dexhorthy/tap/droidhud</code><span class="copied">Copied</span></button>
+          <p class="fine">The cask is the app; the formula is the CLI (macOS and Linux).</p>
+        </article>
+        <article class="card">
+          <h3>From source</h3>
+<pre class="snippet">git clone https://github.com/dexhorthy/droid-hud
+cd droid-hud
+OPEN=1 scripts/bundle-app.sh</pre>
+          <p class="fine">Needs Xcode 16 (Swift 6).</p>
+        </article>
+      </div>
+
+      <h3 class="steps-title">Add your key in three steps</h3>
+      <ol class="steps">
+        <li><b>Create a key</b> in Factory under Settings → API keys.</li>
+        <li><b>Paste it</b> into Droid HUD → Settings → API Keys and click <em>Save to Keychain</em>.</li>
+        <li><b>Click Test.</b> Diagnostics checks every endpoint the HUD reads. No key yet? Turn on Demo mode.</li>
+      </ol>
+      <p class="fine center">The CLI also reads <code>FACTORY_API_KEY</code> or <code>~/.config/droid-hud/config.json</code>.</p>
+    </section>
+
+    <section id="security" class="section security">
+      <h2>Your key stays yours</h2>
+      <div class="sec-grid">
+        <div><h3>Keychain, not a dotfile</h3><p>The app keeps your Factory API key in the macOS Keychain and masks it everywhere it appears. It's only ever sent to the Factory API, over HTTPS.</p></div>
+        <div><h3>Reads by default</h3><p>Droid HUD only changes something when you act: allow, answer, reply or interrupt. Each is a documented Factory endpoint; if Factory says no, the HUD opens the session in Factory.</p></div>
+        <div><h3>Links can't send for you</h3><p>A <code>droidhud://reply</code> link always asks before sending, because any web page can open one.</p></div>
+        <div><h3>No telemetry</h3><p>No analytics and no server of its own. The update check asks GitHub's public API for the latest release, without credentials, and never installs anything by itself.</p></div>
+      </div>
+    </section>
+
+    <section class="section final">
+      <h2>Never leave a droid waiting again.</h2>
+      <div class="cta center">
+        <a class="btn primary" href="https://github.com/dexhorthy/droid-hud/releases/latest">Download Droid HUD</a>
+        <a class="btn ghost" href="https://github.com/dexhorthy/droid-hud">Star on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Droid HUD is open source under the MIT license. Built by a swarm of <a href="https://factory.ai">Factory</a> droids. Not an official Factory product.</p>
+    <p class="fine">Images on this page are mockups rendered from demo data with the app's real theme colors, not screenshots.</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
