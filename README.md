@@ -169,6 +169,8 @@ Keys: `j`/`k` move, `Tab` switches pane, `Enter` answers the selected prompt or 
 
 Options: `--theme <id>` (any app theme, such as `factory`, `midnight`, `phosphor`, `tron` or `paper`; `t` lists them), `--color truecolor|256|none` (detected by default; `NO_COLOR` is respected), `--interval S`, plus `--stall`, `--budget` and `--remind` like `watch`. Trailing words are an initial filter: `droidhud top is:running repo:web`.
 
+The terminal's window title shows how many droids need you, so a background tab still tells you; the old title comes back on exit. `f` searches every session's messages (`POST /api/v0/sessions/search`) and opens a match's details. Clicking a row selects it and clicking it again opens it, and the wheel scrolls the pane under the pointer (`--no-mouse` turns this off; Shift-drag still selects text in most terminals). `--bell` also rings the terminal bell when a droid starts waiting on you. `--once` prints a single frame and exits, without needing a terminal: `droidhud top --once --size 120x40 > fleet.txt` (no color when piped unless you pass `--color`).
+
 `scripts/tui-screenshots.sh` captures PNGs of it running in demo mode (needs tmux and Chrome).
 
 ## Security and privacy

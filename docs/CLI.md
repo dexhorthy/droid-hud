@@ -108,9 +108,12 @@ Panes: Needs you, Droids (grouped under workstreams, with credit burn sparklines
 | `r`, `i` | Reply, interrupt |
 | `n` | Jump to the next droid waiting on you |
 | `/`, `s` | Filter with the query language, change the sort |
+| `f` | Search every session's messages; open a match's details, or open it in Factory |
 | `t`, `z`, `p` | Pick a theme, zoom a pane, pause |
 | `o` | Open the session in Factory |
 | `?`, `q` | Help, quit |
+
+The mouse works too: click a row to select it, click again to open it, and scroll the pane under the pointer. `--no-mouse` leaves the mouse to the terminal, for example for text selection.
 
 Every write shows what it will send and the endpoint, and waits for `y`; grants broader than one request need a capital `Y`.
 
@@ -129,6 +132,10 @@ Every write shows what it will send and the endpoint, and waits for `y`; grants 
 | `--remind M` | `watch`, `top` | Remind once a droid has waited on you M minutes (default 15, `0` turns it off) |
 | `--theme NAME` | `top` | Any app theme id, such as `factory`, `factory-light`, `midnight`, `phosphor`, `tron` or `paper` |
 | `--color MODE` | `top` | `truecolor`, `256` or `none` (default: detected from the terminal) |
+| `--bell` | `top` | Ring the terminal bell when a droid starts waiting on you |
+| `--no-mouse` | `top` | Don't capture the mouse |
+| `--once` | `top` | Print one frame and exit; works in pipes and CI (plain text when piped, exit 1 when nothing could load) |
+| `--size WxH` | `top --once` | Frame size (default: the terminal's, or 120x40) |
 | `-h`, `--help` | | Print usage |
 
 ## Versions and updates
@@ -154,4 +161,4 @@ droidhud needs --json | jq -r '.sessions[].id'
 droidhud repos --json | jq -r '.[] | "\(.name)\t\(.credits)"'
 ```
 
-Exit codes: `0` success; `1` an API error, an unknown or missing session id, a refused write or a failed `doctor` check; `2` no API key, missing search or reply text, an option the prompt doesn't accept, or `top` without a terminal.
+Exit codes: `0` success; `1` an API error, an unknown or missing session id, a refused write or a failed `doctor` check; `2` no API key, missing search or reply text, an option the prompt doesn't accept, or `top` without a terminal (except with `--once`).

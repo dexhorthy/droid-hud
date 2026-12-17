@@ -86,19 +86,20 @@ public struct TopRenderer {
         let snap = model.snapshot
         let stalled = snap.sessions.filter { $0.isStalled(now: now, after: model.stallAfter) }.count
         let credits = snap.sessions.compactMap(\.credits).reduce(0, +)
-        var spans: [Span] = [Span(" ◢◤ DROID HUD ", CellStyle(fg: mono ? nil : p.background, bg: mono ? nil : p.accent, bold: true, reverse: mono)),
-                             Span("  ", s(p.text))]
+        let brand = Span(" ◢◤ DROID HUD ", CellStyle(fg: mono ? nil : p.background, bg: mono ? nil : p.accent, bold: true, reverse: mono))
+        // Chips in display order with a priority (lower survives longer); whole chips drop on narrow terminals.
+        var chips: [(span: Span, priority: Int)] = []
         let needs = snap.count(.needsInput)
         let pulse = Int(now.timeIntervalSinceReferenceDate * 2) % 2 == 0
-        if needs > 0 { spans.append(Span("\(pulse ? "◆" : "◇") \(needs) need\(needs == 1 ? "s" : "") you  ", s(p.needs, bold: true))) }
-        spans.append(Span("● \(snap.count(.running)) running  ", s(p.running)))
-        if stalled > 0 { spans.append(Span("◷ \(stalled) quiet  ", s(p.danger))) }
-        if snap.count(.queued) > 0 { spans.append(Span("◌ \(snap.count(.queued)) queued  ", s(p.queued))) }
-        spans.append(Span("○ \(snap.count(.idle)) idle  ", s(p.dim)))
-        if !snap.workstreams.isEmpty { spans.append(Span("▣ \(snap.workstreams.count) workstreams  ", s(p.dim))) }
-        spans.append(Span("◈ \(HUDFormat.credits(credits))", s(p.text)))
+        if needs > 0 { chips.append((Span("\(pulse ? "◆" : "◇") \(needs) need\(needs == 1 ? "s" : "") you  ", s(p.needs, bold: true)), 0)) }
+        chips.append((Span("● \(snap.count(.running)) running  ", s(p.running)), 1))
+        if stalled > 0 { chips.append((Span("◷ \(stalled) quiet  ", s(p.danger)), 2)) }
+        if snap.count(.queued) > 0 { chips.append((Span("◌ \(snap.count(.queued)) queued  ", s(p.queued)), 5)) }
+        chips.append((Span("○ \(snap.count(.idle)) idle  ", s(p.dim)), 6))
+        if !snap.workstreams.isEmpty { chips.append((Span("▣ \(snap.workstreams.count) workstreams  ", s(p.dim)), 7)) }
+        chips.append((Span("◈ \(HUDFormat.credits(credits))  ", s(p.text)), 3))
         if let burn = model.history.creditBurnPerHour(window: 600, now: now), burn > 0 {
-            spans.append(Span("  ▲ \(HUDFormat.compact(burn))/h", s(p.dim)))
+            chips.append((Span("▲ \(HUDFormat.compact(burn))/h  ", s(p.dim)), 4))
         }
 
         let clock = Self.clockFormatter.string(from: now)
@@ -115,9 +116,21 @@ public struct TopRenderer {
         if let u = model.lastUpdated, model.hasData { right.append(Span(" " + HUDFormat.shortAge(now.timeIntervalSince(u)), s(p.dim))) }
         right.append(Span("  " + clock + " ", s(p.text, bold: true)))
         let rw = right.width
+        let room = r.width - rw - 1 - TextWidth.of(brand.text) - 2
+        while chips.reduce(0, { $0 + TextWidth.of($1.span.text) }) > room, let drop = chips.indices.max(by: { chips[$0].priority < chips[$1].priority }) {
+            chips.remove(at: drop)
+        }
+        let spans = [brand, Span("  ", s(p.text))] + chips.map(\.span)
         buf.put(spans, x: r.x, y: r.y, maxWidth: max(0, r.width - rw - 1))
         buf.put(right, x: r.maxX - rw, y: r.y)
     }
+
+    /// What the panes say before the first snapshot: the error once a refresh has failed.
+    var loadingMessage: String {
+        guard let err = model.lastError, !err.isEmpty else { return "Loading…" }
+        return "Can't load droids: \(err)"
+    }
+    var loadingStyle: CellStyle { model.lastError == nil ? dim : ink(p.danger, bold: true) }
 
     static let clockFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -141,6 +154,7 @@ public struct TopRenderer {
 
     func drawNeeds(_ buf: inout ScreenBuffer, _ r: Rect, _ queue: [DroidSession]) {
         let focused = model.focus == .needs
+        buf.hits.append(HitRegion(rect: r, target: .pane(.needs)))
         let inner = panel(&buf, r, title: TopPane.needs.title, count: queue.count, focused: focused,
                           right: queue.isEmpty ? [] : [Span("n next · ⏎ answer", ink(p.dim))],
                           titleColor: queue.isEmpty ? nil : p.needs)
@@ -151,8 +165,11 @@ public struct TopRenderer {
                 buf.put("\(hidden) waiting on you outside the filter. Esc clears it.", x: inner.x, y: inner.y, style: ink(p.needs, bold: true), maxWidth: inner.width)
                 return
             }
-            let msg = model.hasData ? "✓ Nobody is waiting on you." : "Loading…"
-            buf.put(msg, x: inner.x, y: inner.y, style: ink(model.hasData ? p.running : p.dim, bold: model.hasData))
+            if !model.hasData {
+                buf.put(loadingMessage, x: inner.x, y: inner.y, style: loadingStyle, maxWidth: inner.width)
+                return
+            }
+            buf.put("✓ Nobody is waiting on you.", x: inner.x, y: inner.y, style: ink(p.running, bold: true))
             return
         }
         let perItem = inner.height >= queue.count * 2 || inner.height >= 4 ? 2 : 1
@@ -164,6 +181,7 @@ public struct TopRenderer {
             let y = inner.y + (i - offset) * perItem
             let isSel = focused && i == selIndex
             let rowRect = Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem)
+            buf.hits.append(HitRegion(rect: rowRect, target: .row(.needs, s.id)))
             if isSel { buf.fill(rowRect, style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let kind = s.attention?.kind == .askUser || s.elicitations.first?.kind == .askUser ? "QUESTION" : "PERMISSION"
@@ -233,6 +251,7 @@ public struct TopRenderer {
         var right: [Span] = [Span("sort: \(model.sort.rawValue)", ink(p.dim))]
         if !model.filter.isEmpty { right = [Span("/ " + TextWidth.truncate(model.filter, 24), ink(p.accent, bold: true)), Span("  ", ink(p.dim))] + right }
         if !model.showIdle { right.insert(Span("idle hidden  ", ink(p.dim)), at: 0) }
+        buf.hits.append(HitRegion(rect: r, target: .pane(.droids)))
         let inner = panel(&buf, r, title: TopPane.droids.title, count: count, focused: focused, right: right)
         guard inner.height > 1 else { return }
         let c = columns(inner.width)
@@ -249,8 +268,12 @@ public struct TopRenderer {
         let listTop = inner.y + 1
         let visible = inner.height - 1
         if rows.isEmpty {
-            buf.put(model.hasData ? (model.filter.isEmpty ? "No droids yet." : "No droids match “\(model.filter)”. Esc clears the filter.") : "Loading…",
-                    x: inner.x, y: listTop, style: dim)
+            if model.hasData {
+                buf.put(model.filter.isEmpty ? "No droids yet." : "No droids match “\(model.filter)”. Esc clears the filter.",
+                        x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+            } else {
+                buf.put(loadingMessage, x: inner.x, y: listTop, style: loadingStyle, maxWidth: inner.width)
+            }
             return
         }
         let selIndex = rows.firstIndex { $0.sessionId != nil && $0.sessionId == model.selection[.droids] }
@@ -266,6 +289,7 @@ public struct TopRenderer {
                 buf.put(spans, x: inner.x, y: y, maxWidth: inner.width)
             case .session(let s, let depth):
                 let isSel = focused && i == selIndex
+                buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), target: .row(.droids, s.id)))
                 if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), style: selected(text)) }
                 func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
                 let stalled = s.isStalled(now: now, after: model.stallAfter)
@@ -314,6 +338,7 @@ public struct TopRenderer {
     func drawWorkstreams(_ buf: inout ScreenBuffer, _ r: Rect) {
         let focused = model.focus == .workstreams
         let list = model.snapshot.workstreams
+        buf.hits.append(HitRegion(rect: r, target: .pane(.workstreams)))
         let inner = panel(&buf, r, title: TopPane.workstreams.title, count: list.count, focused: focused,
                           right: list.isEmpty ? [] : [Span("⏎ filter", ink(p.dim))])
         guard inner.height > 0 else { return }
@@ -325,6 +350,7 @@ public struct TopRenderer {
         for (i, ws) in list.enumerated().dropFirst(offset).prefix(visible) {
             let y = inner.y + (i - offset) * perItem
             let isSel = focused && i == selIndex
+            buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem), target: .row(.workstreams, ws.id)))
             if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: perItem), style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let prog = model.snapshot.progress(of: ws)
@@ -340,11 +366,14 @@ public struct TopRenderer {
                 let barWidth = max(4, inner.width - 4 - TextWidth.of(label))
                 let cells = Widgets.segments([prog.finished, prog.working, prog.waiting, max(0, prog.total - prog.finished - prog.working - prog.waiting)], width: barWidth)
                 var bx = inner.x + 2
-                let colors = [p.accent, p.running, p.needs, p.border]
+                let colors = [p.done, p.running, p.needs, p.track]
                 for (k, n) in cells.enumerated() where n > 0 {
-                    bx = buf.put(String(repeating: k == 3 ? "░" : "█", count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
+                    // Without color the segments need distinct shapes: done, working, waiting, not started.
+                    let monoShapes: [Character] = ["█", "▓", "▒", "░"]
+                    let fill: Character = mono ? monoShapes[k] : "█"
+                    bx = buf.put(String(repeating: fill, count: n), x: bx, y: y + 1, style: st(ink(colors[k])))
                 }
-                if prog.total == 0 { bx = buf.put(String(repeating: "░", count: barWidth), x: bx, y: y + 1, style: st(ink(p.border))) }
+                if prog.total == 0 { bx = buf.put(String(repeating: mono ? "░" : "█", count: barWidth), x: bx, y: y + 1, style: st(ink(p.track))) }
                 buf.put(" " + label, x: bx, y: y + 1, style: st(dim))
             }
         }
@@ -363,6 +392,7 @@ public struct TopRenderer {
 
     func drawEvents(_ buf: inout ScreenBuffer, _ r: Rect) {
         let focused = model.focus == .events
+        buf.hits.append(HitRegion(rect: r, target: .pane(.events)))
         let inner = panel(&buf, r, title: TopPane.events.title, count: nil, focused: focused)
         guard inner.height > 0 else { return }
         let list = model.events
@@ -372,6 +402,7 @@ public struct TopRenderer {
         for (i, e) in list.enumerated().dropFirst(offset).prefix(inner.height) {
             let y = inner.y + i - offset
             let isSel = focused && i == selIndex
+            buf.hits.append(HitRegion(rect: Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), target: .row(.events, e.id.uuidString)))
             if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 1), style: selected(text)) }
             func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
             let time = String(Self.clockFormatter.string(from: e.date).prefix(5))
@@ -539,9 +570,9 @@ public struct TopRenderer {
         default:
             // Least important first to go when the terminal is narrow; help and quit always stay.
             var hints: [(String, String)] = [("j/k", "move"), ("tab", "pane"), ("⏎", "open"), ("a", "allow"), ("d", "deny"), ("r", "reply"),
-                                             ("i", "stop"), ("n", "next"), ("/", "filter"), ("s", "sort"), ("t", "theme"), ("z", "zoom"),
+                                             ("i", "stop"), ("n", "next"), ("/", "filter"), ("f", "find"), ("s", "sort"), ("t", "theme"), ("z", "zoom"),
                                              ("?", "help"), ("q", "quit")]
-            let dropOrder = ["zoom", "sort", "pane", "stop", "theme", "next", "deny", "move", "reply", "allow"]
+            let dropOrder = ["zoom", "find", "sort", "pane", "stop", "theme", "next", "deny", "move", "reply", "allow"]
             var drop = dropOrder.makeIterator()
             while keyHints(hints, bg: bg).width > r.width - 18, let label = drop.next() { hints.removeAll { $0.1 == label } }
             buf.put([Span(" ", CellStyle(bg: bg))] + keyHints(hints, bg: bg), x: r.x, y: r.y, maxWidth: r.width - 18)
@@ -576,10 +607,11 @@ public struct TopRenderer {
     }
 
     func modalFrame(_ buf: inout ScreenBuffer, _ r: Rect, title: String, color: RGB) -> Rect {
-        // Drop shadow.
+        // Drop shadow darkens what is under it without erasing it (the footer often sits there).
         if !mono {
-            buf.fill(Rect(x: r.x + 2, y: r.maxY, width: r.width, height: 1), style: CellStyle(bg: p.background.mix(RGB(0, 0, 0), 0.5)))
-            buf.fill(Rect(x: r.maxX, y: r.y + 1, width: 2, height: r.height), style: CellStyle(bg: p.background.mix(RGB(0, 0, 0), 0.5)))
+            let shadow = p.background.mix(RGB(0, 0, 0), 0.5)
+            buf.shade(Rect(x: r.x + 2, y: r.maxY, width: r.width, height: 1), bg: shadow)
+            buf.shade(Rect(x: r.maxX, y: r.y + 1, width: 2, height: r.height), bg: shadow)
         }
         buf.fill(r, style: ink(p.text))
         buf.box(r, border: ink(color, bold: true), title: [Span(title, ink(color, bold: true))])
@@ -593,6 +625,7 @@ public struct TopRenderer {
         case .detail(let id): drawSessionDetail(&buf, id)
         case .help: drawHelp(&buf)
         case .themes(let i): drawThemes(&buf, i)
+        case .search(let s): drawSearch(&buf, s)
         default: break
         }
     }
@@ -679,6 +712,52 @@ public struct TopRenderer {
         buf.put(keyHints(footer, bg: nil), x: inner.x, y: r.maxY - 2, maxWidth: inner.width)
     }
 
+    func drawSearch(_ buf: inout ScreenBuffer, _ s: SearchState) {
+        let w = min(100, width - 4)
+        let results = s.results ?? []
+        let r = modalRect(width: w, height: 7 + max(1, results.count * 2))
+        let inner = modalFrame(&buf, r, title: "SEARCH MESSAGES", color: p.accent)
+        var x = buf.put("› ", x: inner.x, y: inner.y, style: ink(p.accent, bold: true))
+        x = buf.put(TextWidth.truncate(s.query, inner.width - 4), x: x, y: inner.y, style: ink(p.text, bold: true))
+        if s.editing { buf.put("▏", x: x, y: inner.y, style: ink(p.accent)) }
+        let endpoint = " POST /api/v0/sessions/search "
+        if r.width > TextWidth.of(endpoint) + 24 { buf.put(endpoint, x: r.maxX - TextWidth.of(endpoint) - 2, y: r.y, style: dim) }
+        let listTop = inner.y + 2
+        let rowsRoom = r.maxY - 3 - listTop
+        if s.loading {
+            buf.put("Searching…", x: inner.x, y: listTop, style: dim)
+        } else if let err = s.error {
+            buf.put("Search failed: \(err)", x: inner.x, y: listTop, style: ink(p.danger, bold: true), maxWidth: inner.width)
+        } else if s.results != nil && results.isEmpty {
+            buf.put("No messages match “\(s.query)”.", x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+        } else if s.results == nil {
+            buf.put("Type words to find in any session's messages, then press ⏎.", x: inner.x, y: listTop, style: dim, maxWidth: inner.width)
+        } else {
+            let visible = max(1, rowsRoom / 2)
+            let offset = Widgets.scrollOffset(selected: s.index, count: results.count, visible: visible)
+            for (i, hit) in results.enumerated().dropFirst(offset).prefix(visible) {
+                let y = listTop + (i - offset) * 2
+                let isSel = i == s.index && !s.editing
+                if isSel { buf.fill(Rect(x: inner.x - 1, y: y, width: inner.width + 2, height: 2), style: selected(text)) }
+                func st(_ c: CellStyle) -> CellStyle { isSel ? selected(c) : c }
+                let session = model.snapshot.session(hit.sessionId)
+                let age = HUDFormat.relative(Date(epochMillis: hit.updatedAt), now: now)
+                let title = session?.title ?? String(hit.sessionId.prefix(8)) + "  (not in the current list)"
+                let glyph = session.map { $0.state.glyph + " " } ?? "· "
+                var cx = buf.put(glyph, x: inner.x, y: y, style: st(session.map { stateStyle($0.state, bold: true) } ?? dim))
+                cx = buf.put(TextWidth.truncate(title, inner.width - 4 - TextWidth.of(age)), x: cx, y: y, style: st(ink(p.text, bold: true)))
+                buf.put(age, x: inner.maxX - TextWidth.of(age), y: y, style: st(dim))
+                let snippet = hit.hits.first.map { HUDFormat.cleanSnippet($0.snippet) } ?? ""
+                let more = hit.hits.count > 1 ? "  +\(hit.hits.count - 1)" : ""
+                buf.put([Span("  " + snippet, st(dim)), Span(more, st(ink(p.accent)))], x: inner.x, y: y + 1, maxWidth: inner.width)
+            }
+        }
+        let hints: [(String, String)] = s.editing
+            ? [("⏎", "search"), ("Esc", "close")]
+            : [("j/k", "move"), ("⏎", "details"), ("o", "open in Factory"), ("f", "new search"), ("Esc", "close")]
+        buf.put(keyHints(hints, bg: nil), x: inner.x, y: r.maxY - 2, maxWidth: inner.width)
+    }
+
     func drawSessionDetail(_ buf: inout ScreenBuffer, _ id: String) {
         guard let s = model.snapshot.session(id) else { return }
         let w = min(100, width - 4)
@@ -727,9 +806,11 @@ public struct TopRenderer {
 
     static let helpSections: [(String, [(String, String)])] = [
         ("Move", [("j k ↑ ↓", "select"), ("g G", "first / last"), ("PgUp PgDn", "page"), ("Tab ⇧Tab h l", "switch pane"),
-                  ("1 2 3 4", "needs / droids / workstreams / events"), ("n", "next droid waiting on you"), ("z", "zoom pane")]),
+                  ("1 2 3 4", "needs / droids / workstreams / events"), ("n", "next droid waiting on you"), ("z", "zoom pane"),
+                  ("click wheel", "select · click again to open · scroll")]),
         ("Act", [("⏎", "answer prompt · details · filter to workstream"), ("a", "allow once (asks first)"), ("d", "deny or dismiss (asks first)"),
-                 ("r", "reply to the droid (asks first)"), ("i", "interrupt (asks first)"), ("v", "details and recent messages"), ("o", "open in Factory")]),
+                 ("r", "reply to the droid (asks first)"), ("i", "interrupt (asks first)"), ("v", "details and recent messages"), ("o", "open in Factory"),
+                 ("f", "search every session's messages")]),
         ("View", [("/", "filter: is:running repo:web ws:… -is:idle"), ("s", "sort"), ("w", "group by workstream"), (".", "show or hide idle"),
                   ("t T", "theme picker / next theme"), ("p", "pause updates"), ("R", "refresh now"), ("q", "quit")]),
     ]

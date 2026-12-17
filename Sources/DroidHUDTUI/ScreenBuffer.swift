@@ -66,15 +66,37 @@ public struct Rect: Hashable, Sendable, CustomStringConvertible {
     public var maxX: Int { x + width }
     public var maxY: Int { y + height }
     public var isEmpty: Bool { width <= 0 || height <= 0 }
+    public func contains(x px: Int, y py: Int) -> Bool {
+        let inX = px >= x && px < maxX
+        return inX && py >= y && py < maxY
+    }
     /// The area inside a one-cell border.
     public var inner: Rect { Rect(x: x + 1, y: y + 1, width: width - 2, height: height - 2) }
     public func inset(dx: Int, dy: Int) -> Rect { Rect(x: x + dx, y: y + dy, width: width - 2 * dx, height: height - 2 * dy) }
     public var description: String { "(\(x),\(y) \(width)×\(height))" }
 }
 
+/// What a mouse click at some cell means.
+public enum HitTarget: Hashable, Sendable {
+    case pane(TopPane)
+    case row(TopPane, String)
+}
+
+public struct HitRegion: Hashable, Sendable {
+    public var rect: Rect
+    public var target: HitTarget
+}
+
 /// An off-screen grid of styled cells. Panes draw into it; the terminal gets only the rows
 /// that changed since the last frame.
 public struct ScreenBuffer: Hashable, Sendable {
+    /// Clickable areas, in drawing order; later (more specific) ones win.
+    public var hits: [HitRegion] = []
+
+    public func hit(x: Int, y: Int) -> HitTarget? {
+        hits.last { $0.rect.contains(x: x, y: y) }?.target
+    }
+
     public let width: Int
     public let height: Int
     public private(set) var cells: [Cell]
@@ -95,6 +117,16 @@ public struct ScreenBuffer: Hashable, Sendable {
     public mutating func fill(_ rect: Rect, style: CellStyle, char: Character = " ") {
         for y in max(0, rect.y)..<min(height, rect.maxY) {
             for x in max(0, rect.x)..<min(width, rect.maxX) { self[x, y] = Cell(char, style) }
+        }
+    }
+
+    /// Sets the background of every cell in `rect`, keeping its character and foreground.
+    public mutating func shade(_ rect: Rect, bg: RGB) {
+        guard rect.y < height, rect.x < width, rect.maxY > 0, rect.maxX > 0 else { return }
+        for y in max(0, rect.y)..<min(height, rect.maxY) {
+            for x in max(0, rect.x)..<min(width, rect.maxX) {
+                cells[y * width + x].style.bg = bg
+            }
         }
     }
 
@@ -181,6 +213,19 @@ public struct ScreenBuffer: Hashable, Sendable {
             out.append(cell.char)
         }
         return out + "\u{1B}[0m"
+    }
+
+    /// The whole frame as lines for printing (no cursor movement). Without color, trailing
+    /// spaces are dropped so the text pastes cleanly.
+    public func lines(mode: ColorMode) -> [String] {
+        if mode == .none {
+            return plainLines.map { line in
+                var l = Substring(line)
+                while l.last == " " { l = l.dropLast() }
+                return String(l)
+            }
+        }
+        return (0..<height).map { ansiRow($0, mode: mode) }
     }
 
     /// The escape sequence that turns `previous` into this frame on screen. Only changed rows

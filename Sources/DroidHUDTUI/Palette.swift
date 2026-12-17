@@ -16,6 +16,22 @@ public struct RGB: Hashable, Sendable {
         return RGB(m(r, other.r), m(g, other.g), m(b, other.b))
     }
 
+    /// WCAG relative luminance.
+    public var luminance: Double {
+        func lin(_ v: UInt8) -> Double {
+            let c = Double(v) / 255
+            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let rl = 0.2126 * lin(r)
+        return rl + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    /// WCAG contrast ratio, 1 (same) to 21 (black on white).
+    public func contrast(with other: RGB) -> Double {
+        let a = luminance, b = other.luminance
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
     /// The nearest color in the xterm 256-color palette (6×6×6 cube or gray ramp).
     public var ansi256: UInt8 {
         func cubeIndex(_ v: UInt8) -> Int { v < 48 ? 0 : (v < 115 ? 1 : (Int(v) - 35) / 40) }
@@ -71,6 +87,10 @@ public struct TUIPalette: Hashable, Sendable {
     public var idle: RGB
     public var danger: RGB
     public var selection: RGB
+    /// The empty part of progress bars: one subtle step off the panel, never the text color.
+    public var track: RGB
+    /// The finished part of progress bars.
+    public var done: RGB
     public var isLight: Bool
 
     public init(theme: HUDTheme) {
@@ -92,6 +112,14 @@ public struct TUIPalette: Hashable, Sendable {
         border = theme.border.flatMap(RGB.init(hex:)) ?? bg.mix(dim, 0.62)
         borderFocus = accent
         selection = bg.mix(accent, theme.prefersDark ? 0.28 : 0.18)
+        // Step toward the secondary color until the track just shows (about 1.3:1); a fixed mix
+        // is too loud on near-black panels and too faint on light ones.
+        var t = 0.05
+        while t < 0.4 && panel.mix(dim, t).contrast(with: panel) < 1.3 { t += 0.025 }
+        track = panel.mix(dim, t)
+        // The Factory themes use their text color as the accent; a finished bar in that color reads
+        // as a solid black (light) or white (dark) block, so those get the muted secondary color.
+        done = accent.contrast(with: text) < 1.5 ? dim : accent
         isLight = !theme.prefersDark
     }
 

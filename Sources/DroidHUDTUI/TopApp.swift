@@ -9,6 +9,10 @@ public struct TopOptions: Sendable {
     public var filter = ""
     public var thresholds = WatchThresholds()
     public var demo = false
+    /// Ring the terminal bell when a droid starts waiting on you.
+    public var bell = false
+    /// Report clicks and the wheel (SGR mouse mode). Shift-drag still selects text in most terminals.
+    public var mouse = true
     public init() {}
 }
 
@@ -18,6 +22,7 @@ final class Inbox: @unchecked Sendable {
         case update(HUDEngine.Update)
         case wrote(TopWrite, APIError?)
         case messages(String, [SessionMessage])
+        case searched(String, [SearchSessionResult], String?)
     }
     private let lock = NSLock()
     private var items: [Item] = []
@@ -58,7 +63,7 @@ public final class TopApp {
         model.stallAfter = options.thresholds.stallAfter ?? 20 * 60
         await engine.setThresholds(options.thresholds)
 
-        terminal.enter()
+        terminal.enter(mouse: options.mouse)
         defer { terminal.leave() }
 
         let poller = Task { [engine, inbox, options] in
@@ -88,6 +93,8 @@ public final class TopApp {
         var lastDraw = Date.distantPast
         var lastSize = terminal.size
         var dirty = true
+        var title = ""
+        var alerts = 0
         loop: while true {
             let bytes = terminal.read(timeoutMs: 60)
             var keys = parser.feed(bytes)
@@ -96,7 +103,13 @@ public final class TopApp {
             for key in keys {
                 dirty = true
                 if key == .ctrl("l") { previous = nil; continue }
-                for effect in model.handle(key, now: now) {
+                let effects: [TopEffect]
+                if case .mouse(let m) = key {
+                    effects = model.handleMouse(m, target: previous?.hit(x: m.x, y: m.y), now: now)
+                } else {
+                    effects = model.handle(key, now: now)
+                }
+                for effect in effects {
                     switch effect {
                     case .quit: break loop
                     case .refresh: inbox.requestRefresh()
@@ -104,6 +117,7 @@ public final class TopApp {
                     case .open(let url): open(url)
                     case .loadMessages(let id): loadMessages(id)
                     case .write(let w): perform(w)
+                    case .search(let q): search(q)
                     }
                 }
             }
@@ -119,7 +133,17 @@ public final class TopApp {
                     if case .detail(let id) = model.mode { loadMessages(id) }
                 case .messages(let id, let list):
                     model.messages[id] = list
+                case .searched(let q, let results, let error):
+                    model.searchFinished(query: q, results: results, error: error)
                 }
+            }
+            if model.windowTitle != title {
+                title = model.windowTitle
+                terminal.write("\u{1B}]2;\(title)\u{07}")
+            }
+            if model.alertCount != alerts {
+                if options.bell && model.alertCount > alerts { terminal.write("\u{07}") }
+                alerts = model.alertCount
             }
             let size = terminal.size
             if size != lastSize { lastSize = size; previous = nil; dirty = true }
@@ -135,10 +159,41 @@ public final class TopApp {
         }
     }
 
+    /// One frame, rendered after a single refresh (demo mode replays its history first), for
+    /// `droidhud top --once`. `ok` is false when the refresh failed and nothing could be shown.
+    public func renderOnce(width: Int, height: Int, now: Date = Date()) async -> (text: String, ok: Bool) {
+        var model = TopModel(palette: .named(options.theme), colorMode: options.colorMode, isDemo: options.demo)
+        model.filter = options.filter
+        model.stallAfter = options.thresholds.stallAfter ?? 20 * 60
+        await engine.setThresholds(options.thresholds)
+        var updates: [HUDEngine.Update] = []
+        if options.demo {
+            let start = now.addingTimeInterval(-600)
+            for k in 0..<40 { updates.append(await engine.tick(now: start.addingTimeInterval(Double(k) * 15))) }
+        }
+        updates.append(await engine.tick(now: now))
+        for u in updates {
+            model.apply(snapshot: u.snapshot, events: u.events, connection: u.connection, history: u.history,
+                        error: u.lastError?.description, now: now)
+        }
+        let frame = TopRenderer(model: model, width: width, height: height, now: now).render()
+        return (frame.lines(mode: model.colorMode).joined(separator: "\n"), model.hasData)
+    }
+
     func loadMessages(_ id: String) {
         Task { [client, inbox] in
             let list = (try? await client.messages(of: id, limit: 20))?.messages ?? []
             inbox.post(.messages(id, list.sorted { $0.createdAt < $1.createdAt }))
+        }
+    }
+
+    func search(_ query: String) {
+        Task { [client, inbox] in
+            do {
+                inbox.post(.searched(query, try await client.search(query, limit: 20), nil))
+            } catch {
+                inbox.post(.searched(query, [], ((error as? APIError) ?? .transport(String(describing: error))).description))
+            }
         }
     }
 
