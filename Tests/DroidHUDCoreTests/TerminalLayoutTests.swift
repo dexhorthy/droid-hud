@@ -53,4 +53,11 @@ final class TerminalLayoutTests: XCTestCase {
         XCTAssertEqual(TerminalLayout.visibleCount(height: 100, lineHeight: 16, reserved: 20), 5)
         XCTAssertEqual(TerminalLayout.visibleCount(height: 10, lineHeight: 16, reserved: 20), 0)
     }
+
+    func testTitleWidthGrowsWithTheRowWithinBounds() {
+        XCTAssertEqual(TerminalLayout.titleWidth(rowWidth: 216, minimum: 84), 86)
+        XCTAssertEqual(TerminalLayout.titleWidth(rowWidth: 150, minimum: 84), 84)
+        XCTAssertEqual(TerminalLayout.titleWidth(rowWidth: 396, minimum: 120), 158)
+        XCTAssertEqual(TerminalLayout.titleWidth(rowWidth: 2000, minimum: 180), 300)
+    }
 }

@@ -102,7 +102,9 @@ struct TerminalModeView: View {
                     Text("no droids running").font(DS.mono(fontSize)).foregroundStyle(DS.textFaint)
                         .frame(height: lineHeight)
                 }
-                ForEach(lines, id: \.self) { line in row(line) }
+                let titleW = CGFloat(TerminalLayout.titleWidth(rowWidth: Double(geo.size.width),
+                                                               minimum: Double(minTitleWidth)))
+                ForEach(lines, id: \.self) { line in row(line, titleWidth: titleW) }
                 if promptRows > 0 { prompt }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
@@ -127,7 +129,7 @@ struct TerminalModeView: View {
         }
     }
 
-    @ViewBuilder private func row(_ line: TerminalLine) -> some View {
+    @ViewBuilder private func row(_ line: TerminalLine, titleWidth: CGFloat) -> some View {
         let f = DS.mono(fontSize)
         let time = Text((isNarrow ? Self.shortClock : Self.clock).string(from: line.time))
             .font(f).monospacedDigit().foregroundStyle(DS.textFaint)
@@ -140,7 +142,7 @@ struct TerminalModeView: View {
             Group {
                 if ctx.sizeClass == .column {
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: DS.space(1) + 2) { time; tag; title.lineLimit(1).truncationMode(.tail) }
+                        HStack(spacing: DS.space(1) + 2) { time; tag; title.lineLimit(1).truncationMode(.middle) }
                             .frame(height: lineHeight)
                         message.lineLimit(1).truncationMode(.tail).padding(.leading, 36).frame(height: lineHeight)
                     }
@@ -148,7 +150,8 @@ struct TerminalModeView: View {
                     HStack(spacing: DS.space(2)) {
                         if ctx.sizeClass != .compact { time.fixedSize() }
                         tag
-                        title.lineLimit(1).truncationMode(.tail)
+                        // Middle truncation keeps the distinctive end of titles that share a prefix.
+                        title.lineLimit(1).truncationMode(.middle)
                             .frame(width: titleWidth, alignment: .leading)
                         message.lineLimit(1).truncationMode(.tail)
                     }
@@ -166,7 +169,7 @@ struct TerminalModeView: View {
         .help("\(line.title) · \(line.status.label)")
     }
 
-    private var titleWidth: CGFloat {
+    private var minTitleWidth: CGFloat {
         switch ctx.sizeClass {
         case .large: return 180
         case .regular: return 120

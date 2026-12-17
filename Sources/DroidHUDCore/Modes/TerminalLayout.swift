@@ -113,6 +113,12 @@ public enum TerminalLayout {
         return all.prefix(count).reversed().map(\.line)
     }
 
+    /// Width of the title column: about two fifths of the row, never narrower than the size
+    /// class's minimum, and capped so the message column keeps most of a wide row.
+    public static func titleWidth(rowWidth: Double, minimum: Double) -> Double {
+        min(300, max(minimum, (rowWidth * 0.4).rounded(.down)))
+    }
+
     /// Visible line count for a given height and line height, leaving `reserved` points for chrome.
     public static func visibleCount(height: Double, lineHeight: Double, reserved: Double = 0) -> Int {
         guard lineHeight > 0 else { return 0 }
