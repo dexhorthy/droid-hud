@@ -7,20 +7,34 @@ public struct DroidTitles: Sendable {
     /// Prefix (separator included) stripped from each workstream's droid titles, keyed by workstream title;
     /// the empty key is droids outside a workstream.
     public let prefixes: [String: String]
+    /// Leading "Label: " segments that at least two titles in a group start with, keyed like `prefixes`.
+    /// Real workstreams mix prefixes ("Mac views: Radar", "Mac: framework", "Droid HUD PR reviewer"), so no
+    /// prefix covers the whole group, yet the droids that do share one should still lose it.
+    public let leadPrefixes: [String: Set<String>]
 
     public init(_ droids: [ModeDroid]) {
         var groups: [String: [String]] = [:]
         for d in droids { groups[d.workstream ?? "", default: []].append(d.title) }
         var prefixes: [String: String] = [:]
+        var leads: [String: Set<String>] = [:]
         for (ws, titles) in groups {
             if let p = Self.sharedPrefix(titles) ?? Self.workstreamPrefix(ws, titles) { prefixes[ws] = p }
+            let shared = Self.sharedLeadSegments(titles)
+            if !shared.isEmpty { leads[ws] = shared }
         }
         self.prefixes = prefixes
+        self.leadPrefixes = leads
     }
 
-    /// The title to show for `droid`: its group's shared prefix removed, never empty.
+    /// The title to show for `droid`: its group's shared prefix removed, or failing that a leading
+    /// "Label: " it shares with another droid in its group; never empty.
     public func short(_ droid: ModeDroid) -> String {
-        Self.strip(prefixes[droid.workstream ?? ""], from: droid.title)
+        let ws = droid.workstream ?? ""
+        if let p = prefixes[ws], Self.isStrippable(p, from: droid.title) { return Self.strip(p, from: droid.title) }
+        if let lead = Self.leadSegment(droid.title), leadPrefixes[ws]?.contains(lead) == true {
+            return Self.strip(lead, from: droid.title)
+        }
+        return droid.title
     }
 
     /// `short(_:)`, cut in the middle to at most `maxCharacters` for views that draw text themselves.
@@ -44,6 +58,20 @@ public struct DroidTitles: Sendable {
         guard let cut = lastSeparatorEnd(in: common) else { return nil }
         let prefix = String(common[..<cut])
         return titles.allSatisfy { isStrippable(prefix, from: $0) } ? prefix : nil
+    }
+
+    /// The text up to and including the first ": " ("Mac views: "), when it is at least two characters long.
+    static func leadSegment(_ title: String) -> String? {
+        guard let r = title.range(of: ": "), title.distance(from: title.startIndex, to: r.lowerBound) >= 2 else { return nil }
+        let prefix = String(title[..<r.upperBound])
+        return isStrippable(prefix, from: title) ? prefix : nil
+    }
+
+    /// Lead segments at least two of `titles` start with.
+    static func sharedLeadSegments(_ titles: [String]) -> Set<String> {
+        var counts: [String: Int] = [:]
+        for t in titles { if let lead = leadSegment(t) { counts[lead, default: 0] += 1 } }
+        return Set(counts.filter { $0.value >= 2 }.keys)
     }
 
     /// A lone droid whose title starts with its workstream's name and a separator ("Payments: QA").

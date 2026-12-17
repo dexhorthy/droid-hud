@@ -34,6 +34,23 @@ final class DroidTitlesTests: XCTestCase {
         XCTAssertEqual(droids.map(titles.short), ["Sentry alerts", "flaky tests"])
     }
 
+    func testStripsALeadLabelThatOnlySomeDroidsShare() {
+        let ws = "Droid HUD"
+        let droids = [ModeDroid(id: "1", title: "Mac views: Radar, RTS skirmish and Fog of War", status: .working, workstream: ws),
+                      ModeDroid(id: "2", title: "Mac views: Subway, Departures and the stock Ticker", status: .working, workstream: ws),
+                      ModeDroid(id: "3", title: "Mac: HUD view framework", status: .idle, workstream: ws),
+                      ModeDroid(id: "4", title: "Droid HUD PR reviewer", status: .idle, workstream: ws)]
+        let titles = DroidTitles(droids)
+        XCTAssertEqual(droids.map(titles.short), ["Radar, RTS skirmish and Fog of War", "Subway, Departures and the stock Ticker",
+                                                  "Mac: HUD view framework", "Droid HUD PR reviewer"],
+                       "only the label two droids share goes; a label one droid has stays")
+        let other = ModeDroid(id: "5", title: "Mac views: Kitchen", status: .working, workstream: "Elsewhere")
+        XCTAssertEqual(DroidTitles(droids + [other]).short(other), "Mac views: Kitchen", "sharing counts within a workstream only")
+        let split = [ModeDroid(id: "a", title: "Review PR #4821: rate limiter", status: .working, workstream: ws),
+                     ModeDroid(id: "b", title: "Review PR #4822: cache", status: .working, workstream: ws)]
+        XCTAssertEqual(split.map(DroidTitles(split).short), split.map(\.title), "different labels are not shared")
+    }
+
     func testMiddleTruncationKeepsBothEnds() {
         XCTAssertEqual(DroidTitles.middleTruncate("Radar, RTS skirmish and Fog of War", maxCharacters: 15), "Radar,…of War",
                        "no space next to the ellipsis")
