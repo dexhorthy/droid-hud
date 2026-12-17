@@ -7,6 +7,7 @@ enum ModeRegistry {
         ListMode.descriptor,
         PetsMode.descriptor,
         ScoreboardMode.descriptor,
+        StackMode.descriptor,
         StripMode.descriptor,
         VersusMode.descriptor,
     ]
