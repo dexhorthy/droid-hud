@@ -88,7 +88,7 @@ struct DungeonView: View {
             if isStrip, let d = droids.first(where: { $0.id == hovered }) {
                 Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
             } else {
-                if !narrow { Text("$\(gold)").dsLabel(DS.textDim, size: 9).monospacedDigit() }
+                if !narrow && !isStrip { Text("$\(gold)").dsLabel(DS.textDim, size: 9).monospacedDigit() }
                 Text(narrow ? "\(droids.count)" : "\(droids.count) in party").dsLabel(DS.textDim, size: 9).monospacedDigit()
                 if waiting > 0 {
                     Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
