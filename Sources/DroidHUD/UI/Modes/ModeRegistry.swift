@@ -30,6 +30,7 @@ enum ModeRegistry {
         MissionControlMode.descriptor,
         OrbitsMode.descriptor,
         OscilloscopeMode.descriptor,
+        OverworldMode.descriptor,
         PartyMode.descriptor,
         PetsMode.descriptor,
         PinballMode.descriptor,
