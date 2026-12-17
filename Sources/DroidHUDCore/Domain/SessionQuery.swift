@@ -94,6 +94,8 @@ public struct SessionQuery: Hashable, Sendable {
         public var pinned: Set<String>
         public var muted: Set<String>
         public var workstreamTitles: [String: String]
+        public var now = Date()
+        public var stallAfter: TimeInterval = 20 * 60
         public init(pinned: Set<String> = [], muted: Set<String> = [], workstreamTitles: [String: String] = [:]) {
             self.pinned = pinned; self.muted = muted; self.workstreamTitles = workstreamTitles
         }
@@ -126,6 +128,7 @@ public struct SessionQuery: Hashable, Sendable {
             case "workstream", "ws": return s.role == .orchestrator || s.workstreamId != nil
             case "pr": return !s.pullRequests.isEmpty
             case "offline": return s.computerOnline == false
+            case "stalled", "stuck": return s.isStalled(now: ctx.now, after: ctx.stallAfter)
             default: return false
             }
         case "repo"?: return has(s.repo)

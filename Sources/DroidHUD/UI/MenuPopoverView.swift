@@ -168,6 +168,8 @@ struct ActivityFeedList: View {
         case .computerOnline: return "desktopcomputer"
         case .connectionLost: return "wifi.slash"
         case .connectionRestored: return "wifi"
+        case .droidStalled: return "hourglass"
+        case .creditBudget: return "creditcard.trianglebadge.exclamationmark"
         }
     }
 
@@ -175,7 +177,7 @@ struct ActivityFeedList: View {
         switch k {
         case .needsInput: return c.state(.needsInput)
         case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline, .inputResolved: return c.state(.running)
-        case .automationFailed, .computerOffline, .connectionLost: return c.danger
+        case .automationFailed, .computerOffline, .connectionLost, .droidStalled, .creditBudget: return c.danger
         default: return c.accent
         }
     }

@@ -265,6 +265,22 @@ private struct NotificationSettingsTab: View {
                 Toggle("Still alert when a droid needs me", isOn: $store.settings.notifications.urgentBreaksQuiet)
             }
             .disabled(!store.settings.notifications.enabled)
+            Section("Watchdogs") {
+                Toggle("Warn when a running droid goes quiet", isOn: Binding(
+                    get: { store.settings.watch.stallAfter != nil },
+                    set: { store.settings.watch.stallAfter = $0 ? 20 * 60 : nil }))
+                if let stall = store.settings.watch.stallAfter {
+                    Stepper("After \(Int(stall / 60)) minutes without activity", value: Binding(
+                        get: { stall / 60 }, set: { store.settings.watch.stallAfter = $0 * 60 }), in: 5...240, step: 5)
+                }
+                Toggle("Daily credit budget", isOn: Binding(
+                    get: { store.settings.watch.dailyCreditBudget != nil },
+                    set: { store.settings.watch.dailyCreditBudget = $0 ? 1000 : nil }))
+                if let budget = store.settings.watch.dailyCreditBudget {
+                    Stepper("Alert at \(HUDFormat.credits(budget)) per day", value: Binding(
+                        get: { budget }, set: { store.settings.watch.dailyCreditBudget = $0 }), in: 50...100_000, step: 250)
+                }
+            }
             Section("Muted droids") {
                 if store.settings.muted.isEmpty {
                     Text("None. Mute a droid from its context menu.").foregroundStyle(.secondary)

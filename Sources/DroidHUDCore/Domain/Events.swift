@@ -13,6 +13,8 @@ public enum HUDEventKind: String, Codable, Hashable, Sendable, CaseIterable {
     case computerOnline
     case connectionLost
     case connectionRestored
+    case droidStalled
+    case creditBudget
 
     public var label: String {
         switch self {
@@ -28,11 +30,14 @@ public enum HUDEventKind: String, Codable, Hashable, Sendable, CaseIterable {
         case .computerOnline: return "Computer online"
         case .connectionLost: return "Connection lost"
         case .connectionRestored: return "Connection restored"
+        case .droidStalled: return "Droid looks stuck"
+        case .creditBudget: return "Daily credit budget reached"
         }
     }
 
     /// Kinds that notify by default.
-    public static let defaultNotifying: Set<HUDEventKind> = [.sessionFinished, .needsInput, .automationFailed, .computerOffline]
+    public static let defaultNotifying: Set<HUDEventKind> = [.sessionFinished, .needsInput, .automationFailed, .computerOffline,
+                                                              .droidStalled, .creditBudget]
 
     public var isImportant: Bool { self == .needsInput || self == .automationFailed }
 }
@@ -50,9 +55,28 @@ public struct HUDEvent: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Limits that raise events when crossed between two snapshots. `nil` turns a check off.
+public struct WatchThresholds: Codable, Hashable, Sendable {
+    /// A running droid with no activity for this long is reported as stuck.
+    public var stallAfter: TimeInterval? = 20 * 60
+    /// Credits used today by sessions created today.
+    public var dailyCreditBudget: Double?
+
+    public init(stallAfter: TimeInterval? = 20 * 60, dailyCreditBudget: Double? = nil) {
+        self.stallAfter = stallAfter; self.dailyCreditBudget = dailyCreditBudget
+    }
+}
+
+extension DroidSession {
+    public func isStalled(now: Date, after: TimeInterval) -> Bool {
+        state == .running && now.timeIntervalSince(updatedAt) >= after
+    }
+}
+
 /// Compares consecutive snapshots and reports what changed.
 public enum EventDiffer {
-    public static func diff(from old: HUDSnapshot?, to new: HUDSnapshot) -> [HUDEvent] {
+    public static func diff(from old: HUDSnapshot?, to new: HUDSnapshot, thresholds: WatchThresholds = WatchThresholds(),
+                            calendar: Calendar = .current) -> [HUDEvent] {
         // The first snapshot only establishes a baseline; nothing "happened".
         guard let old, old.fetchedAt.timeIntervalSince1970 > 0 else { return [] }
         let now = new.fetchedAt
@@ -85,6 +109,22 @@ public enum EventDiffer {
                 let ran = s.completedAt.map { $0.timeIntervalSince(prev.updatedAt) }
                 let detail = [s.repo, ran.map { "worked \(HUDFormat.duration(max($0, 0)))" }].compactMap { $0 }.joined(separator: " · ")
                 events.append(HUDEvent(kind: .sessionFinished, date: now, sessionId: s.id, title: s.title, detail: detail.isEmpty ? nil : detail))
+            }
+            // Report the crossing once; a stuck droid stays stuck across refreshes.
+            if let limit = thresholds.stallAfter, s.isStalled(now: now, after: limit),
+               !(prev.state == .running && prev.isStalled(now: old.fetchedAt, after: limit)) {
+                events.append(HUDEvent(kind: .droidStalled, date: now, sessionId: s.id, title: s.title,
+                                       detail: "No activity for \(Int(now.timeIntervalSince(s.updatedAt) / 60)) min"))
+            }
+        }
+
+        if let budget = thresholds.dailyCreditBudget, budget > 0 {
+            let before = HUDStats(snapshot: old, now: old.fetchedAt, calendar: calendar).creditsToday
+            let after = HUDStats(snapshot: new, now: now, calendar: calendar).creditsToday
+            let sameDay = calendar.isDate(old.fetchedAt, inSameDayAs: now)
+            if after >= budget && (before < budget || !sameDay) {
+                events.append(HUDEvent(kind: .creditBudget, date: now, title: "\(HUDFormat.credits(after)) used today",
+                                       detail: "Budget is \(HUDFormat.credits(budget))"))
             }
         }
 

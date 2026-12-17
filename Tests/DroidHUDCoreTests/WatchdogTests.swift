@@ -1,0 +1,85 @@
+import XCTest
+@testable import DroidHUDCore
+
+final class WatchdogTests: XCTestCase {
+    let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+    // 2026-01-01 10:00:00 UTC
+    let base = Date(timeIntervalSince1970: 1_767_261_600)
+
+    func running(_ id: String, updated: Date, credits: Double? = nil, created: Date? = nil) -> DroidSession {
+        var d = DroidSession(id: id, title: "Droid \(id)", status: .running, state: .running,
+                             createdAt: created ?? updated, updatedAt: updated)
+        d.credits = credits
+        return d
+    }
+
+    func testStallFiresOnceWhenThresholdIsCrossed() {
+        let lastActivity = base
+        let t = WatchThresholds(stallAfter: 20 * 60)
+        let s1 = HUDSnapshot(fetchedAt: base.addingTimeInterval(19 * 60), sessions: [running("a", updated: lastActivity)])
+        let s2 = HUDSnapshot(fetchedAt: base.addingTimeInterval(21 * 60), sessions: [running("a", updated: lastActivity)])
+        let s3 = HUDSnapshot(fetchedAt: base.addingTimeInterval(25 * 60), sessions: [running("a", updated: lastActivity)])
+        let first = EventDiffer.diff(from: s1, to: s2, thresholds: t, calendar: utc)
+        XCTAssertEqual(first.map(\.kind), [.droidStalled])
+        XCTAssertEqual(first.first?.sessionId, "a")
+        XCTAssertEqual(first.first?.detail, "No activity for 21 min")
+        XCTAssertEqual(EventDiffer.diff(from: s2, to: s3, thresholds: t, calendar: utc).map(\.kind), [])
+    }
+
+    func testStallResetsAfterActivityAndIgnoresIdleDroids() {
+        let t = WatchThresholds(stallAfter: 10 * 60)
+        let stuck = HUDSnapshot(fetchedAt: base.addingTimeInterval(15 * 60), sessions: [running("a", updated: base)])
+        // New activity at +16m, then quiet again until +27m.
+        let active = HUDSnapshot(fetchedAt: base.addingTimeInterval(17 * 60), sessions: [running("a", updated: base.addingTimeInterval(16 * 60))])
+        let stuckAgain = HUDSnapshot(fetchedAt: base.addingTimeInterval(27 * 60), sessions: [running("a", updated: base.addingTimeInterval(16 * 60))])
+        XCTAssertEqual(EventDiffer.diff(from: stuck, to: active, thresholds: t, calendar: utc).map(\.kind), [])
+        XCTAssertEqual(EventDiffer.diff(from: active, to: stuckAgain, thresholds: t, calendar: utc).map(\.kind), [.droidStalled])
+
+        var idle = running("b", updated: base)
+        idle.state = .idle; idle.status = .idle
+        let a = HUDSnapshot(fetchedAt: base.addingTimeInterval(60), sessions: [idle])
+        let b = HUDSnapshot(fetchedAt: base.addingTimeInterval(3600), sessions: [idle])
+        XCTAssertEqual(EventDiffer.diff(from: a, to: b, thresholds: t, calendar: utc).map(\.kind), [])
+        XCTAssertEqual(EventDiffer.diff(from: stuck, to: stuckAgain, thresholds: WatchThresholds(stallAfter: nil), calendar: utc)
+            .filter { $0.kind == .droidStalled }.count, 0)
+    }
+
+    func testCreditBudgetFiresOnCrossingAndAgainOnANewDay() {
+        let t = WatchThresholds(stallAfter: nil, dailyCreditBudget: 100)
+        let morning = base.addingTimeInterval(-3600)
+        let under = HUDSnapshot(fetchedAt: base, sessions: [running("a", updated: base, credits: 60, created: morning)])
+        let over = HUDSnapshot(fetchedAt: base.addingTimeInterval(60), sessions: [running("a", updated: base, credits: 60, created: morning),
+                                                                                  running("b", updated: base, credits: 45, created: morning)])
+        let events = EventDiffer.diff(from: under, to: over, thresholds: t, calendar: utc).filter { $0.kind == .creditBudget }
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?.title, "105 cr used today")
+        XCTAssertEqual(EventDiffer.diff(from: over, to: over.with(fetchedAt: base.addingTimeInterval(120)), thresholds: t, calendar: utc)
+            .map(\.kind), [])
+
+        let nextDay = base.addingTimeInterval(24 * 3600)
+        let tomorrow = HUDSnapshot(fetchedAt: nextDay, sessions: [running("c", updated: nextDay, credits: 150, created: nextDay)])
+        XCTAssertEqual(EventDiffer.diff(from: over, to: tomorrow, thresholds: t, calendar: utc)
+            .filter { $0.kind == .creditBudget }.count, 1)
+    }
+
+    func testStalledQueryAndDefaultNotifications() {
+        let s = running("a", updated: base)
+        var ctx = SessionQuery.Context()
+        ctx.now = base.addingTimeInterval(30 * 60)
+        XCTAssertTrue(SessionQuery("is:stalled").matches(s, context: ctx))
+        ctx.now = base.addingTimeInterval(5 * 60)
+        XCTAssertFalse(SessionQuery("is:stuck").matches(s, context: ctx))
+        XCTAssertTrue(HUDEventKind.defaultNotifying.contains(.droidStalled))
+        XCTAssertEqual(HUDSound.forEvent(.creditBudget), .alert)
+    }
+
+    func testOldSettingsWithoutThresholdsStillDecode() throws {
+        let decoded = try JSONDecoder().decode(WatchThresholds.self, from: Data(#"{"stallAfter":600}"#.utf8))
+        XCTAssertEqual(decoded.stallAfter, 600)
+        XCTAssertNil(decoded.dailyCreditBudget)
+    }
+}
+
+private extension HUDSnapshot {
+    func with(fetchedAt: Date) -> HUDSnapshot { var s = self; s.fetchedAt = fetchedAt; return s }
+}

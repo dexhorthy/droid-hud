@@ -35,6 +35,8 @@ OPTIONS
   --subagents       Include subagent sessions
   --limit N         Max sessions to fetch (default 150)
   --interval S      Refresh interval for watch (default: adaptive)
+  --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
+  --budget N        watch: alert once today's credits reach N
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -46,6 +48,8 @@ struct Options {
     var subagents = false
     var limit = 150
     var interval: Double?
+    var stallMinutes: Double? = 20
+    var budget: Double?
     var positional: [String] = []
 }
 
@@ -60,6 +64,8 @@ func parse(_ args: [String]) -> Options {
         case "--subagents": o.subagents = true
         case "--limit": i += 1; o.limit = Int(args[safe: i] ?? "") ?? o.limit
         case "--interval": i += 1; o.interval = Double(args[safe: i] ?? "")
+        case "--stall": i += 1; o.stallMinutes = Double(args[safe: i] ?? "").flatMap { $0 > 0 ? $0 : nil }
+        case "--budget": i += 1; o.budget = Double(args[safe: i] ?? "")
         case "-h", "--help", "help": print(usage); exit(0)
         default: o.positional.append(a)
         }
@@ -174,7 +180,7 @@ func renderEvent(_ e: HUDEvent, _ st: Style) -> String {
     switch e.kind {
     case .needsInput: color = st.yellow
     case .sessionFinished, .automationSucceeded, .connectionRestored, .computerOnline: color = st.green
-    case .automationFailed, .computerOffline, .connectionLost: color = st.red
+    case .automationFailed, .computerOffline, .connectionLost, .droidStalled, .creditBudget: color = st.red
     default: color = st.cyan
     }
     return st.dim(time) + " " + color(e.kind.label) + " " + e.title + (e.detail.map { st.dim(" — " + $0) } ?? "")
@@ -261,7 +267,8 @@ func runMain() async {
                 var status = ""
                 do {
                     let snap = try await loader.load(includeFleet: prev == nil || Int(now.timeIntervalSince1970) % 60 < 6, previous: prev)
-                    feed = (EventDiffer.diff(from: prev, to: snap).reversed() + feed).prefix(8).map { $0 }
+                    feed = (EventDiffer.diff(from: prev, to: snap,
+                                                      thresholds: WatchThresholds(stallAfter: o.stallMinutes.map { $0 * 60 }, dailyCreditBudget: o.budget)).reversed() + feed).prefix(8).map { $0 }
                     history.record(ActivitySample(snapshot: snap))
                     prev = snap
                     failures = 0

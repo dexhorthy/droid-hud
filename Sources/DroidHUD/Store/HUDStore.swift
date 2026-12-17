@@ -47,8 +47,10 @@ final class HUDStore: ObservableObject {
     var activeProfile: APIProfile { settings.activeProfile }
 
     var queryContext: SessionQuery.Context {
-        SessionQuery.Context(pinned: settings.pinned, muted: settings.muted,
-                             workstreamTitles: Dictionary(snapshot.workstreams.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }))
+        var ctx = SessionQuery.Context(pinned: settings.pinned, muted: settings.muted,
+                                       workstreamTitles: Dictionary(snapshot.workstreams.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }))
+        if let stall = settings.watch.stallAfter { ctx.stallAfter = stall }
+        return ctx
     }
 
     /// Sessions after the filter box and sort order, pinned first.
@@ -105,11 +107,13 @@ final class HUDStore: ObservableObject {
         options.maxSessions = settings.maxSessions
         let engine = HUDEngine(loader: SnapshotLoader(client: newClient, options: options), scheduler: settings.scheduler,
                                isDemo: settings.demoMode)
+        let thresholds = settings.watch
         self.engine = engine
         connection = settings.demoMode ? .demo : .connecting
         updatesTask = Task { [weak self] in
             let stream = await engine.updates()
             await engine.setHUDVisible(self?.settings.hudVisible ?? true)
+            await engine.setThresholds(thresholds)
             await engine.start()
             for await update in stream {
                 guard let self, !Task.isCancelled else { break }
@@ -148,6 +152,7 @@ final class HUDStore: ObservableObject {
             || old.profiles.first(where: { $0.id == settings.activeProfileId }) != settings.activeProfile
         if needsRestart { restartEngine(); return }
         if old.scheduler != settings.scheduler, let engine { let s = settings.scheduler; Task { await engine.setScheduler(s) } }
+        if old.watch != settings.watch, let engine { let t = settings.watch; Task { await engine.setThresholds(t) } }
         if old.hudVisible != settings.hudVisible {
             onHUDVisibilityChange?(settings.hudVisible)
             if let engine { let v = settings.hudVisible; Task { await engine.setHUDVisible(v) } }

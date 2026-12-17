@@ -13,6 +13,7 @@ public actor HUDEngine {
 
     public let loader: SnapshotLoader
     public var scheduler: PollScheduler
+    public var thresholds = WatchThresholds()
     let isDemo: Bool
 
     private var snapshot: HUDSnapshot?
@@ -58,6 +59,8 @@ public actor HUDEngine {
 
     public func setScheduler(_ s: PollScheduler) { scheduler = s }
 
+    public func setThresholds(_ t: WatchThresholds) { thresholds = t }
+
     public var currentSnapshot: HUDSnapshot? { snapshot }
 
     /// Performs one refresh immediately and returns the update (also published to the stream).
@@ -67,7 +70,7 @@ public actor HUDEngine {
         do {
             let next = try await loader.load(includeFleet: includeFleet, previous: snapshot, now: now)
             if includeFleet { lastFleetFetch = now }
-            var events = EventDiffer.diff(from: snapshot, to: next)
+            var events = EventDiffer.diff(from: snapshot, to: next, thresholds: thresholds)
             if failures > 0 && snapshot != nil {
                 events.insert(HUDEvent(kind: .connectionRestored, date: now, title: "Back online"), at: 0)
             }
