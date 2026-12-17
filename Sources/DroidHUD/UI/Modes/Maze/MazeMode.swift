@@ -12,11 +12,13 @@ enum MazeMode {
 private typealias MZ = MazeLayout
 
 struct MazeView: View {
+
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DS.bg
+            palette.bg
             content
         }
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
@@ -60,6 +62,7 @@ struct MazeView: View {
 
 /// Score, lives, eaten and needs-you count, arcade style.
 struct MazeHUD: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let maze: MazeLayout.Maze
     var dense = false
@@ -71,15 +74,15 @@ struct MazeHUD: View {
         let row1 = HStack(alignment: .top, spacing: DS.space(dense ? 3 : 5)) {
             stat("Score", ctx.droids.contains { $0.tokens != nil } ? MZ.score(ctx.droids) : "—", size)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Lives").dsLabel(DS.textFaint, size: 9)
+                Text("Lives").dsLabel(palette.faint, size: 9, in: palette)
                 MazeLives(lives: MZ.lives(ctx.droids), size: dense ? 7 : 9).frame(height: size + 2)
             }
             if !dense || ctx.sizeClass == .strip { stat("Eaten", "\(maze.eaten)", size) }
         }
         let row2 = HStack(spacing: DS.space(2)) {
-            if waiting > 0 { Text("\(waiting) need you").dsLabel(DS.accent, size: 9) }
+            if waiting > 0 { Text("\(waiting) need you").dsLabel(palette.accent, size: 9, in: palette) }
             if maze.overflow > 0 {
-                Text("+\(maze.overflow) off maze").font(DS.mono(9)).monospacedDigit().foregroundStyle(DS.textDim)
+                Text("+\(maze.overflow) off maze").font(palette.mono(9)).monospacedDigit().foregroundStyle(palette.text2)
             }
         }
         .lineLimit(1)
@@ -99,14 +102,15 @@ struct MazeHUD: View {
 
     private func stat(_ label: String, _ value: String, _ size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).dsLabel(DS.textFaint, size: 9)
-            Text(value).font(DS.mono(size)).monospacedDigit().foregroundStyle(DS.text).lineLimit(1)
+            Text(label).dsLabel(palette.faint, size: 9, in: palette)
+            Text(value).font(palette.mono(size)).monospacedDigit().foregroundStyle(palette.text).lineLimit(1)
         }
     }
 }
 
 /// Three pips; each errored droid costs one.
 struct MazeLives: View {
+    @Environment(\.modePalette) private var palette
     let lives: Int
     let size: CGFloat
 
@@ -114,9 +118,9 @@ struct MazeLives: View {
         HStack(spacing: size * 0.6) {
             ForEach(0..<3, id: \.self) { i in
                 if i < lives {
-                    Circle().fill(DS.text).frame(width: size, height: size)
+                    Circle().fill(palette.text).frame(width: size, height: size)
                 } else {
-                    Circle().strokeBorder(DS.line, lineWidth: DS.hairline).frame(width: size, height: size)
+                    Circle().strokeBorder(palette.line, lineWidth: DS.hairline).frame(width: size, height: size)
                 }
             }
         }
@@ -126,6 +130,7 @@ struct MazeLives: View {
 
 /// The maze: outlined wall blocks, section labels in the widest block, droids on the corridors.
 struct MazeBoard: View {
+    @Environment(\.modePalette) private var palette
     let ctx: ModeContext
     let maze: MazeLayout.Maze
     let tile: CGFloat
@@ -142,7 +147,7 @@ struct MazeBoard: View {
                                    width: CGFloat(w.w) * tile, height: CGFloat(w.h) * tile).insetBy(dx: inset, dy: inset)
                     guard r.width > 0, r.height > 0 else { continue }
                     g.stroke(Path(roundedRect: r, cornerRadius: min(DS.Radius.sm, r.height / 2)),
-                             with: .color(DS.lineStrong), lineWidth: DS.hairline)
+                             with: .color(palette.lineStrong), lineWidth: DS.hairline)
                 }
                 let f = max(1.5, (tile * 0.12).rounded())
                 var food = Path()
@@ -152,7 +157,7 @@ struct MazeBoard: View {
                                             width: f, height: f))
                     }
                 }
-                g.fill(food, with: .color(DS.textFaint.opacity(0.7)))
+                g.fill(food, with: .color(palette.faint.opacity(0.7)))
             }
             .allowsHitTesting(false)
             if labels {
@@ -161,12 +166,12 @@ struct MazeBoard: View {
             ForEach(maze.sections.flatMap(\.dots), id: \.droid) { dot($0, pellet: false) }
             ForEach(maze.sections.flatMap(\.pellets), id: \.droid) { dot($0, pellet: true) }
             if ctx.droids.isEmpty {
-                Text("No droids · insert coin").dsLabel(DS.textFaint, size: 9)
+                Text("No droids · insert coin").dsLabel(palette.faint, size: 9, in: palette)
                     .frame(width: size.width, height: size.height)
             }
         }
         .frame(width: size.width, height: size.height)
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(DS.line, lineWidth: DS.hairline)
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(palette.line, lineWidth: DS.hairline)
             .padding(-tile * 0.2))
     }
 
@@ -177,9 +182,9 @@ struct MazeBoard: View {
             if r.width >= 36, r.height >= 11 {
                 let count = s.dots.count + s.pellets.count + s.overflow
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(s.title).dsLabel(DS.textDim, size: 8).lineLimit(1).truncationMode(.tail)
+                    Text(s.title).dsLabel(palette.text2, size: 8, in: palette).lineLimit(1).truncationMode(.tail)
                     if r.height >= 24 {
-                        Text("\(count) droid\(count == 1 ? "" : "s")").font(DS.mono(8)).foregroundStyle(DS.textFaint)
+                        Text("\(count) droid\(count == 1 ? "" : "s")").font(palette.mono(8)).foregroundStyle(palette.faint)
                     }
                 }
                 .padding(.horizontal, 4)
@@ -210,6 +215,7 @@ struct MazeBoard: View {
 /// Glyphs that read without colour: working is a solid dot, idle a ring, error a square,
 /// and a droid that needs you is a big orange pellet.
 struct MazeDot: View {
+    @Environment(\.modePalette) private var palette
     let status: ModeStatus
     let pellet: Bool
     let tile: CGFloat
@@ -219,16 +225,16 @@ struct MazeDot: View {
         let s = max(3, (tile * 0.3).rounded())
         ZStack {
             if pellet {
-                Circle().fill(DS.accent).frame(width: tile * 0.64, height: tile * 0.64)
+                Circle().fill(palette.accent).frame(width: tile * 0.64, height: tile * 0.64)
             } else {
                 switch status {
-                case .error: Rectangle().fill(DS.status(.error)).frame(width: s + 1, height: s + 1)
-                case .idle: Circle().strokeBorder(DS.textFaint, lineWidth: 1).frame(width: s + 1, height: s + 1)
-                default: Circle().fill(DS.text).frame(width: s, height: s)
+                case .error: Rectangle().fill(palette.status(.error)).frame(width: s + 1, height: s + 1)
+                case .idle: Circle().strokeBorder(palette.faint, lineWidth: 1).frame(width: s + 1, height: s + 1)
+                default: Circle().fill(palette.text).frame(width: s, height: s)
                 }
             }
             if hover {
-                Circle().strokeBorder(DS.lineStrong, lineWidth: DS.hairline).frame(width: tile, height: tile)
+                Circle().strokeBorder(palette.lineStrong, lineWidth: DS.hairline).frame(width: tile, height: tile)
             }
         }
     }
