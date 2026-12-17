@@ -23,11 +23,11 @@ Status legend:
 12. **done** Query language: `is:`, `repo:`, `model:`, `computer:`, `ws:`, `id:`, `branch:`, negation and quoted text.
 13. **done** Six sort orders (attention, recent, oldest, title, credits, messages).
 14. **done** Export to JSON, CSV (formula-safe) and Markdown.
-15. **done** `droidhud://` deep links (toggle, show, dashboard, session, open, reply, search, filter, demo, theme).
+15. **done** `droidhud://` deep links (toggle, show, dashboard, session, open, reply, search, filter, demo, theme). A reply link never sends on its own: the app asks first.
 16. **done** Notification policy: per-event choices, quiet hours, urgent override, pinned-only, mutes, coalescing bursts.
 17. **done** Credential resolution: Keychain, then `FACTORY_API_KEY`, then config file; keys are masked in all output.
 18. **done** Multiple API profiles (account, org, base URL, web URL).
-19. **done** Demo mode: a seeded simulated fleet served through the real client path, including answering and replying.
+19. **done** Demo mode: a seeded simulated fleet served through the real client path, including answering and replying. It enforces the documented answer rules (listed options only, one answer per question).
 20. **done** Human-friendly formatting: ages, durations, credits, bytes, cron schedules in plain English.
 
 ## CLI (`droidhud`)
@@ -37,7 +37,7 @@ Status legend:
 23. **done** `needs` lists droids waiting on you, with their prompts.
 24. **done** `workstreams` and `show <id>` with recent messages.
 25. **done** `search` across messages.
-26. **done** `reply`, `approve`, `deny`, `answer`, `interrupt`.
+26. **partial** `reply`, `approve`, `deny`, `answer`, `interrupt`. Each uses a documented endpoint and is tested in demo mode, but none has been run against live sessions. Factory enables messages and interrupt for selected orgs only; when the API refuses, the CLI says so and prints the Factory link.
 27. **done** `automations`, `computers`, `stats`, `export`, `whoami`.
 
 ## macOS app
@@ -51,16 +51,16 @@ Status legend:
 34. **built** Six themes, including a retro phosphor theme with scanlines and glow.
 35. **built** HUD opacity, click-through and corner snapping, with a remembered position.
 36. **built** Session cards with state, elapsed time, repo, branch, model, credits and PR link.
-37. **built** Allow or deny permission prompts from the HUD, with a confirmation for "always allow" grants.
-38. **built** Answer ask-user questions (options, multi-select and free text).
-39. **built** Reply to a droid, with quick-reply chips.
-40. **built** Interrupt a running droid.
+37. **partial** Allow or deny permission prompts from the HUD (`POST …/elicitations/{requestId}`), with a confirmation for broad grants such as auto-run. Persistent "always" options aren't accepted by the API, so the HUD doesn't offer them; it shows "More in Factory…" instead. Not yet run against live sessions.
+38. **partial** Answer ask-user questions (options, multi-select and free text), one answer per question as the API requires. Not yet run against live sessions.
+39. **partial** Reply to a droid, with quick-reply chips (`POST …/messages`). Factory enables this for selected orgs only; if it is refused, the HUD says so and opens the session in Factory.
+40. **partial** Interrupt a running droid (`POST …/interrupt`). Enabled for selected orgs only; if refused, the HUD says so and opens the session in Factory.
 41. **built** Session detail with recent messages.
 42. **built** Pin and mute droids.
 43. **built** Keyboard navigation in the HUD (`j`, `k`, `o`, `p`, `m`, `c`, `f`).
 44. **built** Global hotkeys: toggle HUD, command palette, next droid that needs you, popover.
 45. **built** Command palette with fuzzy search over droids and actions.
-46. **built** Notifications with actions: Allow once, Reply inline, Open, Mute.
+46. **built** Notifications with actions: Allow once, Reply inline, Open, Mute. Allow once and Reply share the HUD's write paths and fallbacks above.
 47. **built** Notification sounds per event and optional spoken alerts.
 48. **built** All-clear celebration when every droid is done.
 49. **built** Dashboard overview: metric tiles, state mix, activity chart, top repos and models.
@@ -121,7 +121,16 @@ Status legend:
 83. **done** Second compile-risk review: smaller views, and pure app logic moved into the core with 15 more tests.
 84. **done** HTML mockups of the HUD, themes, popover, dashboard and notifications (`design/mockups/`).
 
+## Workstreams
+
+85. **done** Workstream progress: agents finished out of total, plus working and waiting counts, with a bar in `droidhud status`.
+86. **built** Segmented progress bar and label on each workstream in the menu bar popover.
+
+## Honest writes
+
+87. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
+
 ## Planned
 
-85. **planned** Desktop widget.
-86. **planned** Screenshots in the README.
+88. **planned** Desktop widget.
+89. **planned** Screenshots in the README.

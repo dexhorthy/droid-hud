@@ -218,7 +218,8 @@ public final class FactoryClient: @unchecked Sendable {
 
     @discardableResult
     public func interrupt(_ id: String) async throws -> InterruptResponse {
-        try await post("api/v0/sessions/\(id)/interrupt", body: [String: String]())
+        // The spec defines no request body for interrupt.
+        try await perform(try makeRequest("POST", "api/v0/sessions/\(id)/interrupt"))
     }
 
     public func elicitations(of id: String) async throws -> [Elicitation] {

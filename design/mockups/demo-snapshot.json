@@ -5,7 +5,7 @@
         "computerName" : "factory-cloud-1",
         "id" : "a-nightly",
         "name" : "Nightly dependency bumps",
-        "nextExpectedRunAt" : 1797502723422,
+        "nextExpectedRunAt" : 1797503622191,
         "runCount" : 41,
         "schedule" : "0 3 * * *",
         "status" : "active",
@@ -13,47 +13,47 @@
       },
       "recentRuns" : [
         {
-          "completedAt" : 1797477943422,
+          "completedAt" : 1797478842191,
           "outcome" : "success",
           "runId" : "a-nightly-r0",
-          "sessionId" : "0000004b-559a-4d0e-a4c3-9ad0e4c35fd6",
-          "startedAt" : 1797477523422,
+          "sessionId" : "0000004b-67c1-41d9-a464-c11d94649cbb",
+          "startedAt" : 1797478422191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797474343422,
+          "completedAt" : 1797475242191,
           "outcome" : "success",
           "runId" : "a-nightly-r1",
-          "sessionId" : "0000004c-f19b-40b6-adbc-9b0b6dbc9f6c",
-          "startedAt" : 1797473923422,
+          "sessionId" : "0000004c-f366-468f-a593-6668f5937169",
+          "startedAt" : 1797474822191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797470743422,
+          "completedAt" : 1797471642191,
           "outcome" : "success",
           "runId" : "a-nightly-r2",
-          "sessionId" : "0000004d-5e05-44d9-a04f-054d904f5276",
-          "startedAt" : 1797470323422,
+          "sessionId" : "0000004d-298f-48eb-a086-8f8eb086ced9",
+          "startedAt" : 1797471222191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797467143422,
+          "completedAt" : 1797468042191,
           "outcome" : "success",
           "runId" : "a-nightly-r3",
-          "sessionId" : "0000004e-7268-4cfd-ad76-68cfdd76248f",
-          "startedAt" : 1797466723422,
+          "sessionId" : "0000004e-dd10-428c-a080-1028c080b85a",
+          "startedAt" : 1797467622191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797463543422,
+          "completedAt" : 1797464442191,
           "outcome" : "success",
           "runId" : "a-nightly-r4",
-          "sessionId" : "0000004f-867f-4732-afae-7f732fae1506",
-          "startedAt" : 1797463123422,
+          "sessionId" : "0000004f-a63d-45e4-aec6-3d5e4ec6457a",
+          "startedAt" : 1797464022191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         }
@@ -64,7 +64,7 @@
         "computerName" : "factory-cloud-1",
         "id" : "a-triage",
         "name" : "Sentry triage",
-        "nextExpectedRunAt" : 1797482023422,
+        "nextExpectedRunAt" : 1797482922191,
         "runCount" : 318,
         "schedule" : "*\/30 * * * *",
         "status" : "active",
@@ -72,48 +72,48 @@
       },
       "recentRuns" : [
         {
-          "completedAt" : 1797477943422,
+          "completedAt" : 1797478842191,
           "outcome" : "success",
           "runId" : "a-triage-r0",
-          "sessionId" : "00000050-aff9-423d-aa02-f923da02ec38",
-          "startedAt" : 1797477523422,
+          "sessionId" : "00000050-3a1c-4193-a0a2-1c1930a26f50",
+          "startedAt" : 1797478422191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797474343422,
+          "completedAt" : 1797475242191,
           "errorMessage" : "Sentry API returned 502",
           "outcome" : "failure",
           "runId" : "a-triage-r1",
-          "sessionId" : "00000051-ce1c-4a4c-ad6d-1ca4cd6d58a6",
-          "startedAt" : 1797473923422,
+          "sessionId" : "00000051-e046-4e45-a27d-46e4527d7c44",
+          "startedAt" : 1797474822191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797470743422,
+          "completedAt" : 1797471642191,
           "outcome" : "success",
           "runId" : "a-triage-r2",
-          "sessionId" : "00000052-afcd-42c5-abe8-cd2c5be8f19a",
-          "startedAt" : 1797470323422,
+          "sessionId" : "00000052-3b92-49bd-a40e-929bd40e442d",
+          "startedAt" : 1797471222191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797467143422,
+          "completedAt" : 1797468042191,
           "outcome" : "success",
           "runId" : "a-triage-r3",
-          "sessionId" : "00000053-3778-47fa-a415-787fa4155457",
-          "startedAt" : 1797466723422,
+          "sessionId" : "00000053-a4f8-4386-a02d-f838602d347d",
+          "startedAt" : 1797467622191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797463543422,
+          "completedAt" : 1797464442191,
           "outcome" : "success",
           "runId" : "a-triage-r4",
-          "sessionId" : "00000054-ee1b-46aa-a1e4-1b6aa1e4ea1e",
-          "startedAt" : 1797463123422,
+          "sessionId" : "00000054-e738-4095-a4a6-380954a63c88",
+          "startedAt" : 1797464022191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         }
@@ -129,47 +129,47 @@
       },
       "recentRuns" : [
         {
-          "completedAt" : 1797477943422,
+          "completedAt" : 1797478842191,
           "outcome" : "success",
           "runId" : "a-review-r0",
-          "sessionId" : "00000055-b1d1-442a-a8d6-d142a8d680af",
-          "startedAt" : 1797477523422,
+          "sessionId" : "00000055-62a0-488d-afaa-a088dfaa915d",
+          "startedAt" : 1797478422191,
           "status" : "idle",
           "triggerSource" : "webhook"
         },
         {
-          "completedAt" : 1797474343422,
+          "completedAt" : 1797475242191,
           "outcome" : "success",
           "runId" : "a-review-r1",
-          "sessionId" : "00000056-3ced-4980-a77d-ed98077dabb4",
-          "startedAt" : 1797473923422,
+          "sessionId" : "00000056-ee5a-4416-a0f9-5a4160f9f932",
+          "startedAt" : 1797474822191,
           "status" : "idle",
           "triggerSource" : "webhook"
         },
         {
-          "completedAt" : 1797470743422,
+          "completedAt" : 1797471642191,
           "outcome" : "success",
           "runId" : "a-review-r2",
-          "sessionId" : "00000057-ff05-4ec7-ab32-05ec7b32a89b",
-          "startedAt" : 1797470323422,
+          "sessionId" : "00000057-6e7b-4253-a2ca-7b2532ca9d49",
+          "startedAt" : 1797471222191,
           "status" : "idle",
           "triggerSource" : "webhook"
         },
         {
-          "completedAt" : 1797467143422,
+          "completedAt" : 1797468042191,
           "outcome" : "success",
           "runId" : "a-review-r3",
-          "sessionId" : "00000058-22c0-409d-aaf7-c009daf72253",
-          "startedAt" : 1797466723422,
+          "sessionId" : "00000058-bcda-4cf0-a25b-dacf025bac1d",
+          "startedAt" : 1797467622191,
           "status" : "idle",
           "triggerSource" : "webhook"
         },
         {
-          "completedAt" : 1797463543422,
+          "completedAt" : 1797464442191,
           "outcome" : "success",
           "runId" : "a-review-r4",
-          "sessionId" : "00000059-b37f-447c-a256-7f47c256ea61",
-          "startedAt" : 1797463123422,
+          "sessionId" : "00000059-7245-4256-a078-4525607862a2",
+          "startedAt" : 1797464022191,
           "status" : "idle",
           "triggerSource" : "webhook"
         }
@@ -186,47 +186,47 @@
       },
       "recentRuns" : [
         {
-          "completedAt" : 1797477943422,
+          "completedAt" : 1797478842191,
           "outcome" : "success",
           "runId" : "a-digest-r0",
-          "sessionId" : "0000005a-f590-4bcc-ac9f-90bccc9f6c59",
-          "startedAt" : 1797477523422,
+          "sessionId" : "0000005a-661e-43cf-a220-1e3cf220e4c8",
+          "startedAt" : 1797478422191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797474343422,
+          "completedAt" : 1797475242191,
           "outcome" : "success",
           "runId" : "a-digest-r1",
-          "sessionId" : "0000005b-8923-4153-a58e-2315358e42fc",
-          "startedAt" : 1797473923422,
+          "sessionId" : "0000005b-6fd2-404e-a7c0-d204e7c02078",
+          "startedAt" : 1797474822191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797470743422,
+          "completedAt" : 1797471642191,
           "outcome" : "success",
           "runId" : "a-digest-r2",
-          "sessionId" : "0000005c-686a-401f-abe4-6a01fbe46b68",
-          "startedAt" : 1797470323422,
+          "sessionId" : "0000005c-3218-4985-ab43-18985b4360aa",
+          "startedAt" : 1797471222191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797467143422,
+          "completedAt" : 1797468042191,
           "outcome" : "success",
           "runId" : "a-digest-r3",
-          "sessionId" : "0000005d-fe0b-4c85-afde-0bc85fde8666",
-          "startedAt" : 1797466723422,
+          "sessionId" : "0000005d-e8db-49e8-ae80-db9e8e80b31d",
+          "startedAt" : 1797467622191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         },
         {
-          "completedAt" : 1797463543422,
+          "completedAt" : 1797464442191,
           "outcome" : "success",
           "runId" : "a-digest-r4",
-          "sessionId" : "0000005e-9853-4998-a12d-5399812d3dae",
-          "startedAt" : 1797463123422,
+          "sessionId" : "0000005e-6dd9-4326-a5c2-d93265c29182",
+          "startedAt" : 1797464022191,
           "status" : "idle",
           "triggerSource" : "scheduled"
         }
@@ -241,7 +241,7 @@
         "totalBytes" : 994000000000
       },
       "id" : "c-macbook",
-      "lastSeenAt" : 1797481123425,
+      "lastSeenAt" : 1797482022194,
       "name" : "dex-macbook-pro",
       "providerStatus" : "running",
       "providerType" : "byom",
@@ -254,7 +254,7 @@
         "totalBytes" : 100000000000
       },
       "id" : "c-cloud-1",
-      "lastSeenAt" : 1797481123425,
+      "lastSeenAt" : 1797482022194,
       "name" : "factory-cloud-1",
       "providerStatus" : "running",
       "providerType" : "factory",
@@ -267,38 +267,38 @@
         "totalBytes" : 500000000000
       },
       "id" : "c-gpu",
-      "lastSeenAt" : 1797477523422,
+      "lastSeenAt" : 1797478422191,
       "name" : "gpu-box",
       "providerStatus" : "paused",
       "providerType" : "byom",
       "status" : "active"
     }
   ],
-  "fetchedAt" : "2026-12-17T04:18:43Z",
+  "fetchedAt" : "2026-12-17T04:33:42Z",
   "health" : {
     "deploySha" : "demo",
     "region" : "demo",
     "status" : "ok",
-    "timestamp" : "2026-12-17T04:18:43Z"
+    "timestamp" : "2026-12-17T04:33:42Z"
   },
   "identity" : {
     "orgId" : "demo-org",
     "userId" : "demo-user"
   },
   "runStats" : {
-    "completedRuns" : 378,
+    "completedRuns" : 331,
     "daily" : [
       {
-        "completed" : 57,
+        "completed" : 46,
         "date" : "2026-12-11",
-        "failed" : 1,
-        "total" : 57
+        "failed" : 2,
+        "total" : 46
       },
       {
-        "completed" : 51,
+        "completed" : 46,
         "date" : "2026-12-12",
         "failed" : 2,
-        "total" : 51
+        "total" : 46
       },
       {
         "completed" : 47,
@@ -307,36 +307,36 @@
         "total" : 47
       },
       {
-        "completed" : 51,
+        "completed" : 50,
         "date" : "2026-12-14",
-        "failed" : 2,
-        "total" : 51
+        "failed" : 1,
+        "total" : 50
       },
       {
-        "completed" : 60,
+        "completed" : 55,
         "date" : "2026-12-15",
         "failed" : 2,
-        "total" : 60
+        "total" : 55
       },
       {
-        "completed" : 54,
+        "completed" : 46,
         "date" : "2026-12-16",
-        "failed" : 2,
-        "total" : 54
+        "failed" : 1,
+        "total" : 46
       },
       {
-        "completed" : 58,
+        "completed" : 41,
         "date" : "2026-12-17",
-        "failed" : 0,
-        "total" : 58
+        "failed" : 1,
+        "total" : 41
       }
     ],
-    "totalRuns" : 378,
+    "totalRuns" : 331,
     "windowDays" : 7
   },
   "sessions" : [
     {
-      "artifactCount" : 0,
+      "artifactCount" : 1,
       "attention" : {
         "kind" : "ask-user"
       },
@@ -344,8 +344,8 @@
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T03:29:16Z",
-      "credits" : 258180,
+      "createdAt" : "2026-12-17T03:44:26Z",
+      "credits" : 124901,
       "elicitations" : [
         {
           "blocking" : true,
@@ -353,43 +353,43 @@
             {
               "index" : 0,
               "options" : [
-                "Behind a flag (Recommended)",
-                "Everyone"
+                "Online backfill (Recommended)",
+                "Maintenance window"
               ],
-              "question" : "Ship the new checkout behind a flag or enable it for everyone?",
-              "topic" : "Feature flag"
+              "question" : "Should I backfill the ledger table online or during the maintenance window?",
+              "topic" : "Migration strategy"
             }
           ],
-          "requestId" : "ask-0000004a-a860-49eb-a9bb-609eb9bba342",
+          "requestId" : "ask-0000004a-db8e-41d9-a144-8e1d91445058",
           "type" : "ask-user"
         }
       ],
-      "id" : "00000004-9053-4280-a79b-5328079b26d8",
-      "messageCount" : 127,
-      "model" : "gemini-3-pro",
+      "id" : "00000004-6b95-47d5-a3d1-957d53d175e0",
+      "messageCount" : 91,
+      "model" : "gpt-5.1-codex",
       "pullRequests" : [
-
+        "https:\/\/github.com\/acme\/infra\/pull\/1930"
       ],
-      "reasoningEffort" : "high",
-      "repo" : "api",
+      "reasoningEffort" : "low",
+      "repo" : "infra",
       "role" : "standalone",
       "state" : "needsInput",
       "status" : "running",
       "title" : "Migrate auth middleware to edge runtime",
-      "updatedAt" : "2026-12-17T04:18:23Z"
+      "updatedAt" : "2026-12-17T04:33:22Z"
     },
     {
       "artifactCount" : 0,
       "attention" : {
         "kind" : "permission",
-        "since" : 1797481123424
+        "since" : 1797482022193
       },
       "branch" : "droid\/ledger-migration",
       "computerId" : "c-cloud-1",
       "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:50:43Z",
-      "credits" : 386839,
+      "createdAt" : "2026-12-17T03:05:42Z",
+      "credits" : 395323,
       "elicitations" : [
         {
           "options" : [
@@ -398,28 +398,28 @@
               "value" : "proceed_once"
             },
             {
-              "label" : "Always allow this command",
-              "value" : "proceed_always"
+              "label" : "Allow, auto-run low risk",
+              "value" : "proceed_auto_run_low"
             },
             {
               "label" : "Deny",
               "value" : "cancel"
             }
           ],
-          "requestId" : "perm-00000049-6fb5-45d7-aca5-b55d7ca50f35",
+          "requestId" : "perm-00000049-de0a-4a76-abd3-0aa76bd3b823",
           "toolUses" : [
             {
               "confirmationType" : "exec",
               "details" : {
-                "command" : "git push origin release\/2026-12",
-                "fullCommand" : "git push origin release\/2026-12",
+                "command" : "pnpm prisma migrate deploy",
+                "fullCommand" : "pnpm prisma migrate deploy",
                 "impactLevel" : "medium",
                 "type" : "exec"
               },
               "toolUse" : {
                 "id" : "tool-0",
                 "input" : {
-                  "command" : "git push origin release\/2026-12"
+                  "command" : "pnpm prisma migrate deploy"
                 },
                 "name" : "Execute"
               }
@@ -428,52 +428,52 @@
           "type" : "permission"
         }
       ],
-      "id" : "0000002b-c099-4be9-a8e6-99be98e65817",
-      "messageCount" : 143,
+      "id" : "0000002b-16bf-4f88-aad0-bff88ad0ca99",
+      "messageCount" : 111,
       "model" : "claude-sonnet-4-5-20250929",
       "pullRequests" : [
 
       ],
       "reasoningEffort" : "medium",
-      "repo" : "mobile",
+      "repo" : "droid-hud",
       "role" : "agent",
       "state" : "needsInput",
       "status" : "running",
       "title" : "Ledger migration",
-      "updatedAt" : "2026-12-17T04:17:58Z",
+      "updatedAt" : "2026-12-17T04:32:57Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 386839,
+        "factoryCredits" : 395323,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000025-77e8-483c-af79-e883cf79b205"
+      "workstreamId" : "00000025-5a5f-4676-a4df-5f6764df813e"
     },
     {
-      "artifactCount" : 0,
+      "artifactCount" : 1,
       "branch" : "droid\/fix-flaky-checkout",
       "computerId" : "c-cloud-1",
       "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T04:10:12Z",
-      "credits" : 16444,
+      "createdAt" : "2026-12-17T04:29:31Z",
+      "credits" : 72994,
       "elicitations" : [
 
       ],
-      "id" : "00000001-19f9-439f-ad43-f939fd4364c0",
-      "messageCount" : 117,
-      "model" : "claude-sonnet-4-5-20250929",
+      "id" : "00000001-1f31-45d0-a6eb-315d06eb3393",
+      "messageCount" : 88,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
-
+        "https:\/\/github.com\/acme\/mobile\/pull\/678"
       ],
       "reasoningEffort" : "high",
-      "repo" : "droid-hud",
+      "repo" : "mobile",
       "role" : "standalone",
       "state" : "running",
       "status" : "running",
       "title" : "Fix flaky checkout e2e test",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "artifactCount" : 1,
@@ -481,49 +481,49 @@
       "computerId" : "c-cloud-1",
       "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:36:37Z",
-      "credits" : 275290,
+      "createdAt" : "2026-12-17T03:02:09Z",
+      "credits" : 128002,
       "elicitations" : [
 
       ],
-      "id" : "00000007-a238-4fe3-a417-38fe3417ad32",
-      "messageCount" : 133,
-      "model" : "gpt-5.1-codex",
+      "id" : "00000007-a398-415a-a740-9815a7405f86",
+      "messageCount" : 111,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/mobile\/pull\/8651"
+        "https:\/\/github.com\/dexhorthy\/droid-hud\/pull\/6620"
       ],
-      "reasoningEffort" : "medium",
-      "repo" : "mobile",
+      "reasoningEffort" : "low",
+      "repo" : "droid-hud",
       "role" : "standalone",
       "state" : "running",
       "status" : "running",
       "title" : "Bump Next.js to 16 and fix types",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/payments-v3-rollout",
-      "computerId" : "c-macbook",
-      "computerName" : "dex-macbook-pro",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:48:43Z",
-      "credits" : 26118,
+      "createdAt" : "2026-12-17T03:03:42Z",
+      "credits" : 119217,
       "elicitations" : [
 
       ],
-      "id" : "00000025-77e8-483c-af79-e883cf79b205",
-      "messageCount" : 92,
+      "id" : "00000025-5a5f-4676-a4df-5f6764df813e",
+      "messageCount" : 18,
       "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
 
       ],
       "reasoningEffort" : "high",
-      "repo" : "api",
+      "repo" : "web",
       "role" : "orchestrator",
       "state" : "running",
       "status" : "running",
       "title" : "Payments v3 rollout",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "artifactCount" : 1,
@@ -531,156 +531,156 @@
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:49:43Z",
-      "credits" : 326238,
+      "createdAt" : "2026-12-17T03:04:42Z",
+      "credits" : 261866,
       "elicitations" : [
 
       ],
-      "id" : "00000028-c25c-437d-a26b-5c37d26bc43c",
-      "messageCount" : 143,
-      "model" : "gemini-3-pro",
+      "id" : "00000028-f4c7-410d-ae61-c710de61ac3c",
+      "messageCount" : 109,
+      "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/web\/pull\/2617"
+        "https:\/\/github.com\/acme\/infra\/pull\/250"
       ],
-      "reasoningEffort" : "low",
-      "repo" : "web",
+      "reasoningEffort" : "medium",
+      "repo" : "infra",
       "role" : "agent",
       "state" : "running",
       "status" : "running",
       "title" : "Payments lead engineer",
-      "updatedAt" : "2026-12-17T04:18:43Z",
+      "updatedAt" : "2026-12-17T04:33:42Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 326238,
+        "factoryCredits" : 261866,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000025-77e8-483c-af79-e883cf79b205"
+      "workstreamId" : "00000025-5a5f-4676-a4df-5f6764df813e"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/stripe-webhook-hardening",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
-      "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:51:43Z",
-      "credits" : 149494,
-      "elicitations" : [
-
-      ],
-      "id" : "0000002e-1280-4f43-a929-80f43929879d",
-      "messageCount" : 120,
-      "model" : "claude-sonnet-4-5-20250929",
-      "pullRequests" : [
-
-      ],
-      "reasoningEffort" : "medium",
-      "repo" : "api",
-      "role" : "agent",
-      "state" : "running",
-      "status" : "running",
-      "title" : "Stripe webhook hardening",
-      "updatedAt" : "2026-12-17T04:18:43Z",
-      "usage" : {
-        "cacheCreationTokens" : 0,
-        "cacheReadTokens" : 0,
-        "factoryCredits" : 149494,
-        "inputTokens" : 0,
-        "outputTokens" : 0
-      },
-      "workstreamId" : "00000025-77e8-483c-af79-e883cf79b205"
-    },
-    {
-      "artifactCount" : 0,
-      "branch" : "droid\/droid-hud",
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:18:43Z",
-      "credits" : 275703,
+      "createdAt" : "2026-12-17T03:06:42Z",
+      "credits" : 333099,
       "elicitations" : [
 
       ],
-      "id" : "00000034-a531-4911-a079-3191107995b4",
-      "messageCount" : 99,
-      "model" : "claude-opus-4-5-20251101",
-      "pullRequests" : [
-
-      ],
-      "reasoningEffort" : "medium",
-      "repo" : "infra",
-      "role" : "orchestrator",
-      "state" : "running",
-      "status" : "running",
-      "title" : "Droid HUD",
-      "updatedAt" : "2026-12-17T04:18:43Z"
-    },
-    {
-      "artifactCount" : 0,
-      "branch" : "droid\/droid-hud-lead",
-      "computerId" : "c-macbook",
-      "computerName" : "dex-macbook-pro",
-      "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:19:43Z",
-      "credits" : 292159,
-      "elicitations" : [
-
-      ],
-      "id" : "00000037-d189-45ed-aa09-895eda09343f",
-      "messageCount" : 113,
+      "id" : "0000002e-4e31-4637-a5da-316375dae3ca",
+      "messageCount" : 96,
       "model" : "gemini-3-pro",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "low",
-      "repo" : "api",
+      "reasoningEffort" : "high",
+      "repo" : "web",
       "role" : "agent",
       "state" : "running",
       "status" : "running",
-      "title" : "Droid HUD lead engineer",
-      "updatedAt" : "2026-12-17T04:18:43Z",
+      "title" : "Stripe webhook hardening",
+      "updatedAt" : "2026-12-17T04:33:42Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 292159,
+        "factoryCredits" : 333099,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000034-a531-4911-a079-3191107995b4"
+      "workstreamId" : "00000025-5a5f-4676-a4df-5f6764df813e"
     },
     {
-      "artifactCount" : 0,
-      "branch" : "droid\/menu-bar-polish",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
+      "artifactCount" : 1,
+      "branch" : "droid\/droid-hud",
+      "computerId" : "c-macbook",
+      "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:20:43Z",
-      "credits" : 182944,
+      "createdAt" : "2026-12-17T01:33:42Z",
+      "credits" : 212317,
       "elicitations" : [
 
       ],
-      "id" : "0000003a-b913-4c94-a436-13c94436478f",
-      "messageCount" : 106,
+      "id" : "00000034-a0ee-4dbb-a5b2-eedbb5b2f3aa",
+      "messageCount" : 33,
+      "model" : "gpt-5.1-codex",
+      "pullRequests" : [
+        "https:\/\/github.com\/acme\/mobile\/pull\/4955"
+      ],
+      "reasoningEffort" : "low",
+      "repo" : "mobile",
+      "role" : "orchestrator",
+      "state" : "running",
+      "status" : "running",
+      "title" : "Droid HUD",
+      "updatedAt" : "2026-12-17T04:33:42Z"
+    },
+    {
+      "artifactCount" : 0,
+      "branch" : "droid\/droid-hud-lead",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
+      "computerOnline" : true,
+      "createdAt" : "2026-12-17T01:34:42Z",
+      "credits" : 243834,
+      "elicitations" : [
+
+      ],
+      "id" : "00000037-bb80-4acf-a218-80acf2184635",
+      "messageCount" : 136,
       "model" : "gpt-5.1-codex",
       "pullRequests" : [
 
       ],
       "reasoningEffort" : "high",
-      "repo" : "api",
+      "repo" : "web",
+      "role" : "agent",
+      "state" : "running",
+      "status" : "running",
+      "title" : "Droid HUD lead engineer",
+      "updatedAt" : "2026-12-17T04:33:42Z",
+      "usage" : {
+        "cacheCreationTokens" : 0,
+        "cacheReadTokens" : 0,
+        "factoryCredits" : 243834,
+        "inputTokens" : 0,
+        "outputTokens" : 0
+      },
+      "workstreamId" : "00000034-a0ee-4dbb-a5b2-eedbb5b2f3aa"
+    },
+    {
+      "artifactCount" : 1,
+      "branch" : "droid\/menu-bar-polish",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
+      "computerOnline" : true,
+      "createdAt" : "2026-12-17T01:35:42Z",
+      "credits" : 298807,
+      "elicitations" : [
+
+      ],
+      "id" : "0000003a-1dd8-4dc9-a849-d8dc984936bd",
+      "messageCount" : 108,
+      "model" : "claude-sonnet-4-5-20250929",
+      "pullRequests" : [
+        "https:\/\/github.com\/acme\/mobile\/pull\/264"
+      ],
+      "reasoningEffort" : "medium",
+      "repo" : "mobile",
       "role" : "agent",
       "state" : "running",
       "status" : "running",
       "title" : "Menu bar polish",
-      "updatedAt" : "2026-12-17T04:18:43Z",
+      "updatedAt" : "2026-12-17T04:33:42Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 182944,
+        "factoryCredits" : 298807,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000034-a531-4911-a079-3191107995b4"
+      "workstreamId" : "00000034-a0ee-4dbb-a5b2-eedbb5b2f3aa"
     },
     {
       "artifactCount" : 0,
@@ -688,49 +688,49 @@
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:54:01Z",
-      "credits" : 218090,
+      "createdAt" : "2026-12-17T02:07:25Z",
+      "credits" : 82016,
       "elicitations" : [
 
       ],
-      "id" : "0000000a-cbcf-4b44-ad3d-cfb44d3dc216",
-      "messageCount" : 106,
+      "id" : "0000000a-5af4-469b-a1e7-f469b1e78fa3",
+      "messageCount" : 27,
       "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "low",
-      "repo" : "api",
+      "reasoningEffort" : "high",
+      "repo" : "web",
       "role" : "standalone",
       "state" : "running",
       "status" : "running",
       "title" : "Investigate p99 latency spike on \/search",
-      "updatedAt" : "2026-12-17T03:52:43Z"
+      "updatedAt" : "2026-12-17T04:07:42Z"
     },
     {
       "artifactCount" : 0,
-      "branch" : "droid\/review-pr-#4821:",
-      "computerId" : "c-macbook",
-      "computerName" : "dex-macbook-pro",
+      "branch" : "droid\/refactor-billing-webhooks",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T20:47:41Z",
-      "credits" : 228033,
+      "createdAt" : "2026-12-16T23:51:58Z",
+      "credits" : 391152,
       "elicitations" : [
 
       ],
-      "id" : "0000001f-9412-4b7b-a369-12b7b3699e28",
-      "messageCount" : 125,
-      "model" : "gpt-5.1-codex",
+      "id" : "00000013-ddda-4e8d-a39b-dae8d39b994e",
+      "messageCount" : 104,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "low",
+      "reasoningEffort" : "medium",
       "repo" : "api",
       "role" : "standalone",
       "state" : "queued",
       "status" : "pending",
-      "title" : "Review PR #4821: rate limiter",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "title" : "Refactor billing webhooks into a queue",
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "artifactCount" : 0,
@@ -738,228 +738,202 @@
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:10:24Z",
-      "credits" : 77081,
+      "createdAt" : "2026-12-17T01:22:37Z",
+      "credits" : 395406,
       "elicitations" : [
 
       ],
-      "id" : "0000000d-61ac-4505-aa6b-ac505a6b62de",
-      "messageCount" : 45,
-      "model" : "gpt-5.1-codex",
+      "id" : "0000000d-fbdd-4c81-ade8-ddc81de833dd",
+      "messageCount" : 75,
+      "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
 
       ],
       "reasoningEffort" : "low",
-      "repo" : "api",
+      "repo" : "web",
       "role" : "standalone",
       "state" : "queued",
       "status" : "pending",
       "title" : "Add OpenTelemetry spans to worker",
-      "updatedAt" : "2026-12-17T04:18:23Z"
+      "updatedAt" : "2026-12-17T04:33:22Z"
     },
     {
-      "artifactCount" : 1,
+      "artifactCount" : 0,
       "branch" : "droid\/slo-dashboards",
-      "completedAt" : "2026-12-17T04:18:43Z",
+      "completedAt" : "2026-12-17T04:33:42Z",
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T23:49:43Z",
-      "credits" : 12647,
+      "createdAt" : "2026-12-17T00:04:42Z",
+      "credits" : 42806,
       "elicitations" : [
 
       ],
-      "id" : "00000043-f8e8-454d-a757-e854d757b8d0",
-      "messageCount" : 88,
-      "model" : "gemini-3-pro",
+      "id" : "00000043-8b67-4b41-a406-67b41406f2f5",
+      "messageCount" : 69,
+      "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/web\/pull\/614"
+
       ],
-      "reasoningEffort" : "medium",
-      "repo" : "web",
+      "reasoningEffort" : "low",
+      "repo" : "mobile",
       "role" : "agent",
       "state" : "idle",
       "status" : "idle",
       "title" : "SLO dashboards",
-      "updatedAt" : "2026-12-17T04:18:43Z",
+      "updatedAt" : "2026-12-17T04:33:42Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 12647,
+        "factoryCredits" : 42806,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000040-5e6d-45fa-ab7e-6d5fab7e7d75"
+      "workstreamId" : "00000040-9f72-43f5-afa9-723f5fa9b4fc"
     },
     {
       "artifactCount" : 1,
       "branch" : "droid\/q1-reliability-push",
-      "completedAt" : "2026-12-17T04:18:13Z",
-      "computerId" : "c-macbook",
-      "computerName" : "dex-macbook-pro",
+      "completedAt" : "2026-12-17T04:33:12Z",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T23:48:43Z",
-      "credits" : 215133,
+      "createdAt" : "2026-12-17T00:03:42Z",
+      "credits" : 252241,
       "elicitations" : [
 
       ],
-      "id" : "00000040-5e6d-45fa-ab7e-6d5fab7e7d75",
-      "messageCount" : 70,
-      "model" : "claude-opus-4-5-20251101",
+      "id" : "00000040-9f72-43f5-afa9-723f5fa9b4fc",
+      "messageCount" : 21,
+      "model" : "claude-sonnet-4-5-20250929",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/api\/pull\/5511"
+        "https:\/\/github.com\/acme\/infra\/pull\/8382"
       ],
-      "reasoningEffort" : "high",
-      "repo" : "api",
+      "reasoningEffort" : "low",
+      "repo" : "infra",
       "role" : "orchestrator",
       "state" : "idle",
       "status" : "idle",
       "title" : "Q1 reliability push",
-      "updatedAt" : "2026-12-17T04:18:13Z"
+      "updatedAt" : "2026-12-17T04:33:12Z"
     },
     {
-      "artifactCount" : 1,
+      "artifactCount" : 0,
       "branch" : "droid\/chaos-testing-harness",
-      "completedAt" : "2026-12-17T04:17:58Z",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
+      "completedAt" : "2026-12-17T04:32:57Z",
+      "computerId" : "c-macbook",
+      "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T23:50:43Z",
-      "credits" : 216132,
+      "createdAt" : "2026-12-17T00:05:42Z",
+      "credits" : 311250,
       "elicitations" : [
 
       ],
-      "id" : "00000046-5304-4a52-ad65-04a52d6597de",
-      "messageCount" : 19,
-      "model" : "claude-sonnet-4-5-20250929",
+      "id" : "00000046-2d90-4510-a9cf-905109cf2921",
+      "messageCount" : 61,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/mobile\/pull\/2691"
+
       ],
-      "reasoningEffort" : "medium",
+      "reasoningEffort" : "low",
       "repo" : "mobile",
       "role" : "agent",
       "state" : "idle",
       "status" : "idle",
       "title" : "Chaos testing harness",
-      "updatedAt" : "2026-12-17T04:17:58Z",
+      "updatedAt" : "2026-12-17T04:32:57Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 216132,
+        "factoryCredits" : 311250,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000040-5e6d-45fa-ab7e-6d5fab7e7d75"
+      "workstreamId" : "00000040-9f72-43f5-afa9-723f5fa9b4fc"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/docs-&-screenshots",
-      "completedAt" : "2026-12-17T04:17:13Z",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
+      "completedAt" : "2026-12-17T04:32:12Z",
+      "computerId" : "c-macbook",
+      "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T01:21:43Z",
-      "credits" : 29871,
+      "createdAt" : "2026-12-17T01:36:42Z",
+      "credits" : 258421,
       "elicitations" : [
 
       ],
-      "id" : "0000003d-cf9a-4ce1-ac26-9ace1c2694c7",
-      "messageCount" : 122,
-      "model" : "claude-opus-4-5-20251101",
+      "id" : "0000003d-5c4a-483c-a621-4a83c6219f6d",
+      "messageCount" : 90,
+      "model" : "gpt-5.1-codex",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "low",
-      "repo" : "api",
+      "reasoningEffort" : "high",
+      "repo" : "web",
       "role" : "agent",
       "state" : "idle",
       "status" : "idle",
       "title" : "Docs & screenshots",
-      "updatedAt" : "2026-12-17T04:17:13Z",
+      "updatedAt" : "2026-12-17T04:32:12Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 29871,
+        "factoryCredits" : 258421,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000034-a531-4911-a079-3191107995b4"
+      "workstreamId" : "00000034-a0ee-4dbb-a5b2-eedbb5b2f3aa"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/qa:-payment-flows",
-      "completedAt" : "2026-12-17T04:16:28Z",
+      "completedAt" : "2026-12-17T04:31:27Z",
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-17T02:52:43Z",
-      "credits" : 328269,
+      "createdAt" : "2026-12-17T03:07:42Z",
+      "credits" : 174560,
       "elicitations" : [
 
       ],
-      "id" : "00000031-5c25-45bc-a719-255bc71993b0",
-      "messageCount" : 129,
-      "model" : "claude-opus-4-5-20251101",
+      "id" : "00000031-adb6-4604-a2c3-b66042c38933",
+      "messageCount" : 75,
+      "model" : "gpt-5.1-codex",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "medium",
-      "repo" : "api",
+      "reasoningEffort" : "high",
+      "repo" : "mobile",
       "role" : "agent",
       "state" : "idle",
       "status" : "idle",
       "title" : "QA: payment flows",
-      "updatedAt" : "2026-12-17T04:16:28Z",
+      "updatedAt" : "2026-12-17T04:31:27Z",
       "usage" : {
         "cacheCreationTokens" : 0,
         "cacheReadTokens" : 0,
-        "factoryCredits" : 328269,
+        "factoryCredits" : 174560,
         "inputTokens" : 0,
         "outputTokens" : 0
       },
-      "workstreamId" : "00000025-77e8-483c-af79-e883cf79b205"
-    },
-    {
-      "artifactCount" : 1,
-      "branch" : "droid\/write-onboarding-docs",
-      "completedAt" : "2026-12-17T00:49:43Z",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
-      "computerOnline" : true,
-      "createdAt" : "2026-12-17T00:19:43Z",
-      "credits" : 127230,
-      "elicitations" : [
-
-      ],
-      "id" : "00000010-59fa-4c72-aaef-fac72aef4178",
-      "messageCount" : 74,
-      "model" : "gpt-5.1-codex",
-      "pullRequests" : [
-        "https:\/\/github.com\/acme\/mobile\/pull\/5421"
-      ],
-      "reasoningEffort" : "medium",
-      "repo" : "mobile",
-      "role" : "standalone",
-      "state" : "idle",
-      "status" : "idle",
-      "title" : "Write onboarding docs for API v2",
-      "updatedAt" : "2026-12-17T00:49:43Z"
+      "workstreamId" : "00000025-5a5f-4676-a4df-5f6764df813e"
     },
     {
       "artifactCount" : 0,
-      "branch" : "droid\/refactor-billing-webhooks",
-      "completedAt" : "2026-12-17T00:14:14Z",
+      "branch" : "droid\/write-onboarding-docs",
+      "completedAt" : "2026-12-17T01:10:49Z",
       "computerId" : "c-cloud-1",
       "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T23:44:14Z",
-      "credits" : 40941,
+      "createdAt" : "2026-12-17T00:40:49Z",
+      "credits" : 91863,
       "elicitations" : [
 
       ],
-      "id" : "00000013-f0ac-4d98-ae90-acd98e909bc9",
-      "messageCount" : 115,
-      "model" : "gpt-5.1-codex",
+      "id" : "00000010-4d97-4d2e-a284-97d2e2848da1",
+      "messageCount" : 106,
+      "model" : "claude-sonnet-4-5-20250929",
       "pullRequests" : [
 
       ],
@@ -968,159 +942,185 @@
       "role" : "standalone",
       "state" : "idle",
       "status" : "idle",
-      "title" : "Refactor billing webhooks into a queue",
-      "updatedAt" : "2026-12-17T00:14:14Z"
+      "title" : "Write onboarding docs for API v2",
+      "updatedAt" : "2026-12-17T01:10:49Z"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/triage-sentry:-nullpointer",
-      "completedAt" : "2026-12-16T23:24:35Z",
+      "completedAt" : "2026-12-16T23:39:17Z",
       "computerId" : "c-macbook",
       "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T22:54:35Z",
-      "credits" : 367423,
+      "createdAt" : "2026-12-16T23:09:17Z",
+      "credits" : 392353,
       "elicitations" : [
 
       ],
-      "id" : "00000016-2342-47a9-a39d-427a939deded",
-      "messageCount" : 99,
+      "id" : "00000016-aff8-46ab-a0e9-f86ab0e904ec",
+      "messageCount" : 47,
       "model" : "claude-opus-4-5-20251101",
       "pullRequests" : [
 
       ],
-      "reasoningEffort" : "low",
-      "repo" : "infra",
+      "reasoningEffort" : "medium",
+      "repo" : "droid-hud",
       "role" : "standalone",
       "state" : "idle",
       "status" : "idle",
       "title" : "Triage Sentry: NullPointer in SyncService",
-      "updatedAt" : "2026-12-16T23:24:35Z"
+      "updatedAt" : "2026-12-16T23:39:17Z"
     },
     {
-      "artifactCount" : 0,
+      "artifactCount" : 1,
       "branch" : "droid\/dark-mode-for",
-      "completedAt" : "2026-12-16T22:48:38Z",
+      "completedAt" : "2026-12-16T23:02:40Z",
       "computerId" : "c-cloud-1",
       "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T22:18:38Z",
-      "credits" : 40794,
+      "createdAt" : "2026-12-16T22:32:40Z",
+      "credits" : 118136,
       "elicitations" : [
 
       ],
-      "id" : "00000019-220b-4dcd-aef9-0bdcdef9ea96",
-      "messageCount" : 71,
-      "model" : "claude-opus-4-5-20251101",
+      "id" : "00000019-1831-421e-a4b5-3121e4b502c3",
+      "messageCount" : 83,
+      "model" : "claude-sonnet-4-5-20250929",
       "pullRequests" : [
-
+        "https:\/\/github.com\/acme\/web\/pull\/674"
       ],
-      "reasoningEffort" : "low",
+      "reasoningEffort" : "medium",
       "repo" : "web",
       "role" : "standalone",
       "state" : "idle",
       "status" : "idle",
       "title" : "Dark mode for settings page",
-      "updatedAt" : "2026-12-16T22:48:38Z"
+      "updatedAt" : "2026-12-16T23:02:40Z"
     },
     {
       "artifactCount" : 0,
       "branch" : "droid\/port-image-pipeline",
-      "completedAt" : "2026-12-16T21:58:04Z",
-      "computerId" : "c-macbook",
-      "computerName" : "dex-macbook-pro",
+      "completedAt" : "2026-12-16T22:13:06Z",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T21:28:04Z",
-      "credits" : 47454,
+      "createdAt" : "2026-12-16T21:43:06Z",
+      "credits" : 248671,
       "elicitations" : [
 
       ],
-      "id" : "0000001c-2db1-41dd-a90f-b11dd90f91c9",
-      "messageCount" : 8,
-      "model" : "claude-sonnet-4-5-20250929",
+      "id" : "0000001c-2437-4359-a662-37359662a8f1",
+      "messageCount" : 145,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
 
       ],
       "reasoningEffort" : "high",
-      "repo" : "infra",
+      "repo" : "web",
       "role" : "standalone",
       "state" : "idle",
       "status" : "idle",
       "title" : "Port image pipeline to Rust",
-      "updatedAt" : "2026-12-16T21:58:04Z"
+      "updatedAt" : "2026-12-16T22:13:06Z"
+    },
+    {
+      "artifactCount" : 1,
+      "branch" : "droid\/review-pr-#4821:",
+      "completedAt" : "2026-12-16T21:29:18Z",
+      "computerId" : "c-cloud-1",
+      "computerName" : "factory-cloud-1",
+      "computerOnline" : true,
+      "createdAt" : "2026-12-16T20:59:18Z",
+      "credits" : 311483,
+      "elicitations" : [
+
+      ],
+      "id" : "0000001f-4e5e-4faf-aca8-5efafca81638",
+      "messageCount" : 86,
+      "model" : "claude-sonnet-4-5-20250929",
+      "pullRequests" : [
+        "https:\/\/github.com\/acme\/web\/pull\/1654"
+      ],
+      "reasoningEffort" : "high",
+      "repo" : "web",
+      "role" : "standalone",
+      "state" : "idle",
+      "status" : "idle",
+      "title" : "Review PR #4821: rate limiter",
+      "updatedAt" : "2026-12-16T21:29:18Z"
     },
     {
       "artifactCount" : 1,
       "branch" : "droid\/reduce-docker-image",
-      "completedAt" : "2026-12-16T20:28:15Z",
-      "computerId" : "c-cloud-1",
-      "computerName" : "factory-cloud-1",
+      "completedAt" : "2026-12-16T20:45:04Z",
+      "computerId" : "c-macbook",
+      "computerName" : "dex-macbook-pro",
       "computerOnline" : true,
-      "createdAt" : "2026-12-16T19:58:15Z",
-      "credits" : 282200,
+      "createdAt" : "2026-12-16T20:15:04Z",
+      "credits" : 355784,
       "elicitations" : [
 
       ],
-      "id" : "00000022-b106-4da7-a75b-06da775bd8b6",
-      "messageCount" : 132,
-      "model" : "gpt-5.1-codex",
+      "id" : "00000022-458c-4961-aa84-8c961a845f83",
+      "messageCount" : 113,
+      "model" : "gemini-3-pro",
       "pullRequests" : [
-        "https:\/\/github.com\/acme\/mobile\/pull\/4148"
+        "https:\/\/github.com\/acme\/mobile\/pull\/5481"
       ],
-      "reasoningEffort" : "medium",
+      "reasoningEffort" : "high",
       "repo" : "mobile",
       "role" : "standalone",
       "state" : "idle",
       "status" : "idle",
       "title" : "Reduce Docker image size",
-      "updatedAt" : "2026-12-16T20:28:15Z"
+      "updatedAt" : "2026-12-16T20:45:04Z"
     }
   ],
   "workstreams" : [
     {
       "agentIds" : [
-        "00000028-c25c-437d-a26b-5c37d26bc43c",
-        "0000002e-1280-4f43-a929-80f43929879d",
-        "0000002b-c099-4be9-a8e6-99be98e65817",
-        "00000031-5c25-45bc-a719-255bc71993b0"
+        "00000028-f4c7-410d-ae61-c710de61ac3c",
+        "0000002e-4e31-4637-a5da-316375dae3ca",
+        "0000002b-16bf-4f88-aad0-bff88ad0ca99",
+        "00000031-adb6-4604-a2c3-b66042c38933"
       ],
-      "createdAt" : "2026-12-17T02:48:43Z",
-      "id" : "00000025-77e8-483c-af79-e883cf79b205",
+      "createdAt" : "2026-12-17T03:03:42Z",
+      "id" : "00000025-5a5f-4676-a4df-5f6764df813e",
       "needsActionCount" : 1,
       "preview" : "Kicked off 4 agents for payments v3 rollout.",
-      "previewAt" : "2026-12-17T04:18:43Z",
+      "previewAt" : "2026-12-17T04:33:42Z",
       "status" : "running",
       "title" : "Payments v3 rollout",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "agentIds" : [
-        "00000037-d189-45ed-aa09-895eda09343f",
-        "0000003a-b913-4c94-a436-13c94436478f",
-        "0000003d-cf9a-4ce1-ac26-9ace1c2694c7"
+        "00000037-bb80-4acf-a218-80acf2184635",
+        "0000003a-1dd8-4dc9-a849-d8dc984936bd",
+        "0000003d-5c4a-483c-a621-4a83c6219f6d"
       ],
-      "createdAt" : "2026-12-17T01:18:43Z",
-      "id" : "00000034-a531-4911-a079-3191107995b4",
+      "createdAt" : "2026-12-17T01:33:42Z",
+      "id" : "00000034-a0ee-4dbb-a5b2-eedbb5b2f3aa",
       "needsActionCount" : 0,
       "preview" : "Kicked off 3 agents for droid hud.",
-      "previewAt" : "2026-12-17T04:18:43Z",
+      "previewAt" : "2026-12-17T04:33:42Z",
       "status" : "running",
       "title" : "Droid HUD",
-      "updatedAt" : "2026-12-17T04:18:43Z"
+      "updatedAt" : "2026-12-17T04:33:42Z"
     },
     {
       "agentIds" : [
-        "00000043-f8e8-454d-a757-e854d757b8d0",
-        "00000046-5304-4a52-ad65-04a52d6597de"
+        "00000043-8b67-4b41-a406-67b41406f2f5",
+        "00000046-2d90-4510-a9cf-905109cf2921"
       ],
-      "createdAt" : "2026-12-16T23:48:43Z",
-      "id" : "00000040-5e6d-45fa-ab7e-6d5fab7e7d75",
+      "createdAt" : "2026-12-17T00:03:42Z",
+      "id" : "00000040-9f72-43f5-afa9-723f5fa9b4fc",
       "needsActionCount" : 0,
       "preview" : "Kicked off 2 agents for q1 reliability push.",
-      "previewAt" : "2026-12-17T04:18:13Z",
+      "previewAt" : "2026-12-17T04:33:12Z",
       "status" : "idle",
       "title" : "Q1 reliability push",
-      "updatedAt" : "2026-12-17T04:18:13Z"
+      "updatedAt" : "2026-12-17T04:33:12Z"
     }
   ]
 }

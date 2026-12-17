@@ -162,7 +162,7 @@ public final class DemoWorld: @unchecked Sendable {
                                         "impactLevel": .string(cmd.contains("rm") || cmd.contains("apply") ? "high" : "medium")]),
         ], options: [
             PermissionOption(label: "Allow once", value: "proceed_once"),
-            PermissionOption(label: "Always allow this command", value: "proceed_always"),
+            PermissionOption(label: "Allow, auto-run low risk", value: "proceed_auto_run_low"),
             PermissionOption(label: "Deny", value: "cancel"),
         ], associatedSessionIds: nil)
         elicitations[id] = [.permission(req)]
@@ -225,6 +225,27 @@ public final class DemoWorld: @unchecked Sendable {
     }
 
     // MARK: Request handling
+
+    /// Mirrors the documented rules for answering an elicitation, so demo mode fails where the
+    /// real API would.
+    static func validate(answerBody body: Data?, for elicitation: Elicitation) -> String? {
+        guard let body, let obj = try? JSONDecoder().decode([String: JSONValue].self, from: body) else { return "body must be JSON" }
+        switch elicitation {
+        case .permission(let p):
+            guard let value = obj["selectedOption"]?.stringValue else { return "selectedOption is required" }
+            guard p.options.contains(where: { $0.value == value }), PermissionOption(label: "", value: value).isAcceptedByAPI else {
+                return "selectedOption must be one of the listed options"
+            }
+        case .askUser(let a):
+            if obj["cancelled"] == .bool(true) { return nil }
+            guard case .array(let answers)? = obj["answers"] else { return "answers or cancelled is required" }
+            let indexes = answers.compactMap { item -> Int? in if case .number(let n)? = item["index"] { return Int(n) } else { return nil } }.sorted()
+            guard indexes == a.questions.map(\.index).sorted() else { return "exactly one answer per question is required" }
+        case .unknown:
+            return "unsupported elicitation"
+        }
+        return nil
+    }
 
     func handle(method: String, path: String, query: [String: String], body: Data?) -> (Int, Data) {
         lock.lock(); defer { lock.unlock() }
@@ -297,7 +318,10 @@ public final class DemoWorld: @unchecked Sendable {
             case ("GET", "elicitations"):
                 return ok(ElicitationList(elicitations: elicitations[id] ?? []))
             case ("POST", "elicitations"):
-                guard tail.count == 4, let pending = elicitations[id], pending.contains(where: { $0.requestId == tail[3] }) else { return notFound() }
+                guard tail.count == 4, let pending = elicitations[id], let target = pending.first(where: { $0.requestId == tail[3] }) else { return notFound() }
+                if let problem = Self.validate(answerBody: body, for: target) {
+                    return (400, Data(#"{"message":"\#(problem)"}"#.utf8))
+                }
                 elicitations[id] = nil
                 s.attention = nil; s.status = .running; s.updatedAt = now
                 sessions[id] = s

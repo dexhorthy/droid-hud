@@ -156,6 +156,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         handle(link)
     }
 
+    /// Any web page can open a droidhud:// link, so a link never sends a message on its own.
+    private func confirmLinkReply(to id: String, text: String) {
+        let alert = NSAlert()
+        alert.messageText = "Send this message?"
+        let title = store.snapshot.session(id)?.title ?? id
+        alert.informativeText = "A link asked Droid HUD to send this to “\(title)”:\n\n\(HUDFormat.truncate(text, 600))"
+        alert.addButton(withTitle: "Send")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task { _ = await store.reply(to: id, text: text) }
+    }
+
     func handle(_ link: DeepLink) {
         switch link {
         case .toggle: toggleHUD()
@@ -167,7 +180,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         case .session(let id): focusSession(id)
         case .open(let id): store.openInFactory(id)
         case .reply(let id, let text):
-            if let text, !text.isEmpty { Task { _ = await store.reply(to: id, text: text) } } else { focusSession(id) }
+            focusSession(id)
+            if let text, !text.isEmpty { confirmLinkReply(to: id, text: text) }
         case .search(let q):
             showDashboard()
             NotificationCenter.default.post(name: .dashboardSearch, object: q)

@@ -16,7 +16,7 @@ More: [dashboard](design/mockups/dashboard.png), [all six themes](design/mockups
 
 - **Menu bar item** with a live count of droids that need you, a pulsing icon, and a popover with every droid, workstream and recent event.
 - **Floating HUD panel** that stays on top across Spaces, with themes (Midnight Glass, Phosphor, Amber, Synthwave, Factory Orange, Paper), opacity, click-through and corner snapping.
-- **Act in place**: allow or deny permission prompts, answer ask-user questions, send a reply, interrupt a droid.
+- **Act in place**: allow or deny permission prompts, answer ask-user questions, send a reply, interrupt a droid. These use Factory's documented session endpoints. Factory enables replies and interrupts for selected orgs only, and some prompt options can only be chosen in Factory. When the API says no, the HUD tells you and opens the session in Factory.
 - **Notifications** with actions (Allow once, Reply, Open, Mute), quiet hours, per-event choices, sounds and optional speech.
 - **Dashboard window** with fleet stats, activity charts, a session browser, automations and their runs, computers and their metrics, and message search.
 - **Command palette** (⌥⌘K) and global hotkeys.

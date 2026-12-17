@@ -61,6 +61,12 @@ public enum Sparkline {
     }
 
     /// Values scaled to 0...1 for drawing.
+    /// A fixed-width progress bar such as "██████░░░░".
+    public static func bar(_ fraction: Double, width: Int) -> String {
+        let filled = Int((min(max(fraction, 0), 1) * Double(width)).rounded())
+        return String(repeating: "█", count: filled) + String(repeating: "░", count: width - filled)
+    }
+
     public static func normalized(_ values: [Double]) -> [Double] {
         guard let hi = values.max(), hi > 0 else { return values.map { _ in 0 } }
         return values.map { $0 / hi }

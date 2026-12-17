@@ -164,7 +164,9 @@ func renderStatus(_ snap: HUDSnapshot, _ st: Style, query: SessionQuery, now: Da
         let members = rest.filter { $0.id == ws.id || $0.workstreamId == ws.id }
         guard !members.isEmpty else { continue }
         let badge = ws.needsInput ? st.yellow(" ◆ \(ws.needsActionCount) waiting") : ""
-        out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + "\n"
+        let progress = snap.progress(of: ws)
+        let bar = progress.total > 0 ? "  " + st.green(Sparkline.bar(progress.fraction, width: 10)) + st.dim(" " + progress.label) : ""
+        out += st.bold(st.cyan("▣ \(ws.title)")) + st.dim("  workstream · \(ws.status.rawValue) · \(HUDFormat.relative(ws.updatedAt, now: now))") + badge + bar + "\n"
         for s in members.sorted(by: SessionSort.attention.areInIncreasingOrder) {
             out += "  " + row(s, st, width: width - 2, now: now) + "\n"
             shownInWs.insert(s.id)
@@ -201,6 +203,18 @@ func makeClient(_ o: Options) -> FactoryClient {
         exit(2)
     }
     return FactoryClient(credentials: resolved.credentials)
+}
+
+/// Runs a write and, if Factory refuses it, explains why and where to do it instead.
+func write<T>(_ action: WriteAction, _ id: String, _ body: () async throws -> T) async throws -> T {
+    do { return try await body() } catch let error as APIError {
+        let failure = WriteFailure(error)
+        var text = "error: " + failure.message(for: action).replacingOccurrences(of: " Opening it in Factory instead.", with: "")
+            .replacingOccurrences(of: " Opening it in Factory.", with: "")
+        if failure.shouldOpenInFactory, let url = FactoryLinks.session(id) { text += "\nOpen it in Factory: \(url.absoluteString)" }
+        FileHandle.standardError.write(Data((text + "\n").utf8))
+        exit(1)
+    }
 }
 
 func fail(_ error: Error) -> Never {
@@ -347,14 +361,13 @@ func runMain() async {
             let text = args.dropFirst().joined(separator: " ")
             guard !text.isEmpty else { print("usage: droidhud \(cmd) <id> <text>"); exit(2) }
             if cmd == "answer", case .askUser(let a)? = try await client.elicitations(of: id).first(where: { $0.kind == .askUser }) {
-                let items = a.questions.map { q -> ElicitationAnswerItem in
-                    let chosen = Int(text).flatMap { q.options[safe: $0 - 1] } ?? text
-                    return ElicitationAnswerItem(index: q.index, question: q.question, answer: chosen)
+                guard let items = a.answers(fromLine: text) else {
+                    print("This prompt has \(a.questions.count) questions; separate the answers with |, e.g. \"1 | staging\""); exit(2)
                 }
-                try await client.answer(session: id, requestId: a.requestId, with: .answers(items))
+                try await write(.answerPrompt, id) { try await client.answer(session: id, requestId: a.requestId, with: .answers(items)) }
                 print(st.green("✓ Answered."))
             } else {
-                let res = try await client.sendMessage(to: id, text: text)
+                let res = try await write(.sendMessage, id) { try await client.sendMessage(to: id, text: text) }
                 print(st.green("✓ Sent.") + st.dim(" droid is \(res.status.rawValue)"))
             }
 
@@ -363,22 +376,22 @@ func runMain() async {
             let pending = try await client.elicitations(of: id)
             guard let e = pending.first else { print(st.dim("Nothing pending for that session.")); return }
             if cmd == "deny" {
-                if case .askUser = e { try await client.answer(session: id, requestId: e.requestId, with: .cancel) }
-                else { try await client.answer(session: id, requestId: e.requestId, with: .option("cancel")) }
+                let answer: ElicitationAnswer = { if case .askUser = e { return .cancel } else { return .option("cancel") } }()
+                try await write(.answerPrompt, id) { try await client.answer(session: id, requestId: e.requestId, with: answer) }
                 print(st.yellow("✗ Denied."))
             } else {
                 guard case .permission(let p) = e else { print("That droid asked a question; use `droidhud answer`."); exit(2) }
                 let value = args[safe: 1] ?? "proceed_once"
-                guard p.options.contains(where: { $0.value == value }) else {
-                    print("Option must be one of: " + p.options.map(\.value).joined(separator: ", ")); exit(2)
+                guard p.answerableOptions.contains(where: { $0.value == value }) else {
+                    print("Option must be one of: " + p.answerableOptions.map(\.value).joined(separator: ", ")); exit(2)
                 }
-                try await client.answer(session: id, requestId: p.requestId, with: .option(value))
+                try await write(.answerPrompt, id) { try await client.answer(session: id, requestId: p.requestId, with: .option(value)) }
                 print(st.green("✓ Approved: ") + (p.toolUses.first?.summary ?? ""))
             }
 
         case "interrupt":
             let id = await resolveId(args.first, in: client, loader: loader)
-            let res = try await client.interrupt(id)
+            let res = try await write(.interrupt, id) { try await client.interrupt(id) }
             print(st.yellow("■ Interrupted.") + st.dim(" droid is \(res.status.rawValue)"))
 
         case "automations":

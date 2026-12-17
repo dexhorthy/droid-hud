@@ -53,7 +53,7 @@ struct ElicitationView: View {
             }
         }
         HStack(spacing: 6) {
-            ForEach(p.options, id: \.value) { option in
+            ForEach(p.answerableOptions, id: \.value) { option in
                 Button(option.label) {
                     if option.isBroadGrant && store.settings.confirmBroadGrants { pendingBroad = option } else { send(option) }
                 }
@@ -61,6 +61,12 @@ struct ElicitationView: View {
                 .tint(option.isCancel ? colors.danger : (option.isBroadGrant ? colors.secondary : colors.state(.running)))
                 .controlSize(.small)
                 .help(option.value)
+            }
+            if p.hasOptionsOnlyInFactory {
+                Button("More in Factory…") { store.openInFactory(session.id) }
+                    .buttonStyle(.link)
+                    .controlSize(.small)
+                    .help("Some choices for this prompt can only be made in Factory")
             }
         }
         .lineLimit(1)

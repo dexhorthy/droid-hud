@@ -235,28 +235,43 @@ final class HUDStore: ObservableObject {
     // MARK: Actions
 
     func reply(to id: String, text: String) async -> Bool {
-        await perform("Message sent") { try await $0.sendMessage(to: id, text: text) }
+        await perform(.sendMessage, session: id, "Message sent") { try await $0.sendMessage(to: id, text: text) }
     }
 
     func approve(_ id: String, request: PermissionRequest, option: PermissionOption, comment: String? = nil) async -> Bool {
-        await perform(option.isCancel ? "Denied" : "Approved: \(option.label)") {
-            try await $0.answer(session: id, requestId: request.requestId, with: .option(option.value, comment: comment))
+        guard option.isAcceptedByAPI else {
+            showToast("“\(option.label)” can only be chosen in Factory. Opening it there.")
+            openInFactory(id)
+            return false
         }
+        let note = comment?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The API drops a comment sent with "cancel"; feedback on a denial goes as a message.
+        let sendNoteSeparately = option.isCancel && !(note ?? "").isEmpty
+        let ok = await perform(.answerPrompt, session: id, option.isCancel ? "Denied" : "Approved: \(option.label)") {
+            try await $0.answer(session: id, requestId: request.requestId,
+                                with: .option(option.value, comment: sendNoteSeparately ? nil : note))
+        }
+        if ok && sendNoteSeparately, let note { _ = await reply(to: id, text: note) }
+        return ok
     }
 
     func answer(_ id: String, request: AskUserRequest, answers: [Int: String]) async -> Bool {
         let items = request.questions.map { q in
             ElicitationAnswerItem(index: q.index, question: q.question, answer: answers[q.index] ?? "")
         }
-        return await perform("Answer sent") { try await $0.answer(session: id, requestId: request.requestId, with: .answers(items)) }
+        return await perform(.answerPrompt, session: id, "Answer sent") {
+            try await $0.answer(session: id, requestId: request.requestId, with: .answers(items))
+        }
     }
 
     func dismiss(_ id: String, request: AskUserRequest) async -> Bool {
-        await perform("Question dismissed") { try await $0.answer(session: id, requestId: request.requestId, with: .cancel) }
+        await perform(.answerPrompt, session: id, "Question dismissed") {
+            try await $0.answer(session: id, requestId: request.requestId, with: .cancel)
+        }
     }
 
     func interrupt(_ id: String) async -> Bool {
-        await perform("Interrupted") { try await $0.interrupt(id) }
+        await perform(.interrupt, session: id, "Interrupted") { try await $0.interrupt(id) }
     }
 
     func messages(for id: String, limit: Int = 30) async -> [SessionMessage] {
@@ -281,7 +296,10 @@ final class HUDStore: ObservableObject {
         return (try? await client.automationRuns(id, limit: 25)) ?? []
     }
 
-    private func perform<T>(_ success: String, _ action: @escaping (FactoryClient) async throws -> T) async -> Bool {
+    /// Runs one write. On failure it says what happened and, when Factory is the place to
+    /// finish the job, opens the session there rather than leaving a dead button.
+    private func perform<T>(_ kind: WriteAction, session id: String, _ success: String,
+                            _ action: @escaping (FactoryClient) async throws -> T) async -> Bool {
         guard let client else { showToast("Not connected", error: true); return false }
         do {
             _ = try await action(client)
@@ -289,7 +307,10 @@ final class HUDStore: ObservableObject {
             refresh()
             return true
         } catch {
-            showToast((error as? APIError)?.description ?? error.localizedDescription, error: true)
+            let failure = WriteFailure((error as? APIError) ?? .transport(error.localizedDescription))
+            showToast(failure.message(for: kind), error: true)
+            if failure.shouldOpenInFactory { openInFactory(id) }
+            refresh()
             return false
         }
     }

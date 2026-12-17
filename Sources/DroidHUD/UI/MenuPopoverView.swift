@@ -68,6 +68,32 @@ struct MenuPopoverView: View {
 }
 
 /// Workstreams with their orchestrator and agents.
+struct WorkstreamProgressBar: View {
+    var progress: WorkstreamProgress
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        GeometryReader { geo in
+            HStack(spacing: 1) {
+                segment(progress.finished, colors.state(.idle), geo.size.width)
+                segment(progress.working, colors.state(.running), geo.size.width)
+                segment(progress.waiting, colors.state(.needsInput), geo.size.width)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(height: 4)
+        .background(colors.secondary.opacity(0.15), in: Capsule())
+        .clipShape(Capsule())
+        .help(progress.label)
+    }
+
+    private func segment(_ count: Int, _ color: Color, _ width: CGFloat) -> some View {
+        let share = progress.total == 0 ? 0 : CGFloat(count) / CGFloat(progress.total)
+        return Rectangle().fill(color).frame(width: width * share)
+    }
+}
+
 struct WorkstreamsList: View {
     @EnvironmentObject var store: HUDStore
     var compact = false
@@ -95,7 +121,7 @@ struct WorkstreamsList: View {
                                     Chip(text: "\(max(ws.needsActionCount, 1)) waiting", systemImage: "hand.raised.fill", tint: colors.state(.needsInput))
                                 }
                                 Spacer()
-                                Text("\(ws.agentIds.count) agents").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                                Text(store.snapshot.progress(of: ws).label).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
                                 RelativeText(date: ws.updatedAt).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
                             }
                         }
@@ -104,6 +130,7 @@ struct WorkstreamsList: View {
                             Button("Open in Factory") { store.openInFactory(ws.id) }
                             Button("Filter to this workstream") { store.filterText = "ws:\(ws.id.prefix(8))" }
                         }
+                        WorkstreamProgressBar(progress: store.snapshot.progress(of: ws)).padding(.leading, 22)
                         if let preview = ws.preview, !collapsed.contains(ws.id) {
                             Text(preview).font(colors.font(.caption)).foregroundStyle(colors.secondary).lineLimit(compact ? 2 : 4)
                                 .padding(.leading, 22)

@@ -116,6 +116,27 @@ public struct DroidWorkstream: Codable, Hashable, Sendable, Identifiable {
     public var needsInput: Bool { attention != nil || needsActionCount > 0 }
 }
 
+/// How far a workstream's agents have got.
+public struct WorkstreamProgress: Hashable, Sendable {
+    public var total: Int
+    public var finished: Int
+    public var working: Int
+    public var waiting: Int
+
+    public init(total: Int = 0, finished: Int = 0, working: Int = 0, waiting: Int = 0) {
+        self.total = total; self.finished = finished; self.working = working; self.waiting = waiting
+    }
+
+    public var fraction: Double { total == 0 ? 0 : Double(finished) / Double(total) }
+    /// "3/5 done · 1 working · 1 waiting"
+    public var label: String {
+        var parts = ["\(finished)/\(total) done"]
+        if working > 0 { parts.append("\(working) working") }
+        if waiting > 0 { parts.append("\(waiting) waiting") }
+        return parts.joined(separator: " · ")
+    }
+}
+
 public struct AutomationInfo: Codable, Hashable, Sendable, Identifiable {
     public var automation: Automation
     public var recentRuns: [AutomationRun]
@@ -152,6 +173,14 @@ public struct HUDSnapshot: Codable, Hashable, Sendable {
 
     public func session(_ id: String) -> DroidSession? { sessions.first { $0.id == id } }
     public func agents(of ws: DroidWorkstream) -> [DroidSession] { ws.agentIds.compactMap { session($0) } }
+
+    public func progress(of ws: DroidWorkstream) -> WorkstreamProgress {
+        let agents = self.agents(of: ws).filter { $0.state != .archived }
+        return WorkstreamProgress(total: agents.count,
+                                  finished: agents.filter { $0.state == .idle }.count,
+                                  working: agents.filter { $0.state == .running || $0.state == .queued }.count,
+                                  waiting: agents.filter(\.needsInput).count)
+    }
 
     public var needsInput: [DroidSession] { sessions.filter(\.needsInput) }
     public var running: [DroidSession] { sessions.filter { $0.state == .running } }
