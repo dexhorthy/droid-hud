@@ -29,6 +29,7 @@ enum ModeRegistry {
         StarMapMode.descriptor,
         StripMode.descriptor,
         SubwayMode.descriptor,
+        SwimlanesMode.descriptor,
         TargetingMode.descriptor,
         TickerMode.descriptor,
         TimingTowerMode.descriptor,
