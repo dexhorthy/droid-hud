@@ -1,0 +1,33 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflows-and-scripts:
+    name: actionlint, shellcheck, Homebrew templates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
+      - name: shellcheck
+        run: shellcheck scripts/*.sh .githooks/pre-commit
+      - name: Ruby syntax of the Homebrew templates
+        run: for f in packaging/homebrew/*.template; do ruby -c "$f"; done
+      - name: Release tooling dry run
+        run: |
+          scripts/release.sh 9.9.9 --dry-run
+          scripts/build-site.sh "$RUNNER_TEMP/site"
+          test -f "$RUNNER_TEMP/site/index.html"

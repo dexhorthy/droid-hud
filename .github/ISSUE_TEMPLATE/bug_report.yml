@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Droid HUD or droidhud doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Never paste your Factory API key**, and scrub session titles or messages you'd rather keep private.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - macOS app (menu bar, HUD, dashboard)
+        - Notifications
+        - droidhud CLI
+        - Install, update or Homebrew
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: When a droid asks a question, the HUD shows…
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Does it happen in Demo mode (`droidhud --demo` or Settings → General → Demo mode)?
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Droid HUD version
+      description: Settings → General → Updates, or `droidhud version`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip
+      placeholder: macOS 15.2, Apple M3
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `droidhud doctor`
+      description: It masks your key. Check it before pasting.
+      render: text

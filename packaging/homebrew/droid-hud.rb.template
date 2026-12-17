@@ -1,0 +1,39 @@
+# Homebrew cask for the Droid HUD macOS app.
+# scripts/render-homebrew.sh fills in the version and checksum; the release workflow attaches the
+# rendered file to each GitHub release. Publish it in a tap as Casks/droid-hud.rb.
+cask "droid-hud" do
+  version "__VERSION__"
+  sha256 "__DMG_SHA256__"
+
+  url "https://github.com/dexhorthy/droid-hud/releases/download/v#{version}/DroidHUD-#{version}.dmg"
+  name "Droid HUD"
+  desc "Heads-up display for Factory droids: status, prompts, pull requests and credits"
+  homepage "https://github.com/dexhorthy/droid-hud"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: ">= :sonoma"
+
+  app "Droid HUD.app"
+
+  uninstall quit: "com.dexhorthy.droidhud"
+
+  # Your API key lives in the Keychain; zap leaves it there. Remove it in Keychain Access
+  # (search "com.dexhorthy.droidhud.api-key") if you want it gone too.
+  zap trash: [
+    "~/.config/droid-hud",
+    "~/Library/Preferences/com.dexhorthy.droidhud.plist",
+    "~/Library/Saved Application State/com.dexhorthy.droidhud.savedState",
+  ]
+
+  caveats <<~EOS
+    Add your Factory API key in Droid HUD → Settings → API Keys (stored in your Keychain),
+    or export FACTORY_API_KEY. Try it without a key: Settings → General → Demo mode.
+
+    If this build isn't notarized, macOS blocks the first launch. Open
+    System Settings → Privacy & Security and click "Open Anyway".
+  EOS
+end

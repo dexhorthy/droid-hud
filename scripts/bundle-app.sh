@@ -54,6 +54,9 @@ fi
 # Geist (SIL OFL 1.1), registered for the app through ATSApplicationFontsPath in Info.plist.
 cp -R Sources/DroidHUD/Resources/Fonts "$APP/Contents/Resources/Fonts"
 
+# Notarization requires a secure timestamp; ad-hoc signatures can't have one.
+ts=(); [[ "$SIGN_IDENTITY" != "-" ]] && ts=(--timestamp)
+
 ENT_DIR=$(mktemp -d)
 trap 'rm -rf "$ENT_DIR"' EXIT
 
@@ -72,9 +75,9 @@ fi
 echo "▸ Signing ($([[ "$SIGN_IDENTITY" == "-" ]] && echo "ad hoc" || echo "$SIGN_IDENTITY"))"
 # Sign inside-out without --deep: --deep would re-sign the extension and drop its entitlements.
 if [[ "$WIDGETS" == "1" ]]; then
-  codesign --force --options runtime --entitlements "$ENT_DIR/widgets.entitlements" --sign "$SIGN_IDENTITY" "$APPEX"
+  codesign --force --options runtime ${ts[@]+"${ts[@]}"} --entitlements "$ENT_DIR/widgets.entitlements" --sign "$SIGN_IDENTITY" "$APPEX"
 fi
-app_sign=(codesign --force --options runtime --sign "$SIGN_IDENTITY")
+app_sign=(codesign --force --options runtime ${ts[@]+"${ts[@]}"} --sign "$SIGN_IDENTITY")
 # The app isn't sandboxed and can write to the group container without the entitlement. Claim
 # it only with a real team, where macOS can verify it; an ad-hoc claim may stop the app launching.
 if [[ -n "$TEAM_ID" ]]; then

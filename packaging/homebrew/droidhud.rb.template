@@ -1,0 +1,44 @@
+# Homebrew formula for the droidhud CLI (prebuilt binaries from GitHub releases).
+# scripts/render-homebrew.sh fills in the version and checksums; the release workflow attaches the
+# rendered file to each GitHub release. Publish it in a tap as Formula/droidhud.rb.
+class Droidhud < Formula
+  desc "Terminal heads-up display for Factory droids"
+  homepage "https://github.com/dexhorthy/droid-hud"
+  version "__VERSION__"
+  license "MIT"
+
+  livecheck do
+    url :stable
+    strategy :github_latest
+  end
+
+  on_macos do
+    url "https://github.com/dexhorthy/droid-hud/releases/download/v#{version}/droidhud-#{version}-macos-universal.tar.gz"
+    sha256 "__MACOS_SHA256__"
+  end
+
+  on_linux do
+    on_intel do
+      url "https://github.com/dexhorthy/droid-hud/releases/download/v#{version}/droidhud-#{version}-linux-x86_64.tar.gz"
+      sha256 "__LINUX_X86_64_SHA256__"
+    end
+    # Foundation's networking on Linux loads the system libcurl.
+    depends_on "curl"
+  end
+
+  def install
+    bin.install "droidhud"
+  end
+
+  def caveats
+    <<~EOS
+      droidhud reads your Factory API key from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
+      Try it without a key: droidhud --demo
+    EOS
+  end
+
+  test do
+    assert_equal "droidhud #{version}", shell_output("#{bin}/droidhud version").strip
+    assert_match "DROID HUD", shell_output("#{bin}/droidhud --demo --no-color status")
+  end
+end

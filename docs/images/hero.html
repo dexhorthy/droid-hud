@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Source of docs/images/hero.png. Render with scripts/render-hero.sh. Factory Dark palette. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Geist"; src: url("../../Sources/DroidHUD/Resources/Fonts/Geist-Regular.ttf"); font-weight: 400; }
+  @font-face { font-family: "Geist"; src: url("../../Sources/DroidHUD/Resources/Fonts/Geist-Medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "Geist"; src: url("../../Sources/DroidHUD/Resources/Fonts/Geist-SemiBold.ttf"); font-weight: 600; }
+  @font-face { font-family: "Geist"; src: url("../../Sources/DroidHUD/Resources/Fonts/Geist-Light.ttf"); font-weight: 300; }
+  @font-face { font-family: "Geist Mono"; src: url("../../Sources/DroidHUD/Resources/Fonts/GeistMono-Regular.ttf"); font-weight: 400; }
+  @font-face { font-family: "Geist Mono"; src: url("../../Sources/DroidHUD/Resources/Fonts/GeistMono-Medium.ttf"); font-weight: 500; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; }
+  body { background: #020202; color: #F4F1EF; font-family: "Geist", sans-serif; position: relative; }
+  .grid { position: absolute; inset: 0;
+    background-image: linear-gradient(#141312 1px, transparent 1px), linear-gradient(90deg, #141312 1px, transparent 1px);
+    background-size: 80px 80px; background-position: -1px -1px; }
+  .rule { position: absolute; left: 0; right: 0; height: 1px; background: #2E2C2B; }
+  .mono { font-family: "Geist Mono", monospace; text-transform: uppercase; letter-spacing: .08em; }
+  .label { position: absolute; left: 96px; top: 116px; font-size: 15px; color: #8A8380; display: flex; gap: 14px; align-items: center; }
+  .label .sq { width: 9px; height: 9px; background: #EF6F2E; }
+  h1 { position: absolute; left: 92px; top: 170px; font-weight: 400; font-size: 116px; line-height: .98; letter-spacing: -.045em; }
+  h1 .dim { color: #8A8380; }
+  .sub { position: absolute; left: 96px; top: 430px; width: 600px; font-size: 23px; line-height: 1.45; color: #B9B2AE; font-weight: 300; }
+  .stats { position: absolute; left: 96px; top: 580px; display: flex; border: 1px solid #2E2C2B; background: #020202; }
+  .stat { padding: 18px 26px 16px; border-right: 1px solid #2E2C2B; min-width: 132px; }
+  .stat:last-child { border-right: 0; }
+  .stat b { display: block; font-weight: 400; font-size: 54px; line-height: 1; letter-spacing: -.03em; }
+  .stat span { display: block; margin-top: 10px; font-size: 12px; color: #8A8380; }
+  .needs b { color: #EF6F2E; } .run b { color: #3FB97A; } .queue b { color: #A49D9A; } .idle b { color: #57524F; }
+  .bar { position: absolute; left: 96px; top: 712px; width: 563px; height: 4px; display: flex; gap: 2px; }
+  .bar i { display: block; height: 100%; }
+  .cmd { position: absolute; left: 96px; top: 760px; font-size: 17px; color: #8A8380; }
+  .cmd b { color: #F4F1EF; font-weight: 400; }
+  .crop { position: absolute; background-repeat: no-repeat; border: 1px solid #2E2C2B; }
+  /* hud-panel.png (1960x2480): panel at x 1090..1890, y 104..2405, shown at k = .46 */
+  .hud { left: 1118px; top: 64px; width: 368px; height: 772px; border: 0;
+    background-image: url("../../design/mockups/hud-panel.png");
+    background-size: 901.6px 1140.8px; background-position: -501.4px -47.8px; }
+  /* notification.png (1800x760): banner at x 1025..1767, y 144..334, shown at k = .54 */
+  .note { left: 730px; top: 612px; width: 401px; height: 103px; border-radius: 10px; border: 0;
+    background-image: url("../../design/mockups/notification.png");
+    background-size: 972px 410.4px; background-position: -553.5px -77.8px; outline: 1px solid #2E2C2B; }
+  .foot { position: absolute; left: 96px; bottom: 26px; font-size: 12px; color: #57524F; }
+  .corner { position: absolute; width: 14px; height: 14px; border-color: #EF6F2E; border-style: solid; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="rule" style="top: 64px"></div>
+  <div class="rule" style="top: 836px"></div>
+  <div class="label mono"><span class="sq"></span>Droid HUD · a heads-up display for Factory droids</div>
+  <h1>Every droid.<br><span class="dim">One glance.</span></h1>
+  <p class="sub">A native macOS menu bar app and floating HUD. See which droids are running, which are done and which need you, and answer without leaving your editor.</p>
+  <div class="stats mono">
+    <div class="stat needs"><b>3</b><span>Need you</span></div>
+    <div class="stat run"><b>8</b><span>Running</span></div>
+    <div class="stat queue"><b>0</b><span>Queued</span></div>
+    <div class="stat idle"><b>13</b><span>Idle</span></div>
+  </div>
+  <div class="bar"><i style="width:13%;background:#EF6F2E"></i><i style="width:33%;background:#3FB97A"></i><i style="width:54%;background:#2E2C2B"></i></div>
+  <div class="cmd mono"><b>⌥⌘D</b> toggle HUD &nbsp;·&nbsp; <b>⌥⌘J</b> next droid that needs you &nbsp;·&nbsp; <b>$ droidhud watch</b></div>
+  <div class="crop hud"></div>
+  <div class="crop note"></div>
+  <div class="foot mono">Mockups rendered from demo data, not app screenshots</div>
+</body>
+</html>

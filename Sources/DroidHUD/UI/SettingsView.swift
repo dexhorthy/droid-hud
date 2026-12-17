@@ -60,6 +60,7 @@ private struct GeneralSettings: View {
                     ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
                 }
             }
+            UpdateSettingsSection()
         }
         .formStyle(.grouped)
     }
