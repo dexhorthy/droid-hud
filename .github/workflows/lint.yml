@@ -17,7 +17,7 @@ jobs:
     name: actionlint, shellcheck, Homebrew templates
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: actionlint
         # Downloaded outside the checkout: an untracked binary would make the release dry run
         # below refuse to run on a dirty tree.

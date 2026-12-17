@@ -27,7 +27,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         name: Work out the version
         env:
@@ -55,7 +55,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Select Xcode
@@ -114,7 +114,7 @@ jobs:
           tar -xzf "dist/droidhud-${VERSION}-macos-universal.tar.gz" -C "$RUNNER_TEMP" droidhud
           test "$("$RUNNER_TEMP/droidhud" version)" = "droidhud ${VERSION}"
           "$RUNNER_TEMP/droidhud" --demo --no-color status > /dev/null
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           if-no-files-found: error
@@ -131,7 +131,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Stamp version
         run: scripts/set-version.sh "$VERSION"
       - name: Package the CLI
@@ -149,7 +149,7 @@ jobs:
             fi
             bash Tests/tools/cli_smoke.sh /tmp/cli/droidhud
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           if-no-files-found: error
@@ -168,8 +168,8 @@ jobs:
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
