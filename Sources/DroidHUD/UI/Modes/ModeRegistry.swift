@@ -1,6 +1,7 @@
 // One line per mode, alphabetical by name.
 enum ModeRegistry {
     static let all: [ModeDescriptor] = [
+        AirTrafficMode.descriptor,
         CardsMode.descriptor,
         DeparturesMode.descriptor,
         DotsMode.descriptor,
