@@ -9,6 +9,7 @@ enum TerminalMode {
 }
 
 struct TerminalModeView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     /// When the view appeared; the log's clock runs from `ctx.now` by the time elapsed since.
     @State private var appeared = Date()
@@ -37,7 +38,7 @@ struct TerminalModeView: View {
         if isStrip {
             HStack(spacing: DS.space(3)) {
                 header(now: now).fixedSize()
-                Rectangle().fill(DS.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
+                Rectangle().fill(palette.line).frame(width: DS.hairline).padding(.vertical, DS.space(2))
                 log(now: now)
             }
             .padding(.horizontal, DS.space(3))
@@ -47,8 +48,8 @@ struct TerminalModeView: View {
                 HStack(spacing: DS.space(2)) { header(now: now) }
                     .padding(.horizontal, DS.space(3))
                     .frame(height: 28)
-                    .background(DS.surface)
-                Rectangle().fill(DS.line).frame(height: DS.hairline)
+                    .background(palette.surface)
+                Rectangle().fill(palette.line).frame(height: DS.hairline)
                 log(now: now)
                     .padding(.horizontal, DS.space(3))
                     .padding(.vertical, DS.space(2))
@@ -64,27 +65,27 @@ struct TerminalModeView: View {
         let errors = ctx.droids.filter { $0.status == .error }.count
         if isStrip {
             VStack(alignment: .leading, spacing: 2) {
-                Text("$ tail -f droids.log").font(DS.mono(10)).foregroundStyle(DS.textDim).lineLimit(1)
+                Text("$ tail -f droids.log").font(palette.mono(10)).foregroundStyle(palette.text2).lineLimit(1)
                 counts(waiting: waiting, working: working, errors: errors)
             }
         } else {
-            Text(isNarrow ? "$ tail -f" : "$ tail -f droids.log").font(DS.mono(10)).foregroundStyle(DS.textDim).lineLimit(1)
+            Text(isNarrow ? "$ tail -f" : "$ tail -f droids.log").font(palette.mono(10)).foregroundStyle(palette.text2).lineLimit(1)
             Spacer(minLength: DS.space(1))
             counts(waiting: waiting, working: working, errors: errors)
             if ctx.sizeClass == .large {
-                Text(Self.clock.string(from: now)).font(DS.mono(10)).monospacedDigit().foregroundStyle(DS.textFaint)
+                Text(Self.clock.string(from: now)).font(palette.mono(10)).monospacedDigit().foregroundStyle(palette.faint)
             }
         }
     }
 
     private func counts(waiting: Int, working: Int, errors: Int) -> some View {
         HStack(spacing: DS.space(2)) {
-            if !isNarrow || waiting == 0 { Text("\(ctx.droids.count) droids").foregroundStyle(DS.textDim) }
-            if waiting > 0 { Text("\(waiting) need you").foregroundStyle(DS.accent) }
-            if !isNarrow { Text("\(working) working").foregroundStyle(DS.textDim) }
-            if errors > 0 && !isNarrow { Text("\(errors) err").foregroundStyle(DS.status(.error)) }
+            if !isNarrow || waiting == 0 { Text("\(ctx.droids.count) droids").foregroundStyle(palette.text2) }
+            if waiting > 0 { Text("\(waiting) need you").foregroundStyle(palette.accent) }
+            if !isNarrow { Text("\(working) working").foregroundStyle(palette.text2) }
+            if errors > 0 && !isNarrow { Text("\(errors) err").foregroundStyle(palette.status(.error)) }
         }
-        .font(DS.mono(10)).monospacedDigit().lineLimit(1)
+        .font(palette.mono(10)).monospacedDigit().lineLimit(1)
     }
 
     // MARK: Log
@@ -99,7 +100,7 @@ struct TerminalModeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
                 if ctx.droids.isEmpty {
-                    Text("no droids running").font(DS.mono(fontSize)).foregroundStyle(DS.textFaint)
+                    Text("no droids running").font(palette.mono(fontSize)).foregroundStyle(palette.faint)
                         .frame(height: lineHeight)
                 }
                 let titleW = CGFloat(TerminalLayout.titleWidth(rowWidth: Double(geo.size.width),
@@ -114,30 +115,30 @@ struct TerminalModeView: View {
 
     private var prompt: some View {
         HStack(spacing: 4) {
-            Text("$").font(DS.mono(fontSize)).foregroundStyle(DS.textDim)
-            Rectangle().fill(DS.textDim).frame(width: 6, height: fontSize + 1)
+            Text("$").font(palette.mono(fontSize)).foregroundStyle(palette.text2)
+            Rectangle().fill(palette.text2).frame(width: 6, height: fontSize + 1)
         }
         .frame(height: lineHeight)
     }
 
     private func tagColor(_ s: ModeStatus) -> Color {
         switch s {
-        case .waiting: return DS.accent
-        case .error: return DS.status(.error)
-        case .working: return DS.status(.working)
-        default: return DS.textFaint
+        case .waiting: return palette.accent
+        case .error: return palette.status(.error)
+        case .working: return palette.status(.working)
+        default: return palette.faint
         }
     }
 
     @ViewBuilder private func row(_ line: TerminalLine, titleWidth: CGFloat) -> some View {
-        let f = DS.mono(fontSize)
+        let f = palette.mono(fontSize)
         let time = Text((isNarrow ? Self.shortClock : Self.clock).string(from: line.time))
-            .font(f).monospacedDigit().foregroundStyle(DS.textFaint)
+            .font(f).monospacedDigit().foregroundStyle(palette.faint)
         let tag = Text(line.tag).font(f).foregroundStyle(tagColor(line.status))
             .frame(width: fontSize * 3.2, alignment: .leading)
         let message = Text(line.message).font(f)
-            .foregroundStyle(line.status == .waiting ? DS.accent : (line.status == .working ? DS.textDim : DS.text))
-        let title = Text(line.title).font(f).foregroundStyle(DS.text)
+            .foregroundStyle(line.status == .waiting ? palette.accent : (line.status == .working ? palette.text2 : palette.text))
+        let title = Text(line.title).font(f).foregroundStyle(palette.text)
         Button { ctx.open(line.droidId) } label: {
             Group {
                 if ctx.sizeClass == .column {
@@ -159,7 +160,7 @@ struct TerminalModeView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hovered == line ? DS.surface2 : Color.clear)
+            .background(hovered == line ? palette.hover : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -192,3 +193,4 @@ struct TerminalModeView: View {
 #Preview("Terminal · regular") { TerminalModeView(ctx: .demo(.regular)).frame(width: 420, height: 520).background(DS.bg) }
 #Preview("Terminal · large") { TerminalModeView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Terminal · empty") { TerminalModeView(ctx: .demo(.regular, droids: [])).frame(width: 420, height: 520).background(DS.bg) }
+#Preview("Terminal · regular · light") { TerminalModeView(ctx: .demo(.regular, palette: .light)).frame(width: 420, height: 520).background(DS.Palette.light.bg) }

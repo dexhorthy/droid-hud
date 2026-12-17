@@ -80,6 +80,7 @@ private struct SequencerChrome {
 }
 
 struct SequencerView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var hoverPoint: CGPoint?
     @State private var hoverID: String?
@@ -125,8 +126,8 @@ struct SequencerView: View {
 
             if scene.rows.isEmpty {
                 Text("NO TRACKS · SILENCE")
-                    .font(DS.mono(10))
-                    .foregroundStyle(DS.textFaint)
+                    .font(palette.mono(10))
+                    .foregroundStyle(palette.faint)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(width: chrome.grid.width, height: chrome.grid.height)
@@ -169,11 +170,11 @@ struct SequencerView: View {
         let hoverRow = hoverID.flatMap { scene.rowIndex(droidID: $0) }
         if geo.rowThickness >= 8 {
             for i in 0..<rowCount where i % 2 == 1 {
-                gc.fill(Path(geo.rowRect(i)), with: .color(DS.surface))
+                gc.fill(Path(geo.rowRect(i)), with: .color(palette.surface))
             }
         }
         if let r = hoverRow, !scene.grouped {
-            gc.fill(Path(geo.rowRect(r)), with: .color(DS.surface2))
+            gc.fill(Path(geo.rowRect(r)), with: .color(palette.hover))
         }
 
         // Step, beat and bar lines.
@@ -188,9 +189,9 @@ struct SequencerView: View {
                 faint.move(to: a); faint.addLine(to: b)
             }
         }
-        gc.stroke(faint, with: .color(DS.line.opacity(0.5)), lineWidth: DS.hairline)
-        gc.stroke(beats, with: .color(DS.line), lineWidth: DS.hairline)
-        gc.stroke(bars, with: .color(DS.textFaint), lineWidth: DS.hairline)
+        gc.stroke(faint, with: .color(palette.line.opacity(0.5)), lineWidth: DS.hairline)
+        gc.stroke(beats, with: .color(palette.line), lineWidth: DS.hairline)
+        gc.stroke(bars, with: .color(palette.faint), lineWidth: DS.hairline)
         if geo.rowThickness >= 8 || scene.grouped {
             var rowsPath = Path()
             for i in 1..<max(rowCount, 2) where i < rowCount {
@@ -201,7 +202,7 @@ struct SequencerView: View {
                     rowsPath.move(to: CGPoint(x: r.minX, y: r.minY)); rowsPath.addLine(to: CGPoint(x: r.minX, y: r.maxY))
                 }
             }
-            gc.stroke(rowsPath, with: .color(DS.line), lineWidth: DS.hairline)
+            gc.stroke(rowsPath, with: .color(palette.line), lineWidth: DS.hairline)
         }
 
         // The step the playhead is in gets a flat wash, like a lit step button.
@@ -211,7 +212,7 @@ struct SequencerView: View {
             let wash = chrome.axis == .horizontal
                 ? CGRect(x: grid.minX + a, y: grid.minY, width: len, height: grid.height)
                 : CGRect(x: grid.minX, y: grid.minY + a, width: grid.width, height: len)
-            gc.fill(Path(wash), with: .color(DS.text.opacity(0.04)))
+            gc.fill(Path(wash), with: .color(palette.text.opacity(0.04)))
         }
 
         // Notes.
@@ -220,12 +221,12 @@ struct SequencerView: View {
             let voices = scene.rows[n.row].voices
             let rect = geo.noteRect(n, voices: voices)
             // Notes don't flash as the playhead passes (no pulsing); loudness is a fixed opacity step.
-            let base = n.status == .done ? DS.textFaint : DS.status(n.status.modeStatus)
+            let base = n.status == .done ? palette.faint : palette.status(n.status.modeStatus)
             let alpha = n.velocity >= 0.75 ? 1.0 : (n.velocity >= 0.4 ? 0.7 : 0.25)
             let path = Path(roundedRect: rect, cornerRadius: min(radius, min(rect.width, rect.height) / 2))
             gc.fill(path, with: .color(base.opacity(alpha)))
             if n.droidID == hoverID {
-                gc.stroke(path, with: .color(DS.text), lineWidth: DS.hairline)
+                gc.stroke(path, with: .color(palette.text), lineWidth: DS.hairline)
             }
         }
 
@@ -242,7 +243,7 @@ struct SequencerView: View {
             let thick = chrome.axis == .horizontal ? r.height : r.width
             let size = min(led, max(thick - 1, 2))
             let box = CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
-            let color = row.status == .done ? DS.textFaint : DS.status(row.status.modeStatus)
+            let color = row.status == .done ? palette.faint : palette.status(row.status.modeStatus)
             gc.fill(Path(box), with: .color(color))
         }
 
@@ -250,7 +251,7 @@ struct SequencerView: View {
         let (a, b) = geo.playhead(phase ?? 0)
         var line = Path()
         line.move(to: a); line.addLine(to: b)
-        gc.stroke(line, with: .color(phase == nil ? DS.textFaint : DS.text), lineWidth: 1)
+        gc.stroke(line, with: .color(phase == nil ? palette.faint : palette.text), lineWidth: 1)
         var cap = Path()
         if chrome.axis == .horizontal {
             cap.move(to: CGPoint(x: a.x - 3, y: a.y - 4)); cap.addLine(to: CGPoint(x: a.x + 3, y: a.y - 4))
@@ -260,11 +261,11 @@ struct SequencerView: View {
             cap.addLine(to: CGPoint(x: a.x, y: a.y)); cap.closeSubpath()
         }
         if chrome.showRuler || chrome.axis == .vertical {
-            gc.fill(cap, with: .color(phase == nil ? DS.textFaint : DS.text))
+            gc.fill(cap, with: .color(phase == nil ? palette.faint : palette.text))
         }
 
         // Hairline frame around the grid.
-        gc.stroke(Path(grid), with: .color(DS.line), lineWidth: DS.hairline)
+        gc.stroke(Path(grid), with: .color(palette.line), lineWidth: DS.hairline)
     }
 
     // MARK: Text
@@ -276,8 +277,8 @@ struct SequencerView: View {
             let bars = scene.steps / SequencerLayout.stepsPerBar
             ForEach(0..<bars, id: \.self) { b in
                 Text("\(b + 1)")
-                    .font(DS.mono(9))
-                    .foregroundStyle(DS.textFaint)
+                    .font(palette.mono(9))
+                    .foregroundStyle(palette.faint)
                     .fixedSize()
                     .offset(x: chrome.grid.minX + geo.timeOffset(Double(b * SequencerLayout.stepsPerBar)) + 3,
                             y: chrome.grid.minY - 13)
@@ -299,8 +300,8 @@ struct SequencerView: View {
             ForEach(Array(scene.rows.enumerated()), id: \.element.id) { i, row in
                 let r = geo.rowRect(i)
                 Text(row.label)
-                    .font(DS.mono(9))
-                    .foregroundStyle(row.droidIDs.isEmpty ? DS.textFaint : DS.textDim)
+                    .font(palette.mono(9))
+                    .foregroundStyle(row.droidIDs.isEmpty ? palette.faint : palette.text2)
                     .lineLimit(1)
                     .frame(width: r.width, height: chrome.gutter.height - 8, alignment: .center)
                     .offset(x: r.minX, y: chrome.gutter.minY)
@@ -312,25 +313,25 @@ struct SequencerView: View {
     private func rowLabel(_ row: SequencerRow, grouped: Bool, thickness: CGFloat) -> some View {
         if grouped {
             HStack(spacing: 3) {
-                Text(row.label).foregroundStyle(row.droidIDs.isEmpty ? DS.textFaint : DS.textDim)
+                Text(row.label).foregroundStyle(row.droidIDs.isEmpty ? palette.faint : palette.text2)
                 if thickness >= 9, !row.droidIDs.isEmpty {
-                    Text("\(row.droidIDs.count)").foregroundStyle(DS.textFaint)
+                    Text("\(row.droidIDs.count)").foregroundStyle(palette.faint)
                 }
             }
-            .font(DS.mono(9))
+            .font(palette.mono(9))
             .lineLimit(1)
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.label)
-                    .font(DS.sans(min(11, thickness - 2), weight: .regular))
-                    .foregroundStyle(row.status == .done ? DS.textFaint : DS.text)
+                    .font(palette.sans(min(11, thickness - 2), weight: .regular))
+                    .foregroundStyle(row.status == .done ? palette.faint : palette.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if thickness >= 28, let p = row.progress {
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Rectangle().fill(DS.line).frame(height: DS.hairline)
-                            Rectangle().fill(DS.textDim).frame(width: g.size.width * min(max(p, 0), 1), height: 1)
+                            Rectangle().fill(palette.line).frame(height: DS.hairline)
+                            Rectangle().fill(palette.text2).frame(width: g.size.width * min(max(p, 0), 1), height: 1)
                         }
                     }
                     .frame(height: 1)
@@ -348,13 +349,13 @@ struct SequencerView: View {
         let bpm = "\(Int(scene.bpm)) BPM"
         if ctx.sizeClass == .strip {
             VStack(alignment: .leading, spacing: 2) {
-                Text("SEQ").font(DS.mono(9)).foregroundStyle(DS.textFaint)
-                Text(posText).font(DS.mono(12)).foregroundStyle(DS.text)
+                Text("SEQ").font(palette.mono(9)).foregroundStyle(palette.faint)
+                Text(posText).font(palette.mono(12)).foregroundStyle(palette.text)
                 if chrome.transport.height >= 52 {
-                    Text("\(bpm) · \(ctx.droids.count) TRK").font(DS.mono(9)).foregroundStyle(DS.textDim)
+                    Text("\(bpm) · \(ctx.droids.count) TRK").font(palette.mono(9)).foregroundStyle(palette.text2)
                 }
                 if waiting > 0, chrome.transport.height >= 66 {
-                    Text("\(waiting) CUE").font(DS.mono(9)).foregroundStyle(DS.status(.waiting))
+                    Text("\(waiting) CUE").font(palette.mono(9)).foregroundStyle(palette.status(.waiting))
                 }
             }
             .lineLimit(1)
@@ -363,20 +364,20 @@ struct SequencerView: View {
             .offset(x: chrome.transport.minX, y: chrome.transport.minY)
         } else {
             HStack(spacing: DS.space(2)) {
-                Text(posText).foregroundStyle(DS.text)
-                Text(bpm).foregroundStyle(DS.textDim)
+                Text(posText).foregroundStyle(palette.text)
+                Text(bpm).foregroundStyle(palette.text2)
                 if chrome.header.width >= 200 {
-                    Text("\(ctx.droids.count) TRK").foregroundStyle(DS.textFaint)
+                    Text("\(ctx.droids.count) TRK").foregroundStyle(palette.faint)
                 }
                 Spacer(minLength: 0)
                 if waiting > 0 {
-                    Text("\(waiting) CUE").foregroundStyle(DS.status(.waiting))
+                    Text("\(waiting) CUE").foregroundStyle(palette.status(.waiting))
                 }
                 if chrome.header.width >= 300 {
-                    Text(scene.grouped ? "LANES" : "TRACKS").foregroundStyle(DS.textFaint)
+                    Text(scene.grouped ? "LANES" : "TRACKS").foregroundStyle(palette.faint)
                 }
             }
-            .font(DS.mono(chrome.header.height >= 20 ? 11 : 10))
+            .font(palette.mono(chrome.header.height >= 20 ? 11 : 10))
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(width: chrome.header.width, height: chrome.header.height, alignment: .leading)
@@ -390,25 +391,25 @@ struct SequencerView: View {
         if let p = t.progress { meta.append("\(Int((min(max(p, 0), 1) * 100).rounded()))%") }
         return VStack(alignment: .leading, spacing: 2) {
             Text(t.title)
-                .font(DS.sans(11, weight: .medium))
-                .foregroundStyle(DS.text)
+                .font(palette.sans(11, weight: .medium))
+                .foregroundStyle(palette.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
             HStack(spacing: 4) {
                 Rectangle()
-                    .fill(t.status == .done ? DS.textFaint : DS.status(t.status.modeStatus))
+                    .fill(t.status == .done ? palette.faint : palette.status(t.status.modeStatus))
                     .frame(width: 5, height: 5)
                 Text(meta.joined(separator: " · "))
-                    .font(DS.mono(9))
-                    .foregroundStyle(DS.textDim)
+                    .font(palette.mono(9))
+                    .foregroundStyle(palette.text2)
                     .lineLimit(1)
             }
         }
         .frame(maxWidth: 200, alignment: .leading)
         .padding(.horizontal, DS.space(2))
         .padding(.vertical, DS.space(1))
-        .background(RoundedRectangle(cornerRadius: DS.radius).fill(DS.surface))
-        .overlay(RoundedRectangle(cornerRadius: DS.radius).stroke(DS.line, lineWidth: DS.hairline))
+        .background(RoundedRectangle(cornerRadius: DS.radius).fill(palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: DS.radius).stroke(palette.line, lineWidth: DS.hairline))
         .allowsHitTesting(false)
     }
 
@@ -474,4 +475,9 @@ private extension SequencerStatus {
 #Preview("Large") {
     let c = ModeContext.demo(.large)
     return SequencerView(ctx: c).frame(width: c.size.width, height: c.size.height).background(DS.bg)
+}
+
+#Preview("Regular · light") {
+    let c = ModeContext.demo(.regular, palette: .light)
+    return SequencerView(ctx: c).frame(width: c.size.width, height: c.size.height).background(c.palette.bg)
 }

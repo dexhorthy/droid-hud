@@ -9,6 +9,7 @@ enum DotMatrixMode {
 }
 
 struct DotMatrixView: View {
+    private var palette: DS.Palette { ctx.palette }
     let ctx: ModeContext
     @State private var appeared = Date()
     @State private var hovered: Int?
@@ -101,20 +102,20 @@ struct DotMatrixView: View {
 
     private func color(_ tone: DotMatrixTone) -> Color {
         switch tone {
-        case .text: return DS.text
-        case .dim: return DS.textDim
-        case .accent: return DS.accent
+        case .text: return palette.text
+        case .dim: return palette.text2
+        case .accent: return palette.accent
         case .status(let s): return meterColor(s)
         }
     }
 
     private func meterColor(_ s: DotMatrixStatus) -> Color {
         switch s {
-        case .waiting: return DS.accent
-        case .working: return DS.status(.working)
-        case .error: return DS.status(.error)
-        case .done: return DS.textDim
-        case .idle: return DS.textFaint
+        case .waiting: return palette.accent
+        case .working: return palette.status(.working)
+        case .error: return palette.status(.error)
+        case .done: return palette.text2
+        case .idle: return palette.faint
         }
     }
 
@@ -149,7 +150,7 @@ struct DotMatrixView: View {
                     let isLit = fromBottom < level
                     for dx in 0..<m.width {
                         if isLit {
-                            lit[key(m.col + dx, m.row + dy)] = scan == fromBottom ? DS.text : base
+                            lit[key(m.col + dx, m.row + dy)] = scan == fromBottom ? palette.text : base
                         } else if scan == fromBottom {
                             lit[key(m.col + dx, m.row + dy)] = base.opacity(0.5)
                         }
@@ -169,25 +170,25 @@ struct DotMatrixView: View {
                     }
                 }
             }
-            gc.fill(dark, with: .color(DS.textFaint.opacity(0.35)))
+            gc.fill(dark, with: .color(palette.faint.opacity(0.35)))
             for (col, path) in groups { gc.fill(path, with: .color(col)) }
             // Hairline dividers between the message and the meters.
             if let dc = board.dividerCol {
                 let a = board.rect(col: dc, row: 0, width: 1, height: board.rows)
                 var line = Path(); line.move(to: CGPoint(x: a.midX, y: a.minY + p)); line.addLine(to: CGPoint(x: a.midX, y: a.maxY - p))
-                gc.stroke(line, with: .color(DS.line), lineWidth: DS.hairline)
+                gc.stroke(line, with: .color(palette.line), lineWidth: DS.hairline)
             }
             if let dr = board.dividerRow {
                 let a = board.rect(col: 0, row: dr, width: board.cols, height: 1)
                 var line = Path(); line.move(to: CGPoint(x: a.minX + p, y: a.midY)); line.addLine(to: CGPoint(x: a.maxX - p, y: a.midY))
-                gc.stroke(line, with: .color(DS.line), lineWidth: DS.hairline)
+                gc.stroke(line, with: .color(palette.line), lineWidth: DS.hairline)
             }
             if let h = hovered, let m = board.meters.first(where: { $0.index == h }) {
                 let r = board.rect(col: m.col, row: m.row, width: m.width, height: m.height).insetBy(dx: -p * 0.3, dy: -p * 0.3)
-                gc.stroke(Path(roundedRect: r, cornerRadius: DS.Radius.xs), with: .color(DS.text), lineWidth: DS.Stroke.line)
+                gc.stroke(Path(roundedRect: r, cornerRadius: DS.Radius.xs), with: .color(palette.text), lineWidth: DS.Stroke.line)
             }
             if board.overflow > 0 {
-                let label = Text("+\(board.overflow)").font(DS.mono(9)).foregroundColor(DS.textDim)
+                let label = Text("+\(board.overflow)").font(palette.mono(9)).foregroundColor(palette.text2)
                 gc.draw(label, at: CGPoint(x: board.origin.x + CGFloat(board.cols) * p - 2, y: board.origin.y + CGFloat(board.rows) * p - 2),
                         anchor: .bottomTrailing)
             }
@@ -205,3 +206,4 @@ extension DotMatrixStatus {
 #Preview("Dot Matrix · regular") { DotMatrixView(ctx: .demo(.regular)).frame(width: 420, height: 520).background(DS.bg) }
 #Preview("Dot Matrix · large") { DotMatrixView(ctx: .demo(.large)).frame(width: 800, height: 600).background(DS.bg) }
 #Preview("Dot Matrix · 60") { DotMatrixView(ctx: .demo(.strip, droids: ModeDroid.demo(count: 60))).frame(width: 900, height: 60).background(DS.bg) }
+#Preview("Dot Matrix · regular · light") { DotMatrixView(ctx: .demo(.regular, palette: .light)).frame(width: 420, height: 520).background(DS.Palette.light.bg) }
