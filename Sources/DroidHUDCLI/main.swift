@@ -56,7 +56,7 @@ OPTIONS
   --once            top: print one frame and exit (works in pipes and CI)
   --size WxH        top --once: frame size (default: the terminal's, or 120x40)
 
-The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
+The API key comes from FACTORY_API_KEY, ~/.env or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
 """
 
@@ -268,7 +268,7 @@ func openInBrowser(_ url: URL) {
 func makeClient(_ o: Options) -> FactoryClient {
     if o.demo { return DemoTransport.client(world: DemoWorld(seed: UInt64(Date().timeIntervalSince1970))) }
     guard let resolved = CredentialResolver.resolve(keychainKey: nil) else {
-        FileHandle.standardError.write(Data("No API key. Set FACTORY_API_KEY, write ~/.config/droid-hud/config.json, or try --demo.\n".utf8))
+        FileHandle.standardError.write(Data("No API key. Set FACTORY_API_KEY (in the environment or ~/.env), write ~/.config/droid-hud/config.json, or try --demo.\n".utf8))
         exit(2)
     }
     return FactoryClient(credentials: resolved.credentials)
