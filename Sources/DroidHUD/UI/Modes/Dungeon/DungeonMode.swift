@@ -11,6 +11,7 @@ enum DungeonMode {
 
 struct DungeonView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -43,7 +44,7 @@ struct DungeonView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Dlvl 1").dsLabel(DS.textDim)
+                    Text("Dlvl 1").dsLabel(pal.text2, in: pal)
                     map(droids)
                     summary(droids).frame(width: 170, alignment: .trailing)
                 }
@@ -59,7 +60,7 @@ struct DungeonView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -67,13 +68,13 @@ struct DungeonView: View {
     private func header(_ droids: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }) {
-                Text(String(DungeonLayout.glyph(d.status))).font(DS.mono(11)).foregroundStyle(DS.status(d.status))
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(String(DungeonLayout.glyph(d.status))).font(pal.mono(11)).foregroundStyle(pal.status(d.status))
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text(narrow ? "Dungeon" : "Dungeon · Dlvl 1").dsLabel(DS.textDim).lineLimit(1)
+                Text(narrow ? "Dungeon" : "Dungeon · Dlvl 1").dsLabel(pal.text2, in: pal).lineLimit(1)
                 Spacer(minLength: DS.space(1))
                 summary(droids)
             }
@@ -86,12 +87,12 @@ struct DungeonView: View {
         let gold = droids.filter { $0.status == .done }.count
         return HStack(spacing: DS.space(2)) {
             if isStrip, let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
-                if !narrow && !isStrip { Text("$\(gold)").dsLabel(DS.textDim, size: 9).monospacedDigit() }
-                Text(narrow ? "\(droids.count)" : "\(droids.count) in party").dsLabel(DS.textDim, size: 9).monospacedDigit()
+                if !narrow && !isStrip { Text("$\(gold)").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit() }
+                Text(narrow ? "\(droids.count)" : "\(droids.count) in party").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 if waiting > 0 {
-                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
                 }
             }
         }
@@ -104,14 +105,14 @@ struct DungeonView: View {
         let error = droids.first { $0.status == .error }
         return Group {
             if let d = caller {
-                Text("You hear \(d.title) calling for help.").foregroundStyle(DS.accent)
+                Text("You hear \(d.title) calling for help.").foregroundStyle(pal.accent)
             } else if let d = error {
-                Text("\(d.title) is stuck in a trap.").foregroundStyle(DS.textDim)
+                Text("\(d.title) is stuck in a trap.").foregroundStyle(pal.text2)
             } else {
-                Text("All quiet on this level.").foregroundStyle(DS.textFaint)
+                Text("All quiet on this level.").foregroundStyle(pal.faint)
             }
         }
-        .font(DS.mono(10))
+        .font(pal.mono(10))
         .lineLimit(1).truncationMode(.tail)
         .frame(height: 14)
         .onTapGesture { if let d = caller ?? error { ctx.open(d.id) } }
@@ -121,8 +122,8 @@ struct DungeonView: View {
         HStack(spacing: DS.space(3)) {
             ForEach(ModeStatus.allCases, id: \.self) { s in
                 HStack(spacing: DS.space(1)) {
-                    Text(String(DungeonLayout.glyph(s))).font(DS.mono(11)).foregroundStyle(DS.status(s))
-                    Text(s.label).dsLabel(DS.textDim, size: 9).lineLimit(1)
+                    Text(String(DungeonLayout.glyph(s))).font(pal.mono(11)).foregroundStyle(pal.status(s))
+                    Text(s.label).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -162,9 +163,9 @@ struct DungeonView: View {
                         .help("\(d.title) · \(d.status.label)")
                 }
                 if droids.isEmpty && !isStrip {
-                    Text("The dungeon is empty").dsLabel(DS.textDim)
+                    Text("The dungeon is empty").dsLabel(pal.text2, in: pal)
                         .padding(.horizontal, DS.space(2)).padding(.vertical, DS.space(1))
-                        .background(DS.bg)
+                        .background(pal.bg)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
             }
@@ -173,17 +174,17 @@ struct DungeonView: View {
 
     private func color(for ch: Character) -> Color {
         switch ch {
-        case ".": return DS.line
-        case "-", "|": return DS.textFaint
-        case "#": return DS.textFaint
-        case "+": return DS.textDim
-        default: return DS.textDim // room names and "+N" counts
+        case ".": return pal.line
+        case "-", "|": return pal.faint
+        case "#": return pal.faint
+        case "+": return pal.text2
+        default: return pal.text2 // room names and "+N" counts
         }
     }
 
     private func draw(in g: inout GraphicsContext, map: DungeonLayout.Map, droids: [ModeDroid],
                       cw: CGFloat, ch: CGFloat, origin: CGPoint) {
-        let font = DS.mono(fontSize)
+        let font = pal.mono(fontSize)
         // Each distinct glyph and colour is laid out once, then stamped into every cell that uses it.
         var cache: [String: GraphicsContext.ResolvedText] = [:]
         func stamp(_ c: Character, _ color: Color, key: String, col: Int, row: Int) {
@@ -206,11 +207,11 @@ struct DungeonView: View {
         occupied.removeAll()
         for (i, cell) in map.droids {
             let d = droids[i]
-            stamp(DungeonLayout.glyph(d.status), DS.status(d.status), key: "d\(d.status.rawValue)", col: cell.col, row: cell.row)
+            stamp(DungeonLayout.glyph(d.status), pal.status(d.status), key: "d\(d.status.rawValue)", col: cell.col, row: cell.row)
             if d.id == hovered {
                 let rect = CGRect(x: origin.x + CGFloat(cell.col) * cw - 2, y: origin.y + CGFloat(cell.row) * ch,
                                   width: cw + 4, height: ch)
-                g.stroke(Path(roundedRect: rect, cornerRadius: 2), with: .color(DS.text), lineWidth: 1.5)
+                g.stroke(Path(roundedRect: rect, cornerRadius: 2), with: .color(pal.text), lineWidth: 1.5)
             }
         }
     }

@@ -11,6 +11,7 @@ enum TowerDefenseMode {
 
 struct TowerDefenseView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -31,7 +32,7 @@ struct TowerDefenseView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Defense").dsLabel(DS.textDim)
+                    Text("Defense").dsLabel(pal.text2, in: pal)
                     field(droids)
                     summary(droids).frame(width: 190, alignment: .trailing)
                 }
@@ -46,7 +47,7 @@ struct TowerDefenseView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -54,12 +55,12 @@ struct TowerDefenseView: View {
     private func header(_ droids: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text(narrow ? "Defense" : "Tower defense").dsLabel(DS.textDim).lineLimit(1)
+                Text(narrow ? "Defense" : "Tower defense").dsLabel(pal.text2, in: pal).lineLimit(1)
                 Spacer(minLength: DS.space(1))
                 summary(droids)
             }
@@ -72,14 +73,14 @@ struct TowerDefenseView: View {
         let wave = droids.filter { $0.status == .done }.count + 1
         return HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }), isStrip {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
                 if !narrow && !isStrip {
-                    Text("Wave \(wave)").dsLabel(DS.textDim, size: 9).monospacedDigit()
+                    Text("Wave \(wave)").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 }
-                Text(narrow ? "\(droids.count)" : "\(droids.count) towers").dsLabel(DS.textDim, size: 9).monospacedDigit()
+                Text(narrow ? "\(droids.count)" : "\(droids.count) towers").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
                 if waiting > 0 {
-                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
                 }
             }
         }
@@ -91,14 +92,14 @@ struct TowerDefenseView: View {
             ForEach(ModeStatus.allCases, id: \.self) { s in
                 HStack(spacing: DS.space(1)) {
                     Canvas { g, size in
-                        Self.glyph(s, in: &g, at: CGPoint(x: size.width / 2, y: size.height / 2), radius: 2.5, time: 0)
+                        Self.glyph(s, in: &g, at: CGPoint(x: size.width / 2, y: size.height / 2), radius: 2.5, time: 0, pal: pal)
                     }
                     .frame(width: 10, height: 10)
-                    Text(s.label).dsLabel(DS.textDim, size: 9).lineLimit(1)
+                    Text(s.label).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if ctx.sizeClass == .large { Text("Ring = range · bar = progress").dsLabel(DS.textFaint, size: 9).lineLimit(1) }
+            if ctx.sizeClass == .large { Text("Ring = range · bar = progress").dsLabel(pal.faint, size: 9, in: pal).lineLimit(1) }
         }
     }
 
@@ -140,7 +141,7 @@ struct TowerDefenseView: View {
                         .help("\(d.title) · \(d.status.label)")
                 }
                 if droids.isEmpty {
-                    Text("No towers").dsLabel(DS.textDim).frame(width: geo.size.width, height: geo.size.height)
+                    Text("No towers").dsLabel(pal.text2, in: pal).frame(width: geo.size.width, height: geo.size.height)
                 }
             }
         }
@@ -158,10 +159,10 @@ struct TowerDefenseView: View {
                 } else {
                     div.move(to: CGPoint(x: 0, y: lane.band.minY)); div.addLine(to: CGPoint(x: size.width, y: lane.band.minY))
                 }
-                g.stroke(div, with: .color(DS.line), lineWidth: 0.5)
+                g.stroke(div, with: .color(pal.line), lineWidth: 0.5)
             }
             if !singleLane && ctx.sizeClass != .compact {
-                let name = Text("L\(i + 1) · \(lane.name.uppercased())").font(DS.mono(9)).foregroundColor(DS.textFaint)
+                let name = Text("L\(i + 1) · \(lane.name.uppercased())").font(pal.mono(9)).foregroundColor(pal.faint)
                 g.draw(name, at: CGPoint(x: lane.band.minX + 2, y: lane.band.minY + 4), anchor: .topLeading)
             }
         }
@@ -169,7 +170,7 @@ struct TowerDefenseView: View {
         for lane in layout.lanes {
             var path = Path()
             path.move(to: lane.start); path.addLine(to: lane.end)
-            g.stroke(path, with: .color(DS.lineStrong), lineWidth: 1)
+            g.stroke(path, with: .color(pal.lineStrong), lineWidth: 1)
             let length = hypot(lane.end.x - lane.start.x, lane.end.y - lane.start.y)
             let ux = (lane.end.x - lane.start.x) / max(length, 1), uy = (lane.end.y - lane.start.y) / max(length, 1)
             var chevrons = Path()
@@ -182,11 +183,11 @@ struct TowerDefenseView: View {
                 chevrons.addLine(to: CGPoint(x: c.x - ux * 2 + uy * 2, y: c.y - uy * 2 - ux * 2))
                 d += 32
             }
-            g.stroke(chevrons, with: .color(DS.line), lineWidth: 1)
+            g.stroke(chevrons, with: .color(pal.line), lineWidth: 1)
             let b: CGFloat = 8
             let base = CGRect(x: lane.end.x + ux * 6 - b / 2, y: lane.end.y + uy * 6 - b / 2, width: b, height: b)
-            g.stroke(Path(base), with: .color(DS.textDim), lineWidth: 1)
-            g.fill(Path(base.insetBy(dx: 2.5, dy: 2.5)), with: .color(DS.textDim))
+            g.stroke(Path(base), with: .color(pal.text2), lineWidth: 1)
+            g.fill(Path(base.insetBy(dx: 2.5, dy: 2.5)), with: .color(pal.text2))
         }
         // Creeps: faint hollow squares walking to the base; working towers shoot them down.
         if !droids.isEmpty {
@@ -209,8 +210,8 @@ struct TowerDefenseView: View {
                         shots.addLine(to: p)
                     }
                 }
-                g.stroke(shots, with: .color(DS.status(.working).opacity(0.6)), lineWidth: 0.5)
-                g.stroke(squares, with: .color(DS.textDim), lineWidth: 1)
+                g.stroke(shots, with: .color(pal.status(.working).opacity(0.6)), lineWidth: 0.5)
+                g.stroke(squares, with: .color(pal.text2), lineWidth: 1)
             }
         }
         // Range rings for towers that are working.
@@ -221,7 +222,7 @@ struct TowerDefenseView: View {
             let r = s * 1.6
             rings.addEllipse(in: CGRect(x: t.center.x - r, y: t.center.y - r, width: 2 * r, height: 2 * r))
         }
-        g.stroke(rings, with: .color(DS.line), lineWidth: 0.5)
+        g.stroke(rings, with: .color(pal.line), lineWidth: 0.5)
         // Towers.
         for t in layout.towers {
             let d = droids[t.index]
@@ -231,17 +232,17 @@ struct TowerDefenseView: View {
             var stub = Path()
             stub.move(to: t.center)
             stub.addLine(to: layout.vertical ? CGPoint(x: lane.start.x, y: t.center.y) : CGPoint(x: t.center.x, y: lane.start.y))
-            g.stroke(stub, with: .color(DS.line), lineWidth: 0.5)
+            g.stroke(stub, with: .color(pal.line), lineWidth: 0.5)
             let rect = CGRect(x: t.center.x - s / 2, y: t.center.y - s / 2, width: s, height: s)
             let shape = Path(roundedRect: rect, cornerRadius: min(2, s / 4))
-            g.fill(shape, with: .color(DS.surface))
-            g.stroke(shape, with: .color(isHovered ? DS.text : DS.lineStrong), lineWidth: isHovered ? 1.5 : 1)
-            Self.glyph(d.status, in: &g, at: t.center, radius: max(min(s * 0.18, 3.5), 1.5), time: time)
+            g.fill(shape, with: .color(pal.surface))
+            g.stroke(shape, with: .color(isHovered ? pal.text : pal.lineStrong), lineWidth: isHovered ? 1.5 : 1)
+            Self.glyph(d.status, in: &g, at: t.center, radius: max(min(s * 0.18, 3.5), 1.5), time: time, pal: pal)
             if let p = d.progress, s >= 8 {
                 let bar = CGRect(x: rect.minX, y: rect.maxY + 2, width: s, height: 2)
-                g.fill(Path(bar), with: .color(DS.line))
+                g.fill(Path(bar), with: .color(pal.line))
                 g.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: s * CGFloat(min(max(p, 0), 1)), height: 2)),
-                       with: .color(DS.status(d.status)))
+                       with: .color(pal.status(d.status)))
             }
         }
         // Labels last: the hovered tower always, towers that need you only where the label touches
@@ -267,8 +268,8 @@ struct TowerDefenseView: View {
                 if hitsTower || taken.contains(where: { $0.intersects(rect) }) { continue }
             }
             taken.append(rect)
-            if isHovered { g.fill(Path(rect.insetBy(dx: -2, dy: 0)), with: .color(DS.bg)) }
-            let label = Text(string).font(DS.mono(9)).foregroundColor(d.status == .waiting ? DS.accent : DS.text)
+            if isHovered { g.fill(Path(rect.insetBy(dx: -2, dy: 0)), with: .color(pal.bg)) }
+            let label = Text(string).font(pal.mono(9)).foregroundColor(d.status == .waiting ? pal.accent : pal.text)
             g.draw(label, at: CGPoint(x: x, y: t.center.y), anchor: .leading)
         }
     }
@@ -276,9 +277,9 @@ struct TowerDefenseView: View {
     static func short(_ s: String, max n: Int) -> String { s.count <= n ? s : String(s.prefix(n - 1)) + "…" }
 
     /// Status glyphs from the design language; they read without colour.
-    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double) {
+    static func glyph(_ s: ModeStatus, in g: inout GraphicsContext, at c: CGPoint, radius r: CGFloat, time: Double, pal: DS.Palette) {
         let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let color = DS.status(s)
+        let color = pal.status(s)
         switch s {
         case .working:
             g.fill(dot, with: .color(color))

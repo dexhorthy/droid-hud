@@ -11,6 +11,7 @@ enum InvadersMode {
 
 struct InvadersView: View {
     let ctx: ModeContext
+    private var pal: DS.Palette { ctx.palette }
     @State private var hovered: String?
 
     private var isStrip: Bool { ctx.sizeClass == .strip }
@@ -42,7 +43,7 @@ struct InvadersView: View {
         Group {
             if isStrip {
                 HStack(spacing: DS.space(3)) {
-                    Text("Invaders").dsLabel(DS.textDim)
+                    Text("Invaders").dsLabel(pal.text2, in: pal)
                     field(droids)
                     summary(droids).frame(width: 190, alignment: .trailing)
                 }
@@ -57,7 +58,7 @@ struct InvadersView: View {
         .padding(.horizontal, isStrip ? DS.space(3) : padding)
         .padding(.vertical, padding)
         .frame(width: ctx.size.width, height: ctx.size.height, alignment: .topLeading)
-        .background(DS.bg)
+        .background(pal.bg)
     }
 
     // MARK: Chrome
@@ -65,12 +66,12 @@ struct InvadersView: View {
     private func header(_ droids: [ModeDroid]) -> some View {
         HStack(spacing: DS.space(2)) {
             if let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.sans(13, weight: .medium)).foregroundStyle(DS.text)
+                Text(d.title).font(pal.sans(13, weight: .medium)).foregroundStyle(pal.text)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: DS.space(1))
-                Text(d.status.label).dsLabel(d.status == .waiting ? DS.accent : DS.textDim, size: 9).lineLimit(1)
+                Text(d.status.label).dsLabel(d.status == .waiting ? pal.accent : pal.text2, size: 9, in: pal).lineLimit(1)
             } else {
-                Text("Invaders").dsLabel(DS.textDim).lineLimit(1)
+                Text("Invaders").dsLabel(pal.text2, in: pal).lineLimit(1)
                 Spacer(minLength: DS.space(1))
                 summary(droids)
             }
@@ -84,13 +85,13 @@ struct InvadersView: View {
         let left = droids.count - done
         return HStack(spacing: DS.space(2)) {
             if isStrip, let d = droids.first(where: { $0.id == hovered }) {
-                Text(d.title).font(DS.mono(10)).foregroundStyle(DS.text).lineLimit(1).truncationMode(.tail)
+                Text(d.title).font(pal.mono(10)).foregroundStyle(pal.text).lineLimit(1).truncationMode(.tail)
             } else {
                 Text(verbatim: narrow ? "\(InvadersLayout.score(done: done))" : "Score \(InvadersLayout.score(done: done))")
-                    .dsLabel(DS.textDim, size: 9).monospacedDigit()
-                if !narrow && !isStrip { Text("\(left) left").dsLabel(DS.textDim, size: 9).monospacedDigit() }
+                    .dsLabel(pal.text2, size: 9, in: pal).monospacedDigit()
+                if !narrow && !isStrip { Text("\(left) left").dsLabel(pal.text2, size: 9, in: pal).monospacedDigit() }
                 if waiting > 0 {
-                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(DS.accent, size: 9).monospacedDigit()
+                    Text(narrow ? "\(waiting) need" : "\(waiting) need you").dsLabel(pal.accent, size: 9, in: pal).monospacedDigit()
                 }
             }
         }
@@ -102,14 +103,14 @@ struct InvadersView: View {
             ForEach(ModeStatus.allCases, id: \.self) { s in
                 HStack(spacing: DS.space(1)) {
                     Canvas { g, size in
-                        Self.legendGlyph(s, in: &g, size: size)
+                        Self.legendGlyph(s, in: &g, size: size, pal: pal)
                     }
                     .frame(width: 12, height: 10)
-                    Text(s.label).dsLabel(DS.textDim, size: 9).lineLimit(1)
+                    Text(s.label).dsLabel(pal.text2, size: 9, in: pal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if ctx.sizeClass == .large { Text("Dropped = needs you · upside down = error").dsLabel(DS.textFaint, size: 9).lineLimit(1) }
+            if ctx.sizeClass == .large { Text("Dropped = needs you · upside down = error").dsLabel(pal.faint, size: 9, in: pal).lineLimit(1) }
         }
     }
 
@@ -166,7 +167,7 @@ struct InvadersView: View {
                             .help("\(d.title) · \(d.status.label)")
                     }
                     if droids.isEmpty {
-                        Text("Sky is clear").dsLabel(DS.textDim)
+                        Text("Sky is clear").dsLabel(pal.text2, in: pal)
                             .frame(width: geo.size.width, height: max(geo.size.height - cannonZone, 0))
                     }
                 }
@@ -186,7 +187,7 @@ struct InvadersView: View {
         // Workstream names in the gutter.
         if gutter > 0 && !isStrip {
             for (i, y) in layout.groupY.enumerated() where i < scene.groups.count && scene.groups[i].slotCount > 0 {
-                let name = Text(Self.short(scene.groups[i].name.uppercased(), max: 12)).font(DS.mono(9)).foregroundColor(DS.textFaint)
+                let name = Text(Self.short(scene.groups[i].name.uppercased(), max: 12)).font(pal.mono(9)).foregroundColor(pal.faint)
                 g.draw(name, at: CGPoint(x: 0, y: y), anchor: .leading)
             }
         }
@@ -195,9 +196,9 @@ struct InvadersView: View {
             let d = droids[s.index]
             let p = position(s, scene, step)
             if d.status == .done {
-                Self.burst(in: &g, at: p, size: c)
+                Self.burst(in: &g, at: p, size: c, pal: pal)
                 if c >= 16 {
-                    g.draw(Text(verbatim: "100").font(DS.mono(8)).foregroundColor(DS.textFaint),
+                    g.draw(Text(verbatim: "100").font(pal.mono(8)).foregroundColor(pal.faint),
                            at: CGPoint(x: p.x, y: p.y + c * 0.75), anchor: .center)
                 }
                 continue
@@ -208,26 +209,26 @@ struct InvadersView: View {
                 var trail = Path()
                 trail.move(to: CGPoint(x: home.x, y: home.y + c * 0.5))
                 trail.addLine(to: CGPoint(x: p.x, y: p.y - c * 0.6))
-                g.stroke(trail, with: .color(DS.line), style: StrokeStyle(lineWidth: 0.5, dash: [1, 3]))
+                g.stroke(trail, with: .color(pal.line), style: StrokeStyle(lineWidth: 0.5, dash: [1, 3]))
             }
             let legsOut = (d.status == .working || d.status == .waiting) && step % 2 == 1
-            Self.sprite(in: &g, center: p, width: c, color: Self.color(d.status),
+            Self.sprite(in: &g, center: p, width: c, color: Self.color(d.status, pal: pal),
                         legsOut: legsOut, flipped: d.status == .error)
             if d.id == hovered {
                 let r = CGRect(x: p.x - c * 0.75, y: p.y - c * 0.65, width: c * 1.5, height: c * 1.3)
-                g.stroke(Path(roundedRect: r, cornerRadius: 2), with: .color(DS.text), lineWidth: 1)
+                g.stroke(Path(roundedRect: r, cornerRadius: 2), with: .color(pal.text), lineWidth: 1)
             }
             if let pr = d.progress, d.status == .working, c >= 14 {
                 let bar = CGRect(x: p.x - c / 2, y: p.y + c * 0.5, width: c, height: 1)
-                g.fill(Path(bar), with: .color(DS.line))
+                g.fill(Path(bar), with: .color(pal.line))
                 g.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: c * CGFloat(min(max(pr, 0), 1)), height: 1)),
-                       with: .color(DS.status(.working)))
+                       with: .color(pal.status(.working)))
             }
         }
         // Older finished droids fold into "+N" at the end of their row.
         for (gi, p) in layout.more where gi < scene.groups.count {
             let n = scene.groups[gi].collapsed
-            g.draw(Text(verbatim: "+\(n)").font(DS.mono(c >= 12 ? 9 : 8)).foregroundColor(DS.textFaint),
+            g.draw(Text(verbatim: "+\(n)").font(pal.mono(c >= 12 ? 9 : 8)).foregroundColor(pal.faint),
                    at: CGPoint(x: p.x + shift, y: p.y), anchor: .center)
         }
         guard !isStrip else { return }
@@ -235,35 +236,35 @@ struct InvadersView: View {
         let baseY = size.height - 3
         var base = Path()
         base.move(to: CGPoint(x: 0, y: baseY)); base.addLine(to: CGPoint(x: size.width, y: baseY))
-        g.stroke(base, with: .color(DS.lineStrong), lineWidth: 1)
+        g.stroke(base, with: .color(pal.lineStrong), lineWidth: 1)
         let target = scene.target.flatMap { i in layout.slots.first { $0.index == i } }.map { position($0, scene, step) }
         let cx = min(max(target?.x ?? size.width / 2, 9), size.width - 9)
         let body = CGRect(x: cx - 8, y: baseY - 7, width: 16, height: 6)
         let barrel = CGRect(x: cx - 1.5, y: baseY - 11, width: 3, height: 4)
-        g.fill(Path(body), with: .color(DS.surface))
-        g.stroke(Path(body), with: .color(DS.textDim), lineWidth: 1)
-        g.fill(Path(barrel), with: .color(DS.textDim))
+        g.fill(Path(body), with: .color(pal.surface))
+        g.stroke(Path(body), with: .color(pal.text2), lineWidth: 1)
+        g.fill(Path(barrel), with: .color(pal.text2))
         if let t = target, t.y + c * 0.6 < baseY - 13 {
             var aim = Path()
             aim.move(to: CGPoint(x: cx, y: baseY - 13))
             aim.addLine(to: CGPoint(x: t.x, y: t.y + c * 0.6))
-            g.stroke(aim, with: .color(DS.line), style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+            g.stroke(aim, with: .color(pal.line), style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
         }
         // The hovered invader's title sits on the cannon line.
         if let d = droids.first(where: { $0.id == hovered }), ctx.sizeClass != .compact {
             let fit = Int((size.width - 4) / 5.5)
-            let label = Text(Self.short(d.title, max: min(fit, 40))).font(DS.mono(9))
-                .foregroundColor(d.status == .waiting ? DS.accent : DS.text)
+            let label = Text(Self.short(d.title, max: min(fit, 40))).font(pal.mono(9))
+                .foregroundColor(d.status == .waiting ? pal.accent : pal.text)
             g.draw(label, at: CGPoint(x: 0, y: baseY - 8), anchor: .leading)
         }
     }
     static func short(_ s: String, max n: Int) -> String { s.count <= n ? s : String(s.prefix(max(n - 1, 1))) + "…" }
 
-    static func color(_ s: ModeStatus) -> Color {
+    static func color(_ s: ModeStatus, pal: DS.Palette) -> Color {
         switch s {
-        case .waiting: return DS.accent
-        case .idle: return DS.textFaint
-        default: return DS.status(s)
+        case .waiting: return pal.accent
+        case .idle: return pal.faint
+        default: return pal.status(s)
         }
     }
 
@@ -290,20 +291,20 @@ struct InvadersView: View {
     }
 
     /// Four short hairlines where a finished invader popped.
-    static func burst(in g: inout GraphicsContext, at p: CGPoint, size c: CGFloat) {
+    static func burst(in g: inout GraphicsContext, at p: CGPoint, size c: CGFloat, pal: DS.Palette) {
         var path = Path()
         let a = c * 0.18, b = c * 0.38
         for (dx, dy) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
             path.move(to: CGPoint(x: p.x + a * dx, y: p.y + a * dy))
             path.addLine(to: CGPoint(x: p.x + b * dx, y: p.y + b * dy))
         }
-        g.stroke(path, with: .color(DS.textFaint), lineWidth: 1)
+        g.stroke(path, with: .color(pal.faint), lineWidth: 1)
     }
 
-    static func legendGlyph(_ s: ModeStatus, in g: inout GraphicsContext, size: CGSize) {
+    static func legendGlyph(_ s: ModeStatus, in g: inout GraphicsContext, size: CGSize, pal: DS.Palette) {
         let c = CGPoint(x: size.width / 2, y: size.height / 2)
-        if s == .done { burst(in: &g, at: c, size: 11); return }
-        sprite(in: &g, center: c, width: 9, color: color(s), legsOut: false, flipped: s == .error)
+        if s == .done { burst(in: &g, at: c, size: 11, pal: pal); return }
+        sprite(in: &g, center: c, width: 9, color: color(s, pal: pal), legsOut: false, flipped: s == .error)
     }
 }
 
