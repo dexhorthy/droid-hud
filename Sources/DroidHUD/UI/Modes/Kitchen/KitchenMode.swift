@@ -6,7 +6,9 @@ import SwiftUI
 /// What each thing means:
 /// - **Ticket** = a droid on the line: cooking (working) or stuck (error). The ticket's text is the
 ///   droid's title, with a prefix its neighbours share dropped. Idle and finished droids are not
-///   tickets; they're counted in the quiet bottom line ("14 resting · 3 served").
+///   tickets. A station with nobody on the line gets one faint row, its name and "7 resting"; when
+///   there's no room for those rows they fold into the quiet bottom line ("14 resting · 3 served").
+/// - **Header** = only what needs attention ("2 ask chef", "1 error"); it's gone on a calm day.
 /// - **Position**: the orange "Ask chef" rail sits at the top and exists only while a droid needs you,
 ///   longest wait first. Below it, one rail per station (workstream): stations with an error first,
 ///   then the busiest. Within a rail, stuck tickets first, then the longest cooking.
@@ -42,11 +44,11 @@ struct KitchenModeView: View {
     private var m: Metrics {
         switch ctx.sizeClass {
         case .strip: return Metrics(style: .slip, minTicket: 168, ticketHeight: max(24, ctx.size.height - 24), pad: DS.space(3))
-        case .compact: return Metrics(style: .slip, minTicket: 150, ticketHeight: 30, pad: DS.space(3))
+        case .compact: return Metrics(style: .card, minTicket: 200, ticketHeight: 48, pad: DS.space(3))
         // Cards are at least 200pt wide so a two-line title stays whole; narrow windows get one per line.
-        case .column: return Metrics(style: .card, minTicket: 120, ticketHeight: 44, pad: DS.space(3))
-        case .regular: return Metrics(style: .card, minTicket: 200, ticketHeight: 44, pad: DS.space(4))
-        case .large: return Metrics(style: .card, minTicket: 200, ticketHeight: 44, pad: DS.space(4))
+        case .column: return Metrics(style: .card, minTicket: 120, ticketHeight: 48, pad: DS.space(3))
+        case .regular: return Metrics(style: .card, minTicket: 200, ticketHeight: 48, pad: DS.space(4))
+        case .large: return Metrics(style: .card, minTicket: 200, ticketHeight: 48, pad: DS.space(4))
         }
     }
 
@@ -78,24 +80,37 @@ struct KitchenModeView: View {
         GeometryReader { geo in
             let m = self.m
             let width = geo.size.width - 2 * m.pad
-            let footer = KitchenLayout.footer(ctx.droids)
-            let railsHeight = geo.size.height - 2 * m.pad - 18 - DS.space(2) - (footer == nil ? 0 : 24)
+            let attention = headline.isEmpty ? 0 : 18 + DS.space(2)
+            let rails = KitchenLayout.rails(ctx.droids)
+            let quietStations = KitchenLayout.quiet(ctx.droids)
             let fit = KitchenLayout.fit(width: Double(width), minTicket: Double(m.minTicket), gap: Double(m.gap))
-            let plan = KitchenLayout.plan(KitchenLayout.rails(ctx.droids), perLine: fit.perLine, height: Double(railsHeight),
-                                          lineHeight: Double(m.ticketHeight + m.clip + m.gap),
-                                          railOverhead: Double(m.label))
+            // The footer's room is always reserved, so quiet rows never push it off.
+            let railsHeight = geo.size.height - 2 * m.pad - attention - 24 - DS.space(2)
+            let planFor = { (h: CGFloat) in
+                KitchenLayout.plan(rails, perLine: fit.perLine, height: Double(railsHeight),
+                                   lineHeight: Double(h + m.clip + m.gap), railOverhead: Double(m.label),
+                                   quiet: quietStations.count, quietHeight: Double(Self.quietRow))
+            }
+            // Short cards when every ticket they'd show has a one-line title, else room for two lines.
+            let short = planFor(Self.shortCard)
+            let tall = m.style == .card && !oneLine(short, ticketWidth: CGFloat(fit.ticket))
+            let ticketH = m.style == .card && !tall ? Self.shortCard : m.ticketHeight
+            let plan = ticketH == Self.shortCard ? short : planFor(ticketH)
+            let quietShown = Array(quietStations.prefix(plan.quiet))
+            let footer = KitchenLayout.footer(ctx.droids, shown: quietShown.reduce(0) { $0 + $1.resting })
             VStack(alignment: .leading, spacing: DS.space(2)) {
-                header
+                if !headline.isEmpty { header }
                 if ctx.droids.isEmpty {
                     quiet("Kitchen closed")
-                } else if plan.rails.isEmpty {
+                } else if plan.rails.isEmpty && quietShown.isEmpty {
                     quiet("Nothing cooking")
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(plan.rails.enumerated()), id: \.element.name) { i, rail in
                             railView(rail, shown: plan.shown(i), hidden: plan.hidden(i), perLine: plan.perLine,
-                                     ticketWidth: CGFloat(fit.ticket), width: width, now: now)
+                                     ticketWidth: CGFloat(fit.ticket), ticketHeight: ticketH, width: width, now: now)
                         }
+                        ForEach(quietShown, id: \.name) { s in quietRow(s, width: width) }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
                     .clipped()
@@ -106,15 +121,39 @@ struct KitchenModeView: View {
         }
     }
 
-    /// Only counts that aren't zero; on a calm kitchen this is just "12 cooking".
-    /// When the words don't fit, the cooking count goes first (the rails show it anyway).
-    private var header: some View {
-        let all = KitchenLayout.headline(ctx.droids)
-        return ViewThatFits(in: .horizontal) {
-            headerRow(all)
-            headerRow(all.filter { $0.status != .working })
+    static let quietRow: CGFloat = 18
+    static let shortCard: CGFloat = 32
+
+    /// Whether every ticket title fits on one line at this width (estimated from an average glyph width),
+    /// so cards can be the shorter height.
+    private func oneLine(_ plan: KitchenLayout.Plan, ticketWidth: CGFloat) -> Bool {
+        plan.rails.indices.allSatisfy { i in
+            plan.rails[i].droids.prefix(plan.shown(i)).allSatisfy { d in
+                let room = Double(ticketWidth) - 16 - 8 - 40 - (d.status == .error ? 44 : 0)
+                return Double((titles[d.id] ?? d.title).count) * 6.4 <= room
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 18, maxHeight: 18, alignment: .leading)
+    }
+
+    private func quietRow(_ s: KitchenLayout.QuietStation, width: CGFloat) -> some View {
+        HStack(spacing: DS.space(2)) {
+            Text(s.name).dsLabel(pal.faint, in: pal).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: DS.space(2))
+            Text("\(s.resting) resting").dsLabel(pal.faint, in: pal).lineLimit(1).fixedSize()
+        }
+        .frame(width: width, height: Self.quietRow, alignment: .bottomLeading)
+        .help(KitchenLayout.resting(ctx.droids).filter { KitchenLayout.station($0) == s.name }
+            .map { titles[$0.id] ?? $0.title }.joined(separator: "\n"))
+    }
+
+    /// Needs-you and error counts only; cooking is what the rails already show.
+    private var headline: [(count: Int, word: String, status: ModeStatus)] {
+        KitchenLayout.headline(ctx.droids).filter { $0.status != .working }
+    }
+
+    /// Only counts that aren't zero; on a calm kitchen this is just "12 cooking".
+    private var header: some View {
+        headerRow(headline).frame(maxWidth: .infinity, minHeight: 18, maxHeight: 18, alignment: .leading)
     }
 
     private func headerRow(_ items: [(count: Int, word: String, status: ModeStatus)]) -> some View {
@@ -135,7 +174,7 @@ struct KitchenModeView: View {
     }
 
     private func railView(_ rail: KitchenLayout.Rail, shown: Int, hidden: Int, perLine: Int, ticketWidth: CGFloat,
-                          width: CGFloat, now: Date) -> some View {
+                          ticketHeight: CGFloat, width: CGFloat, now: Date) -> some View {
         let m = self.m
         let list = Array(rail.droids.prefix(shown))
         let starts = Array(stride(from: 0, to: max(list.count, 1), by: max(perLine, 1)))
@@ -150,15 +189,15 @@ struct KitchenModeView: View {
             .frame(width: width, height: m.label, alignment: .bottomLeading)
             ForEach(starts, id: \.self) { start in
                 let slice = Array(list[min(start, list.count)..<min(start + perLine, list.count)])
-                RailLine(width: width, accent: ask, drawn: start == 0) {
+                RailLine(width: width, accent: ask) {
                     HStack(alignment: .top, spacing: m.gap) {
                         ForEach(slice) { d in
-                            ticket(d, width: ticketWidth, now: now)
+                            ticket(d, width: ticketWidth, height: ticketHeight, now: now)
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                 }
-                .frame(height: m.ticketHeight + m.clip + m.gap, alignment: .topLeading)
+                .frame(height: ticketHeight + m.clip + m.gap, alignment: .topLeading)
             }
         }
     }
@@ -178,7 +217,7 @@ struct KitchenModeView: View {
         GeometryReader { geo in
             let m = self.m
             let footer = KitchenLayout.footer(ctx.droids)
-            let summaryW: CGFloat = geo.size.width >= 600 ? 120 : 0
+            let summaryW: CGFloat = geo.size.width >= 600 && !headline.isEmpty ? 120 : 0
             let footW: CGFloat = footer == nil ? 0 : 110
             let width = geo.size.width - summaryW - footW - 2 * m.pad - 2 * DS.space(3)
             let all = tickets
@@ -188,7 +227,7 @@ struct KitchenModeView: View {
             HStack(alignment: .center, spacing: DS.space(3)) {
                 if summaryW > 0 {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(KitchenLayout.headline(ctx.droids).prefix(2), id: \.word) { item in
+                        ForEach(headline.prefix(2), id: \.word) { item in
                             Text("\(item.count) \(item.word)")
                                 .dsLabel(item.status == .waiting ? pal.accent : item.status == .error ? pal.error : pal.text2, in: pal)
                                 .lineLimit(1)
@@ -203,7 +242,7 @@ struct KitchenModeView: View {
                                 .font(pal.sans(13)).foregroundStyle(pal.text2).padding(.top, m.clip + 4)
                         }
                         ForEach(all.prefix(shown)) { d in
-                            ticket(d, width: CGFloat(fit.ticket), now: now)
+                            ticket(d, width: CGFloat(fit.ticket), height: m.ticketHeight, now: now)
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                         if shown < all.count {
@@ -223,9 +262,9 @@ struct KitchenModeView: View {
 
     // MARK: Pieces
 
-    private func ticket(_ d: ModeDroid, width: CGFloat, now: Date) -> some View {
-        KitchenTicket(droid: d, title: titles[d.id] ?? d.title, style: m.style,
-                      size: CGSize(width: width, height: m.ticketHeight), clip: m.clip,
+    private func ticket(_ d: ModeDroid, width: CGFloat, height: CGFloat, now: Date) -> some View {
+        KitchenTicket(droid: d, title: titles[d.id] ?? d.title, station: KitchenLayout.station(d), style: m.style,
+                      size: CGSize(width: width, height: height), clip: m.clip,
                       seconds: KitchenLayout.elapsed(d, now: now), pal: pal)
             .onTapGesture { ctx.open(d.id) }
     }
@@ -244,15 +283,11 @@ private struct RailLine<Content: View>: View {
     @Environment(\.modePalette) private var pal
     let width: CGFloat
     let accent: Bool
-    /// Only a rail's first line draws the bar; wrapped lines hang from the same rail.
-    var drawn = true
     @ViewBuilder let content: Content
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if drawn {
-                Rectangle().fill(accent ? pal.accent : pal.lineStrong).frame(width: width, height: DS.Stroke.line).offset(y: 2)
-            }
+            Rectangle().fill(accent ? pal.accent : pal.lineStrong).frame(width: width, height: DS.Stroke.line).offset(y: 2)
             content
         }
         .frame(width: width, alignment: .topLeading)
@@ -263,6 +298,7 @@ private struct RailLine<Content: View>: View {
 private struct KitchenTicket: View {
     let droid: ModeDroid
     let title: String
+    let station: String
     let style: KitchenModeView.Style
     let size: CGSize
     let clip: CGFloat
@@ -293,9 +329,9 @@ private struct KitchenTicket: View {
                 .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(border, lineWidth: DS.Stroke.line))
                 .contentShape(Rectangle())
         }
-        .help("\(droid.title)\n\(state) · \(KitchenLayout.timer(seconds))")
+        .help("\(droid.title)\n\(station)\n\(state) · \(KitchenLayout.timer(seconds))")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(droid.title), \(state), \(KitchenLayout.timer(seconds))")
+        .accessibilityLabel("\(droid.title), \(station), \(state), \(KitchenLayout.timer(seconds))")
     }
 
     private var border: Color {
@@ -307,9 +343,9 @@ private struct KitchenTicket: View {
             Text(title).font(pal.sans(13)).foregroundStyle(pal.text)
                 .lineLimit(2).truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(KitchenLayout.timer(seconds)).font(pal.mono(10)).monospacedDigit().foregroundStyle(timerInk)
+            HStack(alignment: .firstTextBaseline, spacing: DS.space(1)) {
                 if droid.status == .error { Text("error").dsLabel(pal.error, in: pal) }
+                Text(KitchenLayout.timer(seconds)).font(pal.mono(10)).monospacedDigit().foregroundStyle(timerInk)
             }
             .lineLimit(1)
             .fixedSize()

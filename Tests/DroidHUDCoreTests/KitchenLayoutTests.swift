@@ -94,6 +94,41 @@ final class KitchenLayoutTests: XCTestCase {
         XCTAssertEqual(narrow.hidden(0), 9 - narrow.lines[0])
     }
 
+    func testQuietStationsAreThoseWithOnlyRestingDroids() {
+        let list = [d("w", .working, ws: "busy"), d("i1", .idle, ws: "busy"), d("i2", .idle, ws: "prep"),
+                    d("i3", .idle, ws: "prep"), d("i4", .idle, ws: "ops"), d("a", .waiting, ws: "ops"),
+                    d("s", .done, ws: "ops")]
+        XCTAssertEqual(KitchenLayout.quiet(list), [.init(name: "prep", resting: 2), .init(name: "ops", resting: 1)])
+        XCTAssertEqual(KitchenLayout.footer(list), "4 resting · 1 served")
+        XCTAssertEqual(KitchenLayout.footer(list, shown: 3), "1 resting · 1 served")
+    }
+
+    /// The live fleet's calm shape at 296×445: one busy station with 12 cooking, five quiet ones.
+    func testCalmFleetShowsEveryQuietStationAt296x445() {
+        let busy = (0..<12).map { d("w\($0)", .working, ws: "droid-hud", start: Double($0)) }
+        let resting = ["prep", "research", "security", "ops", "web"].enumerated().flatMap { i, ws in
+            (0...i).map { d("\(ws)-\($0)", .idle, ws: ws) }
+        }
+        let all = busy + resting
+        let quiet = KitchenLayout.quiet(all)
+        XCTAssertEqual(quiet.count, 5)
+        // Compact metrics: 12pt padding, 32pt one-line cards with 5pt clip and 4pt gap, 18pt labels,
+        // 24pt footer plus 8pt spacing, no header on a calm day.
+        let fit = KitchenLayout.fit(width: 296 - 24, minTicket: 200, gap: 4)
+        XCTAssertEqual(fit.perLine, 1)
+        let plan = KitchenLayout.plan(KitchenLayout.rails(all), perLine: fit.perLine, height: 445 - 24 - 24 - 8,
+                                      lineHeight: 32 + 5 + 4, railOverhead: 18, quiet: quiet.count, quietHeight: 18)
+        XCTAssertEqual(plan.rails.map(\.name), ["droid-hud"])
+        XCTAssertEqual(plan.quiet, 5)
+        XCTAssertGreaterThanOrEqual(plan.shown(0), 6)
+        XCTAssertNil(KitchenLayout.footer(all, shown: quiet.reduce(0) { $0 + $1.resting }))
+        // Short on room, quiet rows fold into the footer before the busy station loses its ticket.
+        let tight = KitchenLayout.plan(KitchenLayout.rails(all), perLine: 1, height: 100, lineHeight: 41,
+                                       railOverhead: 18, quiet: 5, quietHeight: 18)
+        XCTAssertEqual(tight.shown(0), 1)
+        XCTAssertEqual(tight.quiet, 2)
+    }
+
     func testEveryDroidIsShownOrCountedAt0_1_12_60() {
         for n in [0, 1, 12, 60] {
             let all = ModeDroid.demo(count: n)
