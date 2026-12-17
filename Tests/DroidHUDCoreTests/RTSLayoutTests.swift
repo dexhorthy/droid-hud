@@ -20,7 +20,7 @@ final class RTSLayoutTests: XCTestCase {
         return u
     }
 
-    func testGroupsByCountThenNameUnassignedLast() {
+    func testGroupsByWeightThenNameUnassignedLast() {
         XCTAssertEqual(RTSLayout.groups(calmFleet),
                        ["droid-hud", "Vulnerability discovery & remediation", "Automated research & discovery",
                         "droid-hud-local", "migration", nil])
@@ -134,6 +134,35 @@ final class RTSLayoutTests: XCTestCase {
         XCTAssertEqual(RTSLayout.hitTest(m.units, at: CGPoint(x: p.x + 3, y: p.y), tolerance: 8), "w")
         XCTAssertNil(RTSLayout.hitTest(m.units, at: CGPoint(x: p.x + 30, y: p.y), tolerance: 8))
         XCTAssertEqual(RTSLayout.territory(m, at: CGPoint(x: 150, y: 150)), 1)
+    }
+
+    func testActiveDroidsWeighThreeTimesIdleOnes() {
+        let m = RTSLayout.map(calmFleet, size: CGSize(width: 760, height: 480), now: now)
+        let areas = m.territories.map { Double($0.rect.width * $0.rect.height) }
+        let total = areas.reduce(0, +)
+        // droid-hud: 12 working → 36 + 2 = 38 of 38 + 9 + 4 + 3 + 3 + 5 = 62.
+        XCTAssertEqual(areas[0] / total, 38.0 / 62.0, accuracy: 0.01)
+        // Idle-only workstreams shrink to compact tiles.
+        XCTAssertEqual(areas[1] / total, 9.0 / 62.0, accuracy: 0.01)
+        XCTAssertEqual(RTSLayout.weight([unit("a", "x", .waiting), unit("b", "x", .idle)]), 2 + 3 + 1)
+    }
+
+    func testGroupsOrderByWeightNotHeadcount() {
+        var u = (0..<5).map { unit("i\($0)", "quiet", .idle) }
+        u += (0..<2).map { unit("w\($0)", "busy", .working) }
+        XCTAssertEqual(RTSLayout.groups(u), ["busy", "quiet"])
+    }
+
+    func testGarrisonPlacesIdleSquaresInsideTheBase() {
+        let u = (0..<7).map { unit("i\($0)", "x", .idle) } + [unit("w", "x", .working)]
+        let size = CGSize(width: 500, height: 400)
+        XCTAssertEqual(RTSLayout.map(u, size: size, now: now).units.filter { $0.status == .idle }.count, 0)
+        let m = RTSLayout.map(u, size: size, now: now, garrison: true)
+        let idle = m.units.filter { $0.status == .idle }
+        XCTAssertEqual(idle.count, 7)
+        for p in idle { XCTAssertTrue(m.territories[0].base.contains(p.point)) }
+        XCTAssertEqual(Set(idle.map(\.id)).count, 7)
+        XCTAssertEqual(RTSLayout.garrisonSlots(base: CGRect(x: 0, y: 0, width: 24, height: 24), count: 9).count, 4)
     }
 
     func testAge() {

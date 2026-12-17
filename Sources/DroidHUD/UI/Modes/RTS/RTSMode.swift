@@ -6,14 +6,18 @@ import SwiftUI
 // Position: each workstream holds one territory; working and failed droids stand in it, fanned east to south of the
 //   base, further out the longer they have been working (log scale: the faint rings mark 15m, 1h and 4h; 8h is the
 //   far edge). Droids waiting on you queue at the base's right edge.
-// Size: a territory's area and its base grow with the workstream's droid count, so the busiest one dominates.
+// Size: a territory's area follows what it draws: working, waiting and failed droids count three times, idle and
+//   done ones once, so the busy workstream gets most of the map and idle-only ones shrink to tiles. The base grows
+//   with the workstream's droid count.
 // Colour: units take their status colour; orange appears only on droids waiting for you. The base shows idle
 //   droids as a count, and done ones as "✓ n", only when there are any.
 // Motion: none of its own. Units step outward as their time working grows, on each refresh.
-// Labels: on a big map (regular and large, when every territory has room) each territory carries its workstream's
-//   full name and there is no list. Otherwise territories carry a number and the control-group list below is the
-//   legend: number, full workstream name, non-zero counts. Click a row or a territory to highlight it; click a unit
-//   to open its droid.
+// Large: idle droids are small squares in their base's garrison with the count under it, and each field or waiting
+//   unit carries its short title.
+// Labels: in a regular window where every territory has room, each territory carries its workstream's full name and
+//   there is no list. Otherwise territories carry a number and the control-group list (beside the map at large,
+//   below it elsewhere) is the legend: number, full workstream name, non-zero counts. Click a row or a territory to
+//   highlight it; click a unit to open its droid.
 
 enum RTSMode {
     static let descriptor = ModeDescriptor(
@@ -40,7 +44,7 @@ struct RTSView: View {
                 switch ctx.sizeClass {
                 case .strip:
                     roster(names, horizontal: true).padding(.horizontal, DS.space(3))
-                case .regular, .large where named:
+                case .regular where named:
                     VStack(spacing: 0) {
                         callout
                         RTSField(ctx: ctx, units: units, named: true, selected: $selected, hoveredGroup: hoveredGroup)
@@ -73,12 +77,14 @@ struct RTSView: View {
     }
 
     private var map: some View {
-        RTSField(ctx: ctx, units: units, named: false, selected: $selected, hoveredGroup: hoveredGroup)
+        RTSField(ctx: ctx, units: units, named: false, detailed: ctx.sizeClass == .large,
+                 selected: $selected, hoveredGroup: hoveredGroup)
     }
 
-    /// Whether every territory of a full-window map is big enough to carry its name, so the list can go.
+    /// Whether every territory of a full-window regular map is big enough to carry its name, so the list can go.
+    /// Large windows always keep the side-column list.
     private var namesFitOnMap: Bool {
-        guard ctx.sizeClass == .regular || ctx.sizeClass == .large else { return false }
+        guard ctx.sizeClass == .regular else { return false }
         let callout: CGFloat = ctx.droids.contains { $0.status == .waiting } ? 24 : 0
         let m = RTSLayout.map(units, size: CGSize(width: ctx.size.width, height: ctx.size.height - callout),
                               now: ctx.now, header: RTSField.nameHeader)
@@ -153,6 +159,8 @@ struct RTSField: View {
     let units: [RTSUnit]
     /// Territories carry their workstream's name instead of a number badge.
     let named: Bool
+    /// Large map: idle droids are squares in their base's garrison, and units carry their titles.
+    var detailed = false
     @Binding var selected: Int?
     let hoveredGroup: Int?
     @State private var hoveredUnit: String?
@@ -161,7 +169,8 @@ struct RTSField: View {
     var body: some View {
         GeometryReader { geo in
             let m = RTSLayout.map(units, size: geo.size, now: ctx.now,
-                                  header: named ? Self.nameHeader : RTSLayout.badgeHeader, pitch: 12 * glyphScale)
+                                  header: named ? Self.nameHeader : RTSLayout.badgeHeader, pitch: 12 * glyphScale,
+                                  garrison: detailed)
             Canvas { g, _ in draw(m, in: g) }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
@@ -232,12 +241,68 @@ struct RTSField: View {
         }
         for t in m.territories { drawBase(t, in: g) }
         for u in m.units {
-            RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: glyphScale, pal: pal, in: g)
+            // Garrisoned idle squares stay small so a grid of them fits inside the base.
+            let k = u.status == .idle ? 1 : glyphScale
+            RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: k, pal: pal, in: g)
             if u.id == hoveredUnit {
-                g.stroke(Path(ellipseIn: CGRect(x: u.point.x - 7, y: u.point.y - 7, width: 14, height: 14)),
+                let r = 7 * k
+                g.stroke(Path(ellipseIn: CGRect(x: u.point.x - r, y: u.point.y - r, width: r * 2, height: r * 2)),
                          with: .color(pal.text), lineWidth: DS.Stroke.line)
             }
         }
+        if detailed { drawUnitLabels(m, in: g) }
+    }
+
+    /// Each field and waiting unit's short title beside it, in 13pt secondary ink, cut at the tail to fit its
+    /// territory. Tried on the roomier side first, then the other; a label that would overlap a unit, a base, a territory label
+    /// or another unit label is left out (the tooltip still has it).
+    private func drawUnitLabels(_ m: RTSMap, in g: GraphicsContext) {
+        let droids = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let r = 6 * glyphScale
+        let glyphs = m.units.filter { $0.status != .idle }
+            .map { (id: $0.id, box: CGRect(x: $0.point.x - r, y: $0.point.y - r, width: r * 2, height: r * 2)) }
+        var blocked: [CGRect] = m.territories.flatMap { t in
+            [labelRect(t).insetBy(dx: -2, dy: -2), t.base.insetBy(dx: -2, dy: -2),
+             CGRect(x: t.base.minX, y: t.base.maxY + 2, width: 90, height: 16)]
+        }
+        let font = pal.sans(13)
+        for u in m.units where u.status != .idle {
+            guard let d = droids[u.id], let t = m.territories.first(where: { $0.number == u.number }) else { continue }
+            let area = t.rect.insetBy(dx: 4, dy: 2)
+            let title = ctx.title(d)
+            let rightRoom = area.maxX - (u.point.x + r + 3), leftRoom = (u.point.x - r - 3) - area.minX
+            for right in rightRoom >= min(leftRoom, 200) ? [true, false] : [false, true] {
+                let x0 = right ? u.point.x + r + 3 : u.point.x - r - 3
+                let room = min(right ? area.maxX - x0 : x0 - area.minX, 200)
+                guard room >= 40, let fit = tailFit(title, width: room, font: font, in: g) else { continue }
+                let box = CGRect(x: right ? x0 : x0 - fit.size.width, y: u.point.y - fit.size.height / 2,
+                                 width: fit.size.width, height: fit.size.height)
+                guard area.contains(box), !blocked.contains(where: { $0.intersects(box) }),
+                      !glyphs.contains(where: { $0.id != u.id && $0.box.intersects(box) }) else { continue }
+                g.draw(fit.text, at: CGPoint(x: box.minX, y: box.midY), anchor: .leading)
+                blocked.append(box.insetBy(dx: -2, dy: -1))
+                break
+            }
+        }
+    }
+
+    /// `s` set in `font`, cut at the tail with "…" until it is at most `width` wide; nil if not even a few
+    /// characters fit.
+    private func tailFit(_ s: String, width: CGFloat, font: Font, in g: GraphicsContext)
+        -> (text: GraphicsContext.ResolvedText, size: CGSize)? {
+        func resolve(_ str: String) -> (GraphicsContext.ResolvedText, CGSize) {
+            let t = g.resolve(Text(str).font(font).foregroundColor(pal.text2))
+            return (t, t.measure(in: CGSize(width: CGFloat.infinity, height: 40)))
+        }
+        let full = resolve(s)
+        if full.1.width <= width { return full }
+        var lo = 3, hi = s.count - 1, best: (GraphicsContext.ResolvedText, CGSize)?
+        while lo <= hi {
+            let mid = (lo + hi) / 2
+            let cut = resolve(s.prefix(mid).trimmingCharacters(in: .whitespaces) + "…")
+            if cut.1.width <= width { best = cut; lo = mid + 1 } else { hi = mid - 1 }
+        }
+        return best
     }
 
     /// A territory's full workstream name in the title size, dropping to body size if it needs more than two lines.
@@ -308,6 +373,17 @@ struct RTSField: View {
         let base = Path(roundedRect: t.base, cornerRadius: DS.Radius.sm)
         g.fill(base, with: .color(t.idle > 0 ? pal.surface : pal.surface.opacity(0.4)))
         g.stroke(base, with: .color(t.idle > 0 ? pal.lineStrong : pal.line), lineWidth: DS.Stroke.line)
+        if detailed {
+            // The garrison's squares are drawn with the units; its count goes under the base.
+            var parts: [String] = []
+            if t.idle > 0 { parts.append("\(t.idle) idle") }
+            if t.done > 0 { parts.append("✓ \(t.done)") }
+            if !parts.isEmpty, t.rect.maxY - t.base.maxY >= 16 {
+                g.draw(Text(parts.joined(separator: "  ")).font(pal.mono(10)).foregroundColor(pal.text2),
+                       at: CGPoint(x: t.base.minX, y: t.base.maxY + 4), anchor: .topLeading)
+            }
+            return
+        }
         if t.idle > 0 {
             g.draw(Text("\(t.idle)").font(pal.mono(idleSize(t.base.width))).monospacedDigit().foregroundColor(pal.text2),
                    at: CGPoint(x: t.base.midX, y: t.base.midY), anchor: .center)

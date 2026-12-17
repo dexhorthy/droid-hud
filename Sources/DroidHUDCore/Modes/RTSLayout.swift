@@ -60,8 +60,8 @@ public struct RTSMap: Equatable {
     public static let empty = RTSMap(size: .zero, territories: [], units: [])
 }
 
-/// Lays out the RTS view. Each workstream gets a territory from a squarified treemap weighted by its droid count,
-/// with its base in the top-left corner. Working and failed droids fan out east to south of the base, further out the
+/// Lays out the RTS view. Each workstream gets a territory from a squarified treemap weighted by what it draws there
+/// (active droids count three times, resting ones once), with its base in the top-left corner. Working and failed droids fan out east to south of the base, further out the
 /// longer they have been working (log scale, `horizon` at the far edge). Waiting droids queue on the base's right
 /// edge. Idle and done droids stay in the base as counts.
 public enum RTSLayout {
@@ -70,10 +70,11 @@ public enum RTSLayout {
     /// Rings drawn in the largest territory to read distance as time.
     public static let rings: [(label: String, seconds: TimeInterval)] = [("15m", 900), ("1h", 3600), ("4h", 14_400)]
 
-    /// Workstream names in control-group order: most droids first, then by name, unassigned (nil) last.
+    /// Workstream names in control-group order: heaviest territory first (see `weight`), then by name, unassigned
+    /// (nil) last.
     public static func groups(_ units: [RTSUnit]) -> [String?] {
-        var counts: [String?: Int] = [:]
-        for u in units { counts[u.group, default: 0] += 1 }
+        var counts: [String?: Double] = [:]
+        for u in units { counts[u.group, default: 0] += weight(u.status) }
         return counts.keys.sorted { a, b in
             switch (a, b) {
             case (nil, _?): return false
@@ -86,8 +87,17 @@ public enum RTSLayout {
         }
     }
 
-    /// Territory weight: droid count plus a little, so a one-droid workstream still has room for its base.
-    public static func weight(_ count: Int) -> Double { Double(count) + 2 }
+    /// What one droid adds to its territory's weight. Working, waiting and failed droids are drawn out in the field,
+    /// so they count three times; idle and done ones only sit in the base.
+    public static func weight(_ status: ModeStatus) -> Double {
+        switch status {
+        case .working, .waiting, .error: return 3
+        case .idle, .done: return 1
+        }
+    }
+
+    /// A territory's weight: its droids' weights plus a little, so a quiet workstream still has room for its base.
+    public static func weight(_ group: [RTSUnit]) -> Double { group.reduce(2) { $0 + weight($1.status) } }
 
     /// 0...1 distance from the base for a droid working this long: log scale, so minutes and hours both read.
     public static func reach(_ seconds: TimeInterval) -> Double {
@@ -159,13 +169,15 @@ public enum RTSLayout {
     /// Height kept clear at the top of each territory for its label: the number badge by default, or a name.
     public static let badgeHeader: CGFloat = 22
 
+    /// `garrison` places idle droids as units in a grid inside their base (capacity permitting) instead of only
+    /// counting them.
     public static func map(_ units: [RTSUnit], size: CGSize, now: Date, header: CGFloat = badgeHeader,
-                           pitch: CGFloat = 12) -> RTSMap {
+                           pitch: CGFloat = 12, garrison: Bool = false) -> RTSMap {
         let names = groups(units)
         guard !names.isEmpty, size.width > 0, size.height > 0 else { return RTSMap(size: size, territories: [], units: []) }
         var members: [String?: [RTSUnit]] = [:]
         for u in units { members[u.group, default: []].append(u) }
-        let rects = treemap(names.map { weight(members[$0]?.count ?? 0) }, in: CGRect(origin: .zero, size: size))
+        let rects = treemap(names.map { weight(members[$0] ?? []) }, in: CGRect(origin: .zero, size: size))
 
         var territories: [RTSTerritory] = []
         var placed: [RTSPlacedUnit] = []
@@ -202,8 +214,24 @@ public enum RTSLayout {
                                 y: base.minY + pitch / 2 + CGFloat(k % perColumn) * pitch)
                 placed.append(RTSPlacedUnit(id: u.id, status: u.status, number: i + 1, point: p, heading: 0, reach: 0))
             }
+            if garrison {
+                for (k, p) in garrisonSlots(base: base, count: t.idle).enumerated() {
+                    let u = group.filter { $0.status == .idle }.sorted { $0.id < $1.id }[k]
+                    placed.append(RTSPlacedUnit(id: u.id, status: .idle, number: i + 1, point: p, heading: 0, reach: 0))
+                }
+            }
         }
         return RTSMap(size: size, territories: territories, units: placed)
+    }
+
+    /// Centres of up to `count` idle squares in a grid inside a base, 10pt apart; as many as fit.
+    public static func garrisonSlots(base: CGRect, count: Int) -> [CGPoint] {
+        let pitch: CGFloat = 10
+        let per = max(0, Int((base.width - 4) / pitch))
+        let n = min(count, per * per)
+        return (0..<n).map { k in
+            CGPoint(x: base.minX + 2 + pitch / 2 + CGFloat(k % per) * pitch, y: base.minY + 2 + pitch / 2 + CGFloat(k / per) * pitch)
+        }
     }
 
     /// Angle of field slot `k` of `n`: spread evenly from east (0) to south (π/2), one unit straight down the diagonal.
