@@ -17,10 +17,11 @@ public enum CardHandLayout {
     public struct Stats: Equatable, Sendable {
         /// Tokens spent, 1...9 (one per 50k, rounded up); nil when usage is unknown.
         public let cost: Int?
-        /// Progress, 0...9. Live sessions report no progress, so it falls back to age:
-        /// one point per 10 minutes since the droid started, rounded up.
+        /// Progress, 0...9. Live sessions report no progress, so it falls back to age on a doubling
+        /// scale (1 under two minutes, then one more each time the age doubles, 9 from about 4 hours), which keeps long-running droids apart instead of all reading 9.
         public let attack: Int
-        /// Freshness, 0...9: 9 when just active, one less every 10 minutes, 0 on error.
+        /// Freshness, 0...9, also on a doubling scale: 9 within a minute of activity, one less each time
+        /// the quiet time in minutes doubles, at least 1; 0 on error.
         public let health: Int
     }
 
@@ -33,7 +34,7 @@ public enum CardHandLayout {
         } else if let progress {
             attack = Int((min(max(progress, 0), 1) * 9).rounded())
         } else if let startedAt {
-            attack = min(9, Int((max(now.timeIntervalSince(startedAt), 0) / 600).rounded(.up)))
+            attack = min(9, 1 + doublings(minutes: now.timeIntervalSince(startedAt) / 120))
         } else {
             attack = 0
         }
@@ -41,11 +42,16 @@ public enum CardHandLayout {
         if status == .error {
             health = 0
         } else if let last = lastActivity {
-            health = max(1, 9 - Int(max(now.timeIntervalSince(last), 0) / 600))
+            health = max(1, 9 - doublings(minutes: now.timeIntervalSince(last) / 60))
         } else {
             health = 5
         }
         return Stats(cost: cost, attack: attack, health: health)
+    }
+
+    /// 0 under a minute, then floor(log2(minutes)) + 1: 1 at 1 min, 2 at 2, 3 at 4, 4 at 8, ... 8 at 128.
+    static func doublings(minutes: Double) -> Int {
+        minutes < 1 ? 0 : Int(log2(minutes).rounded(.down)) + 1
     }
 
     public struct Card: Equatable, Sendable {

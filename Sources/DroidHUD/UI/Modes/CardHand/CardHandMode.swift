@@ -236,12 +236,24 @@ struct CardHandView: View {
             }
             return
         }
-        let artY = w >= 56 ? r.minY + r.height * 0.36 : r.midY
-        Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: artY), radius: min(w * 0.07, 4), time: time)
-        // Title, two lines, on roomy cards.
+        let titleColor = d.status == .waiting ? DS.accent : DS.textDim
         if w >= 56 {
-            let text = Text(d.title).font(DS.mono(8)).foregroundColor(d.status == .waiting ? DS.accent : DS.textDim)
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.minY + r.height * 0.36), radius: min(w * 0.07, 4), time: time)
+            let text = Text(d.title).font(DS.mono(8)).foregroundColor(titleColor)
             g.draw(text, in: CGRect(x: r.minX + inset, y: r.minY + r.height * 0.5, width: w - inset * 2, height: 22))
+        } else if w >= 34 {
+            // Narrow cards trade the centred art for the title, so a row of cards never reads as identical:
+            // the glyph moves to the top right corner, opposite the cost.
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.maxX - inset - 3, y: cost.midY), radius: 2.5, time: time)
+            let top = cost.maxY + 3
+            let bottom = r.maxY - inset - badge - 2
+            if bottom - top >= 8 {
+                let lines: CGFloat = bottom - top >= 17 ? 2 : 1
+                let text = Text(d.title).font(DS.mono(7)).foregroundColor(titleColor)
+                g.draw(text, in: CGRect(x: r.minX + inset, y: top, width: w - inset * 2, height: min(bottom - top, lines * 9)))
+            }
+        } else {
+            Self.glyph(d.status, in: &g, at: CGPoint(x: r.midX, y: r.midY), radius: min(w * 0.07, 4), time: time)
         }
         // Attack in a square at the bottom left, health in a diamond at the bottom right.
         let atk = CGRect(x: r.minX + inset, y: r.maxY - inset - badge, width: badge, height: badge)

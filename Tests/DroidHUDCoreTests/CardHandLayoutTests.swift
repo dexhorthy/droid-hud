@@ -45,12 +45,22 @@ final class CardHandLayoutTests: XCTestCase {
     func testStats() {
         let now = Date(timeIntervalSince1970: 10_000)
         let s = CardHandLayout.stats(status: .working, progress: 0.5, tokens: 120_000, lastActivity: now.addingTimeInterval(-1300), now: now)
-        XCTAssertEqual(s, .init(cost: 3, attack: 5, health: 7))
+        XCTAssertEqual(s, .init(cost: 3, attack: 5, health: 4))
         XCTAssertEqual(CardHandLayout.stats(status: .error, progress: nil, tokens: nil, lastActivity: now, now: now),
                        .init(cost: nil, attack: 0, health: 0))
-        // Live sessions carry no progress: attack falls back to age, one point per started 10 minutes.
-        XCTAssertEqual(CardHandLayout.stats(status: .working, progress: nil, tokens: nil,
-                                            startedAt: now.addingTimeInterval(-1300), lastActivity: now, now: now).attack, 3)
+        // Live sessions carry no progress: attack falls back to age on a doubling scale, so droids that have run
+        // for half an hour, three hours and five hours read differently.
+        func attack(ageMinutes m: Double) -> Int {
+            CardHandLayout.stats(status: .working, progress: nil, tokens: nil,
+                                 startedAt: now.addingTimeInterval(-m * 60), lastActivity: now, now: now).attack
+        }
+        XCTAssertEqual([0.5, 3, 21.7, 30, 180, 300].map(attack), [1, 2, 5, 5, 8, 9])
+        // Health falls on a doubling scale too: fresh, a few minutes quiet and an hour quiet differ.
+        func health(quietMinutes m: Double) -> Int {
+            CardHandLayout.stats(status: .working, progress: nil, tokens: nil,
+                                 lastActivity: now.addingTimeInterval(-m * 60), now: now).health
+        }
+        XCTAssertEqual([0.5, 1.5, 3, 10, 45, 90].map(health), [9, 8, 7, 5, 3, 2])
         XCTAssertEqual(CardHandLayout.stats(status: .working, progress: nil, tokens: nil,
                                             startedAt: now.addingTimeInterval(-99_999), lastActivity: now, now: now).attack, 9)
         XCTAssertEqual(CardHandLayout.stats(status: .working, progress: 0.2, tokens: nil,
