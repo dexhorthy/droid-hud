@@ -19,6 +19,11 @@ public actor HUDEngine {
     private var snapshot: HUDSnapshot?
     private var history = ActivityHistory()
     private var failures = 0
+    /// How long `run` waits after the last failed refresh; also what the offline badge counts down.
+    private var retryDelay: TimeInterval = 0
+    /// Longest wait between retries before anything has loaded. With nothing on screen, backing off to
+    /// minutes leaves the HUD saying "Offline" long after the network is back.
+    public static let firstLoadMaxBackoff: TimeInterval = 10
     private var lastFleetFetch: Date?
     private var hudVisible = true
     private var wakeRequested = false
@@ -90,13 +95,12 @@ public actor HUDEngine {
             if failures == 1 && snapshot != nil && !apiError.isAuthProblem {
                 events.append(HUDEvent(kind: .connectionLost, date: now, title: "Lost connection to Factory", detail: apiError.description))
             }
+            retryDelay = failureDelay(apiError)
             switch apiError {
             case .missingAPIKey: connection = .noKey
             case .unauthorized: connection = .unauthorized(apiError.description)
             default:
-                let delay = scheduler.nextDelay(anyActive: false, hudVisible: hudVisible, consecutiveFailures: failures,
-                                                retryAfter: retryAfter(apiError))
-                connection = failures < 2 ? .degraded(apiError.description) : .offline(apiError.description, retryAt: now.addingTimeInterval(delay))
+                connection = failures < 2 ? .degraded(apiError.description) : .offline(apiError.description, retryAt: now.addingTimeInterval(retryDelay))
             }
             return publish(events: events, error: apiError)
         }
@@ -108,6 +112,14 @@ public actor HUDEngine {
         return update
     }
 
+    private func failureDelay(_ e: APIError) -> TimeInterval {
+        if e.isAuthProblem { return scheduler.maxBackoff }
+        let server = retryAfter(e)
+        let delay = scheduler.nextDelay(anyActive: false, hudVisible: hudVisible, consecutiveFailures: failures, retryAfter: server)
+        // A server's Retry-After is honoured; only our own backoff is capped.
+        return snapshot == nil && server == nil ? min(delay, Self.firstLoadMaxBackoff) : delay
+    }
+
     private func retryAfter(_ e: APIError) -> TimeInterval? {
         if case .rateLimited(let r) = e { return r }
         return nil
@@ -116,13 +128,12 @@ public actor HUDEngine {
     private func run() async {
         while !Task.isCancelled {
             let update = await tick()
-            var delay: TimeInterval
-            if let err = update.lastError, err.isAuthProblem {
-                delay = scheduler.maxBackoff
+            let delay: TimeInterval
+            if update.lastError != nil {
+                delay = retryDelay
             } else {
                 let active = snapshot?.sessions.contains { $0.isActive } ?? false
-                delay = scheduler.nextDelay(anyActive: active, hudVisible: hudVisible, consecutiveFailures: failures,
-                                            retryAfter: update.lastError.flatMap(retryAfter))
+                delay = scheduler.nextDelay(anyActive: active, hudVisible: hudVisible, consecutiveFailures: 0)
             }
             wakeRequested = false
             let deadline = Date().addingTimeInterval(delay)
