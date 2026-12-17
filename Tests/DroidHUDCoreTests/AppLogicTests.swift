@@ -84,11 +84,45 @@ final class AppLogicTests: XCTestCase {
 
     func testNextNeedingSessionWrapsAround() {
         let snap = HUDSnapshot(fetchedAt: now, sessions: [session("a", .needsInput), session("b", .running), session("c", .needsInput)])
-        XCTAssertEqual(snap.nextNeedingSession(after: nil)?.id, "a")
-        XCTAssertEqual(snap.nextNeedingSession(after: "a")?.id, "c")
-        XCTAssertEqual(snap.nextNeedingSession(after: "c")?.id, "a")
-        XCTAssertEqual(snap.nextNeedingSession(after: "b")?.id, "a")
+        XCTAssertEqual(snap.nextNeedingSession(after: nil, now: now)?.id, "a")
+        XCTAssertEqual(snap.nextNeedingSession(after: "a", now: now)?.id, "c")
+        XCTAssertEqual(snap.nextNeedingSession(after: "c", now: now)?.id, "a")
+        XCTAssertEqual(snap.nextNeedingSession(after: "b", now: now)?.id, "a")
         XCTAssertNil(HUDSnapshot(fetchedAt: now).nextNeedingSession(after: nil))
+    }
+
+    func testWaitingQueuePutsTheLongestWaitFirst() {
+        var recent = session("recent", .needsInput)
+        recent.attention = Attention(kind: .askUser, since: now.addingTimeInterval(-60).epochMillis)
+        var old = session("old", .needsInput)
+        old.attention = Attention(kind: .permission, since: now.addingTimeInterval(-3600).epochMillis)
+        let noStamp = session("nostamp", .needsInput) // falls back to updatedAt, 3 min ago
+        let snap = HUDSnapshot(fetchedAt: now, sessions: [recent, session("busy", .running), noStamp, old])
+        XCTAssertEqual(snap.waitingQueue(now: now).map(\.id), ["old", "nostamp", "recent"])
+        XCTAssertEqual(snap.nextNeedingSession(after: nil, now: now)?.id, "old")
+        XCTAssertEqual(snap.nextNeedingSession(after: "recent", now: now)?.id, "old")
+        XCTAssertEqual(old.waited(now: now), 3600)
+        XCTAssertNil(session("busy", .running).waited(now: now))
+    }
+
+    func testRepoSummariesCountStatesCreditsAndDistinctPRs() {
+        func s(_ id: String, _ state: DroidState, repo: String?, credits: Double, prs: [String] = [], ago: TimeInterval) -> DroidSession {
+            var d = session(id, state)
+            d.repo = repo; d.credits = credits; d.pullRequests = prs; d.updatedAt = now.addingTimeInterval(-ago)
+            return d
+        }
+        let snap = HUDSnapshot(fetchedAt: now, sessions: [
+            s("1", .running, repo: "acme/web", credits: 100, prs: ["u1"], ago: 600),
+            s("2", .needsInput, repo: "acme/web", credits: 50, prs: ["u1", "u2"], ago: 300),
+            s("3", .idle, repo: "acme/api", credits: 10, ago: 60),
+            s("4", .queued, repo: nil, credits: 999, ago: 0),
+        ])
+        let repos = snap.repoSummaries()
+        XCTAssertEqual(repos.map(\.name), ["acme/api", "acme/web"])
+        let web = repos[1]
+        XCTAssertEqual([web.total, web.running, web.waiting, web.idle, web.pullRequests], [2, 1, 1, 0, 2])
+        XCTAssertEqual(web.credits, 150)
+        XCTAssertEqual(web.lastActive, now.addingTimeInterval(-300))
     }
 
     func testListNavigationClampsAtEnds() {

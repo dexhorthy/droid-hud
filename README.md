@@ -84,6 +84,7 @@ swift run droidhud approve <id>    # allow a pending permission prompt once
 swift run droidhud doctor          # check the key and API access
 swift run droidhud digest          # what happened today, ready to paste into a stand-up
 swift run droidhud prs             # every pull request your droids linked, newest first
+swift run droidhud repos           # droids, PRs and credits per repository
 swift run droidhud status --json   # machine-readable output for scripts
 swift run droidhud help
 ```

@@ -131,10 +131,10 @@ extension SnapshotExporter {
 }
 
 extension HUDSnapshot {
-    /// The droid waiting on the user after `currentId`, wrapping around. Starts from the first
-    /// waiting droid when `currentId` is nil or not waiting.
-    public func nextNeedingSession(after currentId: String?) -> DroidSession? {
-        let needing = needsInput
+    /// The droid waiting on the user after `currentId` in the waiting queue (longest wait first),
+    /// wrapping around. Starts from the longest wait when `currentId` is nil or not waiting.
+    public func nextNeedingSession(after currentId: String?, now: Date = Date()) -> DroidSession? {
+        let needing = waitingQueue(now: now)
         guard !needing.isEmpty else { return nil }
         let current = currentId.flatMap { id in needing.firstIndex { $0.id == id } }
         return needing[((current ?? -1) + 1) % needing.count]

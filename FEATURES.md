@@ -15,7 +15,7 @@ Status legend:
 4. **done** Attention detection: workstream members via the children endpoint; standalone running sessions by probing pending prompts.
 5. **done** Droid states: needs you, running, queued, idle, archived.
 6. **done** Workstream grouping with orchestrator and agent roles.
-7. **done** Repository and pull request detection from worktrees and GitHub artifacts.
+7. **done** Repository and pull request detection from worktrees and GitHub artifacts. Both fields are optional in the API; sessions without them (such as workstream agents with no worktree) show no repo.
 8. **done** Adaptive polling: 5s while active, 20s idle, 60s hidden, exponential backoff to 5 min, honours Retry-After.
 9. **done** Event diffing (started, finished, needs you, answered, new session, new workstream, automation success and failure, computer offline and online, connection lost and restored).
 10. **done** Activity history and sparklines.
@@ -135,11 +135,18 @@ Status legend:
 91. **built** Dashboard "Pull requests" card: the eight most recent, click to open on GitHub, right-click to select the droid.
 92. **done** Demo droids sometimes open a pull request when they finish.
 
+## Triage
+
+93. **done** Waiting queue: droids that need you, longest wait first. `droidhud needs` uses it, and so does the "next droid that needs you" hotkey.
+94. **built** "waiting 12m" chip on session cards once a droid has waited a minute, with the time it started waiting.
+95. **done** `droidhud repos`: droids, running, waiting, idle, pull requests and credits per repository, with `--json`.
+96. **done** `droidhud open <id>`: prints the session's Factory link and opens it in the browser when run in a terminal.
+
 ## Honest writes
 
-93. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
+97. **done** Write audit: the app writes only through three documented endpoints (answer prompt, send message, interrupt). The test suite checks them against the OpenAPI spec when it is available. Refused writes (403 or 409) explain themselves and open the session in Factory; interrupt sends no body, as the spec defines.
 
 ## Planned
 
-94. **planned** Desktop widget.
-95. **planned** Screenshots in the README.
+98. **planned** Desktop widget.
+99. **planned** Screenshots in the README.

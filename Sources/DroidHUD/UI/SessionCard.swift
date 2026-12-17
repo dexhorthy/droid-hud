@@ -136,8 +136,13 @@ struct SessionCard: View {
 
     @ViewBuilder private func chips(_ colors: ThemeColors) -> some View {
         let hasChips = !session.pullRequests.isEmpty || session.messageCount > 0 || session.computerOnline == false
+            || isStalled || workstreamTitle != nil || waitedLabel != nil
         if hasChips {
             HStack(spacing: 4) {
+                if let waited = waitedLabel {
+                    Chip(text: waited, systemImage: "bell", tint: colors.state(.needsInput))
+                        .help(session.waitingSince.map { "Waiting since \(HUDFormat.timeOfDay($0))" } ?? "")
+                }
                 ForEach(session.pullRequests.prefix(2), id: \.self) { pr in
                     Button { if let u = URL(string: pr) { NSWorkspace.shared.open(u) } } label: {
                         Chip(text: HUDFormat.pullRequestLabel(pr), systemImage: "arrow.triangle.pull", tint: colors.accent)
@@ -163,6 +168,12 @@ extension SessionCard {
     private var isStalled: Bool {
         guard let stall = store.settings.watch.stallAfter else { return false }
         return session.isStalled(now: Date(), after: stall)
+    }
+
+    /// "waiting 12m" once a droid has waited on the user for a minute or more.
+    private var waitedLabel: String? {
+        guard let waited = session.waited(now: Date()), waited >= 60 else { return nil }
+        return "waiting \(HUDFormat.shortAge(waited))"
     }
 
     private var quietLabel: String {

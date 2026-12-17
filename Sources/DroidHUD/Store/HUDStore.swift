@@ -360,6 +360,6 @@ final class HUDStore: ObservableObject {
     }
 
     /// The session the user most likely wants to deal with next.
-    var nextNeedingSession: DroidSession? { snapshot.needsInput.first }
+    var nextNeedingSession: DroidSession? { snapshot.waitingQueue().first }
 }
 #endif

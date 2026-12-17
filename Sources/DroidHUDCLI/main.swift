@@ -14,7 +14,7 @@ droidhud — a heads-up display for your Factory droids
 USAGE
   droidhud [status] [filter…]        Snapshot of every droid (default)
   droidhud watch [filter…]           Live, auto-refreshing HUD with an event feed
-  droidhud needs                     Only droids waiting on you, with their prompts
+  droidhud needs                     Droids waiting on you, longest wait first, with their prompts
   droidhud workstreams               Workstreams and their agents
   droidhud show <id>                 One session in detail, with recent messages
   droidhud search <query>            Search across session messages
@@ -31,6 +31,8 @@ USAGE
   droidhud doctor                    Check the key, connectivity and API access
   droidhud digest [hours]            What happened today (or in the last N hours)
   droidhud prs [filter…]             Pull requests your droids opened, newest first
+  droidhud repos                     Droids, credits and PRs per repository
+  droidhud open <id>                 Open a session in Factory (prints the link)
 
 OPTIONS
   --demo            Use the built-in simulated account (no key needed)
@@ -41,7 +43,7 @@ OPTIONS
   --stall M         watch: flag running droids quiet for M minutes (default 20, 0 = off)
   --budget N        watch: alert once today's credits reach N
   --remind M        watch: remind once a droid has waited on you M minutes (default 15, 0 = off)
-  --json            status, needs, prs: print JSON instead of a table
+  --json            status, needs, prs, repos: print JSON instead of a table
 
 The API key comes from FACTORY_API_KEY or ~/.config/droid-hud/config.json.
 Filters use the HUD query language, e.g. `droidhud status is:running repo:web -is:idle`.
@@ -201,6 +203,27 @@ func renderEvent(_ e: HUDEvent, _ st: Style) -> String {
 
 // MARK: Commands
 
+func prettyJSON<T: Encodable>(_ value: T) throws -> String {
+    let enc = JSONEncoder()
+    enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    enc.dateEncodingStrategy = .iso8601
+    return String(decoding: try enc.encode(value), as: UTF8.self)
+}
+
+/// Best effort: `open` on macOS, `xdg-open` elsewhere. The link is printed either way.
+func openInBrowser(_ url: URL) {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    #if os(macOS)
+    p.arguments = ["open", url.absoluteString]
+    #else
+    p.arguments = ["xdg-open", url.absoluteString]
+    #endif
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    try? p.run()
+}
+
 func makeClient(_ o: Options) -> FactoryClient {
     if o.demo { return DemoTransport.client(world: DemoWorld(seed: UInt64(Date().timeIntervalSince1970))) }
     guard let resolved = CredentialResolver.resolve(keychainKey: nil) else {
@@ -242,7 +265,7 @@ func runMain() async {
     let st = Style(on: o.color)
     let command = o.positional.first ?? "status"
     let knownCommands: Set<String> = ["status", "watch", "needs", "workstreams", "show", "search", "reply", "approve", "deny", "answer",
-                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs"]
+                                      "interrupt", "automations", "computers", "stats", "export", "whoami", "doctor", "digest", "prs", "repos", "open"]
     let cmd = knownCommands.contains(command) ? command : "status"
     let args = knownCommands.contains(command) ? Array(o.positional.dropFirst()) : o.positional
     o.positional = args
@@ -264,12 +287,13 @@ func runMain() async {
 
         case "needs":
             var snap = try await loader.load(includeFleet: false, previous: nil)
+            let queue = snap.waitingQueue()
             if o.json {
-                snap.sessions = snap.needsInput
+                snap.sessions = queue
                 print(try SnapshotExporter.json(snap)); return
             }
-            if snap.needsInput.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
-            for s in snap.needsInput {
+            if queue.isEmpty { print(st.green("✓ Nobody is waiting on you.")); return }
+            for s in queue {
                 let waited = s.waited(now: Date()).map { "  waiting " + HUDFormat.duration($0) } ?? ""
                 print(st.bold(st.yellow("◆ \(s.title)")) + st.yellow(waited) + st.dim("  \(s.id)"))
                 for e in s.elicitations {
@@ -475,12 +499,7 @@ func runMain() async {
         case "prs":
             let snap = try await loader.load(includeFleet: false, previous: nil)
             let links = snap.pullRequestLinks(in: SessionQuery(args.joined(separator: " ")).filter(snap.sessions))
-            if o.json {
-                let enc = JSONEncoder()
-                enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-                enc.dateEncodingStrategy = .iso8601
-                print(String(decoding: try enc.encode(links), as: UTF8.self)); return
-            }
+            if o.json { print(try prettyJSON(links)); return }
             if links.isEmpty { print(st.dim("No linked pull requests.")); return }
             let width = terminalWidth()
             for l in links {
@@ -489,6 +508,25 @@ func runMain() async {
                 print(st.bold(label) + " " + state + " " + HUDFormat.truncate(l.sessionTitle, max(10, width - 64)) + st.dim("  " + HUDFormat.relative(l.updatedAt)))
                 print(st.dim("  " + l.url))
             }
+
+        case "repos":
+            let snap = try await loader.load(includeFleet: false, previous: nil)
+            let repos = snap.repoSummaries()
+            if o.json { print(try prettyJSON(repos)); return }
+            if repos.isEmpty { print(st.dim("No sessions with a known repository. The repo comes from a session's worktree or its GitHub links.")); return }
+            print(st.dim(pad("REPO", 30) + pad("DROIDS", 8) + pad("RUN", 5) + pad("WAIT", 6) + pad("IDLE", 6) + pad("PRS", 5) + pad("CREDITS", 10) + "ACTIVE"))
+            for r in repos {
+                let wait = r.waiting > 0 ? st.yellow(pad("\(r.waiting)", 6)) : pad("\(r.waiting)", 6)
+                let run = r.running > 0 ? st.green(pad("\(r.running)", 5)) : pad("\(r.running)", 5)
+                print(st.bold(pad(r.name, 30)) + pad("\(r.total)", 8) + run + wait + pad("\(r.idle)", 6) + pad("\(r.pullRequests)", 5)
+                      + pad(HUDFormat.credits(r.credits), 10) + st.dim(HUDFormat.relative(r.lastActive)))
+            }
+
+        case "open":
+            let id = await resolveId(args.first, in: client, loader: loader)
+            guard let url = FactoryLinks.session(id) else { fail(APIError.notFound("no Factory link for \(id)")) }
+            print(url.absoluteString)
+            if isatty(STDOUT_FILENO) != 0 { openInBrowser(url) }
 
         case "doctor":
             let source = o.demo ? CredentialSource.demo : CredentialResolver.resolve(keychainKey: nil)?.source
