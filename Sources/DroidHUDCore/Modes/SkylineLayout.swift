@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Status of one tower, mirroring the app's `ModeStatus` so this file stays Foundation-only.
 public enum SkylineStatus: String, CaseIterable, Sendable {
@@ -124,6 +127,15 @@ public enum SkylineLayout {
         return minHeightFraction + (1 - minHeightFraction) * min(1, max(0, f))
     }
 
+    /// Log-scaled height spread across the city's own range (smallest tower at `minHeightFraction`,
+    /// largest at 1), so a city of similar-sized droids still shows a varied skyline.
+    public static func heightFraction(work: Double, minWork: Double, maxWork: Double) -> Double {
+        let lo = log1p(max(0, minWork)), hi = log1p(max(0, maxWork))
+        guard hi - lo > 0.05 else { return heightFraction(work: work, maxWork: maxWork) }
+        let f = (log1p(max(0, work)) - lo) / (hi - lo)
+        return minHeightFraction + (1 - minHeightFraction) * min(1, max(0, f))
+    }
+
     /// Oldest droids stand on the left ("old town"); new construction goes up on the right.
     public static func ordered(_ inputs: [SkylineInput]) -> [SkylineInput] {
         inputs.sorted { a, b in
@@ -169,6 +181,9 @@ public enum SkylineLayout {
         let rowH = (rect.height - metrics.rowGap * CGFloat(rowsN - 1)) / CGFloat(rowsN)
         let works = list.map { work($0, now: now) }
         let maxWork = works.max() ?? 0
+        let minWork = works.min() ?? 0
+        var ranks = [Int](repeating: 0, count: n)
+        for (r, i) in works.indices.sorted(by: { (works[$0], $0) < (works[$1], $1) }).enumerated() { ranks[i] = r }
 
         var rows: [SkylineRow] = []
         for r in 0..<rowsN {
@@ -192,7 +207,10 @@ public enum SkylineLayout {
             let gap = min(metrics.gap, cellW * 0.25)
             let widthJitter = 0.78 + 0.22 * h0
             let bodyW = max(1, (cellW - gap) * CGFloat(widthJitter))
-            let hf = heightFraction(work: works[i], maxWork: maxWork)
+            // Half log-scale, half rank: keeps big gaps visible without one outlier flattening the rest.
+            let logF = heightFraction(work: works[i], minWork: minWork, maxWork: maxWork)
+            let rankF = n > 1 ? minHeightFraction + (1 - minHeightFraction) * Double(ranks[i]) / Double(n - 1) : 1
+            let hf = (logF + rankF) / 2
             let usable = max(1, rowH - metrics.headroom)
             let bodyH = max(metrics.pitch * 1.5, usable * CGFloat(hf))
             let body = CGRect(x: lot.midX - bodyW / 2, y: row.ground - bodyH, width: bodyW, height: bodyH)
