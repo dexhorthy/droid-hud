@@ -2,6 +2,7 @@
 enum ModeRegistry {
     static let all: [ModeDescriptor] = [
         CardsMode.descriptor,
+        DeparturesMode.descriptor,
         DotsMode.descriptor,
         ListMode.descriptor,
         PetsMode.descriptor,
