@@ -32,6 +32,18 @@ final class ProbePlannerTests: XCTestCase {
         XCTAssertEqual(seen, Set(ids))
     }
 
+    func testBudgetOfOneStillRotates() {
+        var cursor = 0
+        var seen = Set<String>()
+        for _ in 0..<ids.count {
+            let p = ProbePlanner.plan(candidates: ids, cap: 1, cursor: cursor)
+            XCTAssertEqual(p.ids.count, 1)
+            seen.formUnion(p.ids)
+            cursor = p.nextCursor
+        }
+        XCTAssertEqual(seen, Set(ids), "a single leftover slot walks every candidate")
+    }
+
     func testZeroCapAndEmptyCandidates() {
         XCTAssertEqual(ProbePlanner.plan(candidates: ids, cap: 0, cursor: 3).ids, [])
         XCTAssertEqual(ProbePlanner.plan(candidates: ids, cap: 0, cursor: 3).nextCursor, 3)
