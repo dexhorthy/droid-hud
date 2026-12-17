@@ -4,6 +4,7 @@ enum ModeRegistry {
         AirTrafficMode.descriptor,
         CardsMode.descriptor,
         DeparturesMode.descriptor,
+        DotMatrixMode.descriptor,
         DotsMode.descriptor,
         FogOfWarMode.descriptor,
         HighScoresMode.descriptor,
