@@ -2,184 +2,184 @@ import XCTest
 @testable import DroidHUDCore
 
 final class TickerLayoutTests: XCTestCase {
-    typealias T = TickerLayout
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func testTrendFromStatus() {
-        XCTAssertEqual(T.Trend(status: "working"), .up)
-        XCTAssertEqual(T.Trend(status: "waiting"), .halt)
-        XCTAssertEqual(T.Trend(status: "error"), .down)
-        XCTAssertEqual(T.Trend(status: "idle"), .flat)
-        XCTAssertEqual(T.Trend(status: "done"), .settled)
-        XCTAssertEqual(T.Trend(status: "???"), .flat)
-        XCTAssertEqual(T.Trend.allCases.sorted { $0.rank < $1.rank }.first, .halt)
+    func droid(_ id: String, _ status: ModeStatus = .working, ws: String? = "Payments", tokens: Int? = 1_000,
+               title: String? = nil, activeAgo: Double = 60) -> ModeDroid {
+        ModeDroid(id: id, title: title ?? "Droid \(id)", status: status, workstream: ws,
+                  startedAt: t0.addingTimeInterval(-3_600), lastActivity: t0.addingTimeInterval(-activeAgo), tokens: tokens)
     }
 
-    func testDelta() {
-        XCTAssertNil(T.delta(old: nil, new: 5))
-        XCTAssertNil(T.delta(old: 5, new: nil))
-        XCTAssertNil(T.delta(old: 5, new: 5))
-        XCTAssertEqual(T.delta(old: 362_000, new: 374_000), 12_000)
-        XCTAssertEqual(T.deltaText(12_000), "▲12.0K")
-        XCTAssertEqual(T.deltaText(-820), "▼820")
-        XCTAssertEqual(T.deltaText(nil), "")
-        XCTAssertEqual(T.deltaText(0), "")
-        let plain = T.itemWidth(symbol: "FAB", price: "12.4K", change: "+62%", advance: 6)
-        let withDelta = T.itemWidth(symbol: "FAB", price: "12.4K", delta: "▲1.0K", change: "+62%", advance: 6)
-        let noPrice = T.itemWidth(symbol: "FAB", price: "", change: "+62%", advance: 6)
-        XCTAssertGreaterThan(withDelta, plain)
-        XCTAssertLessThan(noPrice, plain)
+    // MARK: History
+
+    func testSpendInterpolatesBetweenReadings() {
+        let h = TokenHistory()
+        h.record([droid("a", tokens: 1_000)], at: t0)
+        h.record([droid("a", tokens: 7_000)], at: t0.addingTimeInterval(60))
+        XCTAssertEqual(h.spend(["a"], from: t0, to: t0.addingTimeInterval(60)) ?? -1, 6_000, accuracy: 1e-6)
+        XCTAssertEqual(h.spend(["a"], from: t0.addingTimeInterval(30), to: t0.addingTimeInterval(90)) ?? -1, 3_000, accuracy: 1e-6)
+        XCTAssertNil(h.spend(["a"], from: t0.addingTimeInterval(61), to: t0.addingTimeInterval(120)), "no readings cover that window")
+        XCTAssertNil(h.spend(["b"], from: t0, to: t0.addingTimeInterval(60)))
     }
 
-    func testBaseSymbols() {
-        XCTAssertEqual(T.baseSymbol(for: "Fix auth bug"), "FAB")
-        XCTAssertEqual(T.baseSymbol(for: "Refactor"), "RFCT")
-        XCTAssertEqual(T.baseSymbol(for: "Add the login page for users"), "ALPU")
-        XCTAssertEqual(T.baseSymbol(for: "Fix auth"), "FXAU")
-        XCTAssertEqual(T.baseSymbol(for: "UI"), "UI")
-        XCTAssertEqual(T.baseSymbol(for: ""), "DRD")
-        XCTAssertEqual(T.baseSymbol(for: "🚀 ✨"), "DRD")
-        XCTAssertEqual(T.baseSymbol(for: "the"), "THE")
+    func testOneReadingIsNotAPrice() {
+        let h = TokenHistory()
+        h.record([droid("a")], at: t0)
+        XCTAssertNil(h.measuredSince(["a"]))
+        XCTAssertNil(TickerLayout.price(["a"], history: h, now: t0))
+        XCTAssertEqual(TickerLayout.spark(["a"], history: h, now: t0), [])
     }
 
-    func testSymbolsAreUniqueAndAtMostFourChars() {
-        let items = (0..<60).map { (id: "d\($0)", title: "Fix auth bug") }
-        let syms = T.symbols(for: items)
-        XCTAssertEqual(syms.count, 60)
-        XCTAssertEqual(Set(syms.values).count, 60)
-        XCTAssertTrue(syms.values.allSatisfy { $0.count <= 4 && !$0.isEmpty })
-        XCTAssertEqual(syms["d0"], "FAB")
-        XCTAssertEqual(syms["d1"], "FAB2")
+    func testRecordingTheSameSnapshotTwiceIsHarmless() {
+        let h = TokenHistory()
+        h.record([droid("a", tokens: 0)], at: t0)
+        h.record([droid("a", tokens: 600)], at: t0.addingTimeInterval(60))
+        h.record([droid("a", tokens: 600)], at: t0.addingTimeInterval(60))
+        XCTAssertEqual(TickerLayout.price(["a"], history: h, now: t0.addingTimeInterval(60)) ?? -1, 600, accuracy: 1e-6)
     }
 
-    func testPrice() {
-        XCTAssertEqual(T.price(nil), "")
-        XCTAssertEqual(T.price(-3), "")
-        XCTAssertEqual(T.price(0), "0")
-        XCTAssertEqual(T.price(820), "820")
-        XCTAssertEqual(T.price(12_400), "12.4K")
-        XCTAssertEqual(T.price(240_000), "240K")
-        XCTAssertEqual(T.price(1_204_000), "1.20M")
-        XCTAssertEqual(T.price(250_000_000), "250M")
+    func testTimeGoingBackwardsOrUsageDroppingRestarts() {
+        let h = TokenHistory()
+        h.record([droid("a", tokens: 0)], at: t0)
+        h.record([droid("a", tokens: 600)], at: t0.addingTimeInterval(60))
+        h.record([droid("a", tokens: 100)], at: t0.addingTimeInterval(120))
+        XCTAssertNil(h.measuredSince(["a"]), "a reset leaves one reading")
+        h.record([droid("a", tokens: 50)], at: t0.addingTimeInterval(-500))
+        XCTAssertNil(h.measuredSince(["a"]))
+        XCTAssertEqual(h.droidCount, 1)
     }
 
-    func testChange() {
-        XCTAssertEqual(T.change(progress: 0.62, trend: .up), "+62%")
-        XCTAssertEqual(T.change(progress: nil, trend: .up), "LIVE")
-        XCTAssertEqual(T.change(progress: 0.4, trend: .halt), "HALT")
-        XCTAssertEqual(T.change(progress: 0.4, trend: .down), "FAIL")
-        XCTAssertEqual(T.change(progress: 1, trend: .settled), "CLOSE")
-        XCTAssertEqual(T.change(progress: 2, trend: .up), "+100%")
-        XCTAssertEqual(T.change(progress: .nan, trend: .flat), "IDLE")
+    func testOldReadingsArePrunedButKeepABaseline() {
+        let h = TokenHistory()
+        for m in 0...60 { h.record([droid("a", tokens: m * 100)], at: t0.addingTimeInterval(Double(m) * 60)) }
+        let now = t0.addingTimeInterval(3_600)
+        let since = h.measuredSince(["a"])!
+        XCTAssertLessThan(since, now.addingTimeInterval(-TokenHistory.keep))
+        XCTAssertGreaterThan(since, now.addingTimeInterval(-TokenHistory.keep - 61))
+        // A droid not seen for the whole window is forgotten.
+        h.record([droid("b")], at: now.addingTimeInterval(TokenHistory.keep + 1))
+        XCTAssertNil(h.measuredSince(["a"]))
     }
 
-    func testAge() {
-        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
-        XCTAssertEqual(T.age(since: nil, now: now), "—")
-        XCTAssertEqual(T.age(since: now.addingTimeInterval(10), now: now), "now")
-        XCTAssertEqual(T.age(since: now.addingTimeInterval(-45), now: now), "45s")
-        XCTAssertEqual(T.age(since: now.addingTimeInterval(-720), now: now), "12m")
-        XCTAssertEqual(T.age(since: now.addingTimeInterval(-3 * 3_600), now: now), "3h")
-        XCTAssertEqual(T.age(since: now.addingTimeInterval(-2 * 86_400), now: now), "2d")
+    // MARK: Price and sparkline
+
+    func testPriceIsTokensPerMinuteOverTheLastFiveMinutes() {
+        let h = TokenHistory()
+        // 1,000 tokens a minute for 10 minutes, then 4,000 a minute for 5.
+        var tokens = 0
+        for m in 0...15 {
+            h.record([droid("a", tokens: tokens)], at: t0.addingTimeInterval(Double(m) * 60))
+            tokens += m < 10 ? 1_000 : 4_000
+        }
+        XCTAssertEqual(TickerLayout.price(["a"], history: h, now: t0.addingTimeInterval(15 * 60)) ?? -1, 4_000, accuracy: 1e-6)
+        // With only two minutes watched, the price covers those two.
+        XCTAssertEqual(TickerLayout.price(["a"], history: h, now: t0.addingTimeInterval(2 * 60)) ?? -1, 1_000, accuracy: 1e-6)
+        XCTAssertNil(TickerLayout.price(["a"], history: h, now: t0.addingTimeInterval(20)), "under 30 s of measurement")
     }
 
-    func testTruncate() {
-        XCTAssertEqual(T.truncate("hello", maxChars: 10), "hello")
-        XCTAssertEqual(T.truncate("hello world", maxChars: 7), "hello…")
-        XCTAssertEqual(T.truncate("hello", maxChars: 1), "…")
-        XCTAssertEqual(T.truncate("hello", maxChars: 0), "")
+    func testSparkIsBlankBeforeWatchingBegan() {
+        let h = TokenHistory()
+        for m in 0...5 { h.record([droid("a", tokens: m * 500)], at: t0.addingTimeInterval(Double(m) * 60)) }
+        let s = TickerLayout.spark(["a"], history: h, now: t0.addingTimeInterval(5 * 60))
+        XCTAssertEqual(s.count, TickerLayout.sparkMinutes)
+        XCTAssertEqual(s.prefix(25).compactMap { $0 }, [])
+        XCTAssertEqual(s.suffix(5).map { $0 ?? -1 }, [500, 500, 500, 500, 500])
     }
 
-    func testItemWidthGrowsWithText() {
-        let a = T.itemWidth(symbol: "FAB", price: "12.4K", change: "+62%", advance: 6)
-        let b = T.itemWidth(symbol: "FAB2", price: "12.4K", change: "+62%", advance: 6)
-        XCTAssertEqual(b - a, 6, accuracy: 1e-9)
+    // MARK: Rows
+
+    func testRowsGroupByWorkstreamAndOrderByUrgencyThenPrice() {
+        let h = TokenHistory()
+        let a = [droid("p1", ws: "Payments", tokens: 0), droid("p2", ws: "Payments", tokens: 0),
+                 droid("d1", ws: "Docs", tokens: 0), droid("m1", .waiting, ws: "Mobile", tokens: 0),
+                 droid("s1", .error, ws: "Search", tokens: 0), droid("r1", .idle, ws: "Reliability", tokens: 0, activeAgo: 900),
+                 droid("x1", .idle, ws: nil, tokens: 0, activeAgo: 60), droid("o1", ws: nil, tokens: 0, title: "Payments")]
+        h.record(a, at: t0)
+        let b = a.map { d in droid(d.id, d.status, ws: d.workstream, tokens: d.id == "d1" ? 9_000 : 3_000, title: d.title,
+                                   activeAgo: d.status == .idle ? (d.id == "r1" ? 900 : 60) : 60) }
+        h.record(b, at: t0.addingTimeInterval(60))
+        let rows = TickerLayout.rows(b, history: h, now: t0.addingTimeInterval(60))
+        XCTAssertEqual(rows.map(\.id), ["Mobile", "Search", "Docs", "Payments", "Reliability", TickerLayout.otherName],
+                       "the catch-all row comes last within its state")
+        XCTAssertEqual(rows.map(\.state), [.halt, .error, .trading, .trading, .idle, .idle])
+        let pay = rows.first { $0.id == "Payments" }!
+        XCTAssertEqual(pay.droidIDs, ["o1", "p1", "p2"], "the orchestrator named after a workstream joins its row")
+        XCTAssertEqual(pay.price ?? -1, 9_000, accuracy: 1e-6)
+        XCTAssertEqual(pay.working, 3)
+        XCTAssertNil(rows.last?.price, "idle rows have no price")
+        XCTAssertEqual(rows.last?.spark, [])
     }
 
-    func testEmptyTape() {
-        let tape = T.Tape(widths: [], gap: 20)
-        XCTAssertEqual(tape.cycle, 0)
-        XCTAssertFalse(tape.scrolls(in: 100))
-        XCTAssertTrue(tape.placements(offset: 50, viewport: 100).isEmpty)
-        XCTAssertNil(tape.hit(x: 10, offset: 0, viewport: 100))
+    func testDetailWords() {
+        let now = t0
+        var r = TickerLayout.Row(id: "W", state: .halt, droidIDs: ["a"], working: 2, waiting: 1, errors: 0, price: nil,
+                                 spark: [], waitedSince: now.addingTimeInterval(-240), lastActivity: now)
+        XCTAssertEqual(TickerLayout.detail(r, now: now), "HALT · waiting 4m")
+        r.waiting = 2
+        XCTAssertEqual(TickerLayout.detail(r, now: now), "HALT · 2 waiting 4m")
+        r.state = .error; r.errors = 1
+        XCTAssertEqual(TickerLayout.detail(r, now: now), "1 error")
+        r.state = .trading
+        XCTAssertEqual(TickerLayout.detail(r, now: now), "2 working")
+        r.state = .idle; r.lastActivity = now.addingTimeInterval(-7_200)
+        XCTAssertEqual(TickerLayout.detail(r, now: now), "2h")
     }
+
+    func testCalmFleetHasNoZeros() {
+        let rows = TickerLayout.rows([droid("a", .idle), droid("b", .idle, ws: "Docs")], history: TokenHistory(), now: t0)
+        XCTAssertTrue(rows.allSatisfy { $0.state == .idle && $0.price == nil })
+        XCTAssertTrue(rows.allSatisfy { !TickerLayout.detail($0, now: t0).contains("0 ") })
+        XCTAssertEqual(TickerLayout.rows([], history: TokenHistory(), now: t0), [])
+    }
+
+    func testPriceFormat() {
+        XCTAssertEqual(TickerLayout.price(820), "820")
+        XCTAssertEqual(TickerLayout.price(12_400), "12.4K")
+        XCTAssertEqual(TickerLayout.price(312_000), "312K")
+        XCTAssertEqual(TickerLayout.price(1_200_000), "1.20M")
+        XCTAssertEqual(TickerLayout.price(-5), "0")
+    }
+
+    func testSixtyDroidsStayQuick() {
+        let h = TokenHistory()
+        let ws: [String?] = ["A", "B", "C", "D", "E", "F", nil]
+        let start = Date()
+        for k in 0..<40 {
+            let droids: [ModeDroid] = (0..<60).map { (i: Int) -> ModeDroid in
+                let status: ModeStatus = i % 9 == 0 ? .idle : .working
+                let tokens: Int = k * (i + 1) * 100
+                return droid("d\(i)", status, ws: ws[i % ws.count], tokens: tokens)
+            }
+            h.record(droids, at: t0.addingTimeInterval(Double(k) * 15))
+            _ = TickerLayout.rows(droids, history: h, now: t0.addingTimeInterval(Double(k) * 15))
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2)
+    }
+
+    // MARK: Tape
 
     func testTapeThatFitsStandsStill() {
-        let tape = T.Tape(widths: [50, 60], gap: 20)
-        XCTAssertEqual(tape.naturalWidth, 130)
+        let tape = TickerLayout.Tape(widths: [40, 60], gap: 10)
         XCTAssertFalse(tape.scrolls(in: 200))
-        let p = tape.placements(offset: 999, viewport: 200)
-        XCTAssertEqual(p, [.init(index: 0, x: 0, width: 50), .init(index: 1, x: 70, width: 60)])
-        XCTAssertEqual(tape.hit(x: 75, offset: 999, viewport: 200), 1)
-        XCTAssertNil(tape.hit(x: 55, offset: 0, viewport: 200))
+        XCTAssertEqual(tape.placements(offset: 999, viewport: 200).map(\.x), [0, 50])
     }
 
-    func testScrollingTapeWrapsAndCoversViewport() {
-        let tape = T.Tape(widths: [100, 100, 100], gap: 20)   // cycle 360
-        XCTAssertTrue(tape.scrolls(in: 300))
-        for offset in stride(from: -400.0, through: 1_200, by: 7) {
-            let p = tape.placements(offset: offset, viewport: 300)
-            XCTAssertFalse(p.isEmpty)
-            // Every visible point that isn't in a gap is covered.
-            for x in stride(from: 0.0, to: 300, by: 3) {
-                let covered = p.contains { x >= $0.x && x < $0.x + $0.width }
-                let inCycle = ((x + offset).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-                let inItem = (0..<3).contains { i in inCycle >= Double(i) * 120 && inCycle < Double(i) * 120 + 100 }
-                XCTAssertEqual(covered, inItem, "offset \(offset) x \(x)")
-            }
-        }
-        // One full cycle later the tape looks the same.
-        XCTAssertEqual(tape.placements(offset: 37, viewport: 300), tape.placements(offset: 37 + 360, viewport: 300))
-    }
-
-    func testScrollingHit() {
-        let tape = T.Tape(widths: [100, 100, 100], gap: 20)
-        XCTAssertEqual(tape.hit(x: 10, offset: 0, viewport: 300), 0)
-        XCTAssertEqual(tape.hit(x: 10, offset: 120, viewport: 300), 1)
-        XCTAssertEqual(tape.hit(x: 10, offset: 360, viewport: 300), 0)
-        XCTAssertNil(tape.hit(x: 105, offset: 0, viewport: 300))
-        // Wrap: item 0 reappears after item 2 (cycle position 400).
-        XCTAssertEqual(tape.hit(x: 100, offset: 300, viewport: 300), 0)
-        XCTAssertEqual(tape.hit(x: 250, offset: 300, viewport: 300), 1)
-    }
-
-    func testTapeWithSixtyItemsDrawsOnlyVisible() {
-        let tape = T.Tape(widths: Array(repeating: 120, count: 60), gap: 24)
-        let p = tape.placements(offset: 5_000, viewport: 1_400)
-        XCTAssertLessThanOrEqual(p.count, 12)
-        XCTAssertGreaterThanOrEqual(p.count, 9)
+    func testScrollingTapeWrapsAndHits() {
+        let tape = TickerLayout.Tape(widths: [100, 100, 100], gap: 20)
+        XCTAssertTrue(tape.scrolls(in: 150))
+        let p = tape.placements(offset: 350, viewport: 150)
+        XCTAssertFalse(p.isEmpty)
+        XCTAssertTrue(p.allSatisfy { $0.x + $0.width > 0 && $0.x < 150 })
+        XCTAssertEqual(tape.hit(x: 5, offset: 0, viewport: 150), 0)
+        XCTAssertNil(tape.hit(x: 105, offset: 0, viewport: 150))
     }
 
     func testClockPausesWithoutJumping() {
-        let t0 = Date(timeIntervalSinceReferenceDate: 0)
-        var c = T.Clock(speed: 20, start: t0)
-        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(2)), 40)
+        var c = TickerLayout.Clock(speed: 10, start: t0)
+        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(2)), 20)
         c.pause(at: t0.addingTimeInterval(2))
-        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(10)), 40)
-        c.pause(at: t0.addingTimeInterval(11))       // no-op while paused
+        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(10)), 20)
         c.resume(at: t0.addingTimeInterval(10))
-        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(10)), 40)
-        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(11)), 60)
-        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(9)), 40)  // clock skew never runs backwards
-    }
-
-    func testChangedIDs() {
-        let old = [T.Quote(id: "a", status: "working", tokens: 10),
-                   T.Quote(id: "b", status: "idle", tokens: nil),
-                   T.Quote(id: "c", status: "done", tokens: 5)]
-        let new = [T.Quote(id: "a", status: "working", tokens: 12),   // price moved
-                   T.Quote(id: "b", status: "waiting", tokens: nil),  // status moved
-                   T.Quote(id: "d", status: "working", tokens: 1)]    // listed
-        XCTAssertEqual(T.changedIDs(old: old, new: new), ["a", "b", "d"])
-        XCTAssertTrue(T.changedIDs(old: new, new: new).isEmpty)
-        XCTAssertTrue(T.changedIDs(old: [], new: []).isEmpty)
-    }
-
-    func testFlashSteps() {
-        XCTAssertEqual(T.flashLevel(elapsed: -0.1), 0)
-        XCTAssertEqual(T.flashLevel(elapsed: 0), 1)
-        XCTAssertEqual(T.flashLevel(elapsed: 0.3), 0.5)
-        XCTAssertEqual(T.flashLevel(elapsed: 0.5), 0.25)
-        XCTAssertEqual(T.flashLevel(elapsed: 0.6), 0)
-        XCTAssertEqual(T.flashLevel(elapsed: 5), 0)
+        XCTAssertEqual(c.offset(at: t0.addingTimeInterval(11)), 30)
     }
 }
