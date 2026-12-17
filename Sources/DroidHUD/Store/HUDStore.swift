@@ -167,7 +167,7 @@ final class HUDStore: ObservableObject {
             celebrate(update.events)
         }
         let nowBusy = snapshot.sessions.contains { $0.isActive }
-        if wasBusy && !nowBusy && settings.celebrateAllClear && lastUpdated != nil {
+        if wasBusy && !nowBusy && settings.celebrateAllClear && lastUpdated != nil && snapshot.staleSince == nil {
             allClearFlash = true
             // A Task inherits main-actor isolation; DispatchQueue's @Sendable closure would not.
             Task { [weak self] in

@@ -211,7 +211,7 @@ struct HUDHeader: View {
                     .accessibilityAddTraits(.isHeader)
                     .foregroundStyle(colors.secondary)
                 Spacer()
-                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
+                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated, staleSince: store.snapshot.staleSince)
                 ModeSwitcherMenu(tint: colors.secondary)
                 optionsMenu(colors)
                 Button(action: onClose) { Image(systemName: "xmark") }

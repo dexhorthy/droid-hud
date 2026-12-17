@@ -82,6 +82,10 @@ public actor HUDEngine {
         } catch {
             let apiError = (error as? APIError) ?? .transport(String(describing: error))
             failures += 1
+            if var last = snapshot, last.staleSince == nil {
+                last.staleSince = last.fetchedAt
+                snapshot = last
+            }
             var events: [HUDEvent] = []
             if failures == 1 && snapshot != nil && !apiError.isAuthProblem {
                 events.append(HUDEvent(kind: .connectionLost, date: now, title: "Lost connection to Factory", detail: apiError.description))

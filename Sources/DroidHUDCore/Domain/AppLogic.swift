@@ -68,9 +68,20 @@ extension HUDFormat {
 
 extension ConnectionState {
     /// Text for the connection badge: "Live · 12s ago" (or "Demo · 12s ago") once data has arrived, else the label.
-    public func badgeText(lastUpdated: Date?, now: Date = Date()) -> String {
+    /// While the roster on screen is partly or wholly from an earlier refresh it is "Stale · 3m ago", so a
+    /// rate-limited or failed fetch never passes for current data.
+    public func badgeText(lastUpdated: Date?, staleSince: Date? = nil, now: Date = Date()) -> String {
+        if let staleSince, showsStaleness { return "Stale · \(HUDFormat.relative(staleSince, now: now))" }
         guard isHealthy, let lastUpdated else { return label }
         return "\(self == .demo ? "Demo" : "Live") · \(HUDFormat.relative(lastUpdated, now: now))"
+    }
+
+    /// A missing or rejected key is its own problem; every other state can show old data as stale.
+    public var showsStaleness: Bool {
+        switch self {
+        case .noKey, .unauthorized: return false
+        default: return true
+        }
     }
 
     /// SF Symbol for the menu bar icon given the fleet's counts.
