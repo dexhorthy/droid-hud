@@ -192,6 +192,26 @@ final class RTSLayoutTests: XCTestCase {
         XCTAssertEqual(RTSLayout.garrisonSlots(base: CGRect(x: 0, y: 0, width: 24, height: 24), count: 9).count, 4)
     }
 
+    func testCrowdedNamedMapFallsBackToBadgesOnNarrowTiles() {
+        // 60 droids over 10 workstreams in a regular window: some tiles are too small to hold a name.
+        let statuses: [ModeStatus] = [.working, .idle, .working, .done, .waiting, .error]
+        let u = (0..<60).map { i in unit("d\(i)", i % 10 == 9 ? nil : "workstream \(i % 10)", statuses[i % 6], minutes: Double(5 + i * 7)) }
+        let m = RTSLayout.map(u, size: CGSize(width: 420, height: 496), now: now, header: 44, pitch: 16.8)
+        XCTAssertEqual(m.territories.count, 10)
+        let named = m.territories.filter { RTSLayout.carriesName($0, header: 44) }
+        XCTAssertFalse(named.isEmpty)
+        for t in m.territories where !RTSLayout.carriesName(t, header: 44) {
+            // A fallback tile still has room for its badge inside it.
+            XCTAssertTrue(t.rect.contains(t.badge) || t.rect.width < 20 || t.rect.height < 18)
+        }
+        let tiny = RTSTerritory(name: "x", number: 1, rect: CGRect(x: 0, y: 0, width: 40, height: 200),
+                                base: CGRect(x: 6, y: 44, width: 20, height: 20), total: 1, working: 0, waiting: 0, idle: 1, error: 0, done: 0)
+        XCTAssertFalse(RTSLayout.carriesName(tiny, header: 44))
+        let short = RTSTerritory(name: "x", number: 1, rect: CGRect(x: 0, y: 0, width: 200, height: 50),
+                                 base: CGRect(x: 24, y: 6, width: 20, height: 20), total: 1, working: 0, waiting: 0, idle: 1, error: 0, done: 0)
+        XCTAssertFalse(RTSLayout.carriesName(short, header: 44))
+    }
+
     func testAge() {
         XCTAssertEqual(RTSLayout.age(42), "42s")
         XCTAssertEqual(RTSLayout.age(720), "12m")

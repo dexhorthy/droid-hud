@@ -89,7 +89,8 @@ struct RTSView: View {
         let callout: CGFloat = ctx.droids.contains { $0.status == .waiting } ? 24 : 0
         let m = RTSLayout.map(units, size: CGSize(width: ctx.size.width, height: ctx.size.height - callout),
                               now: ctx.now, header: RTSField.nameHeader(.large))
-        return m.territories.allSatisfy { $0.rect.width >= 120 && $0.rect.height >= 100 }
+        // Names drop to 13pt over two lines and cut in the middle, so a narrow idle tile still holds one.
+        return m.territories.allSatisfy { $0.rect.width >= 96 && $0.rect.height >= 90 }
     }
 
     private func divider(vertical: Bool) -> some View {
@@ -122,8 +123,9 @@ struct RTSView: View {
 
 enum RTSGlyph {
     /// Working: a chevron facing away from its base. Waiting: an orange ring around a dot. Error: a filled square.
-    static func draw(_ s: ModeStatus, at p: CGPoint, heading: Double, scale k: CGFloat = 1, pal: DS.Palette, in g: GraphicsContext) {
-        let c = pal.status(s)
+    static func draw(_ s: ModeStatus, at p: CGPoint, heading: Double, scale k: CGFloat = 1, pal: DS.Palette,
+                     color: Color? = nil, in g: GraphicsContext) {
+        let c = color ?? pal.status(s)
         func box(_ r: CGFloat) -> CGRect { CGRect(x: p.x - r * k, y: p.y - r * k, width: 2 * r * k, height: 2 * r * k) }
         switch s {
         case .working:
@@ -237,7 +239,7 @@ struct RTSField: View {
 
     /// Where a territory's label goes: its number badge, or its name across the top.
     private func labelRect(_ t: RTSTerritory) -> CGRect {
-        named ? CGRect(x: t.rect.minX + 8, y: t.rect.minY + 6, width: t.rect.width - 16,
+        named && RTSLayout.carriesName(t, header: Self.nameHeader(ctx.sizeClass)) ? CGRect(x: t.rect.minX + 8, y: t.rect.minY + 6, width: t.rect.width - 16,
                        height: Self.nameHeader(ctx.sizeClass) - 10) : t.badge
     }
 
@@ -275,11 +277,12 @@ struct RTSField: View {
             // Garrisoned idle squares stay small so a grid of them fits inside the base.
             let k = u.status == .idle ? 1 : glyphScale
             RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: k, pal: pal, in: g)
-            if let start = pulses[u.id], let p = RTSLayout.pulsePhase(elapsed: date.timeIntervalSince(start)) {
-                // Activity pulse: a ring that widens and fades once, in the unit's own colour.
-                let r = (5 + 9 * CGFloat(p)) * k
-                g.stroke(Path(ellipseIn: CGRect(x: u.point.x - r, y: u.point.y - r, width: r * 2, height: r * 2)),
-                         with: .color(pal.status(u.status).opacity(0.7 * (1 - p))), lineWidth: DS.Stroke.emphasis)
+            if u.status != .waiting, let start = pulses[u.id],
+               let p = RTSLayout.pulsePhase(elapsed: date.timeIntervalSince(start)) {
+                // Activity blink: the unit flashes to full ink and settles back to its colour, once. Not a ring, so it
+                // never reads as the needs-you ripple.
+                RTSGlyph.draw(u.status, at: u.point, heading: u.heading, scale: k, pal: pal,
+                              color: pal.text.opacity(1 - p), in: g)
             }
             if u.id == hoveredUnit {
                 let r = 7 * k
@@ -352,8 +355,9 @@ struct RTSField: View {
     }
 
     /// A territory's workstream name: title size at large, dropping to body size if it needs more than two lines;
-    /// body size elsewhere. A name that still doesn't fit is cut in the middle (the tooltip has it in full).
-    private func drawName(_ t: RTSTerritory, in g: GraphicsContext) {
+    /// body size elsewhere. A name that still doesn't fit is cut in the middle (the tooltip has it in full). Returns
+    /// false, drawing nothing, when not even a cut name fits.
+    private func drawName(_ t: RTSTerritory, in g: GraphicsContext) -> Bool {
         let box = labelRect(t)
         let color = t.name == nil ? pal.text2 : pal.text
         let name = t.name ?? "Unassigned"
@@ -363,9 +367,9 @@ struct RTSField: View {
         func fits(_ r: GraphicsContext.ResolvedText) -> Bool {
             r.measure(in: CGSize(width: box.width, height: .infinity)).height <= box.height
         }
-        if ctx.sizeClass == .large, case let big = resolve(name, 15), fits(big) { g.draw(big, in: box); return }
+        if ctx.sizeClass == .large, case let big = resolve(name, 15), fits(big) { g.draw(big, in: box); return true }
         let text = resolve(name, 13)
-        if fits(text) { g.draw(text, in: box); return }
+        if fits(text) { g.draw(text, in: box); return true }
         var lo = 2, hi = name.count - 1, best: GraphicsContext.ResolvedText?
         while lo <= hi {
             let keep = (lo + hi) / 2
@@ -373,7 +377,9 @@ struct RTSField: View {
                               + String(name.suffix(keep / 2)).trimmingCharacters(in: .whitespaces), 13)
             if fits(cut) { best = cut; lo = keep + 1 } else { hi = keep - 1 }
         }
-        if let best { g.draw(best, in: box) }
+        guard let best else { return false }
+        g.draw(best, in: box)
+        return true
     }
 
     /// Faint 15m / 1h / 4h rings around the biggest base, so distance reads as time. Each label goes at the first
@@ -432,10 +438,8 @@ struct RTSField: View {
     private func countFitsUnderBase(_ t: RTSTerritory) -> Bool { t.rect.maxY - t.base.maxY >= 16 }
 
     private func drawBase(_ t: RTSTerritory, in g: GraphicsContext) {
-        if named {
-            drawName(t, in: g)
-        } else {
-            // Number badge, the key into the list.
+        // Number badge: the key into the list, and the label of last resort on a named map.
+        if !named || !RTSLayout.carriesName(t, header: Self.nameHeader(ctx.sizeClass)) || !drawName(t, in: g) {
             let badge = Path(roundedRect: t.badge, cornerRadius: DS.Radius.xs)
             g.stroke(badge, with: .color(pal.lineStrong), lineWidth: DS.Stroke.line)
             g.draw(Text("\(t.number)").font(pal.mono(10)).foregroundColor(pal.text),

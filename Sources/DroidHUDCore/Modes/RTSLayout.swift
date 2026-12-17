@@ -169,6 +169,12 @@ public enum RTSLayout {
     /// Height kept clear at the top of each territory for its label: the number badge by default, or a name.
     public static let badgeHeader: CGFloat = 22
 
+    /// Whether a territory on a named map has room for its name under `header`; one that doesn't keeps its number
+    /// badge, with the name in its tooltip.
+    public static func carriesName(_ t: RTSTerritory, header: CGFloat) -> Bool {
+        t.rect.width >= 48 && t.rect.height >= t.base.height + header + 8 && t.base.minY >= t.rect.minY + header
+    }
+
     /// `garrison` places idle droids as units in a grid inside their base (capacity permitting) instead of only
     /// counting them.
     public static func map(_ units: [RTSUnit], size: CGSize, now: Date, header: CGFloat = badgeHeader,
