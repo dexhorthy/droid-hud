@@ -120,9 +120,6 @@ public struct ScreenBuffer: Hashable, Sendable {
         }
     }
 
-    /// Draws `text` from (x, y), clipped to `maxWidth` columns and the buffer. Returns the
-    /// column after the last cell drawn.
-    @discardableResult
     /// Sets the background of every cell in `rect`, keeping its character and foreground.
     public mutating func shade(_ rect: Rect, bg: RGB) {
         guard rect.y < height, rect.x < width, rect.maxY > 0, rect.maxX > 0 else { return }
@@ -133,6 +130,9 @@ public struct ScreenBuffer: Hashable, Sendable {
         }
     }
 
+    /// Draws `text` from (x, y), clipped to `maxWidth` columns and the buffer. Returns the
+    /// column after the last cell drawn.
+    @discardableResult
     public mutating func put(_ text: String, x: Int, y: Int, style: CellStyle, maxWidth: Int? = nil) -> Int {
         guard y >= 0, y < height else { return x }
         let limit = min(width, maxWidth.map { x + max(0, $0) } ?? width)
