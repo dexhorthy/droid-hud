@@ -9,6 +9,7 @@ enum ModeRegistry {
         ScoreboardMode.descriptor,
         StackMode.descriptor,
         StripMode.descriptor,
+        TargetingMode.descriptor,
         TickerMode.descriptor,
         VersusMode.descriptor,
     ]
