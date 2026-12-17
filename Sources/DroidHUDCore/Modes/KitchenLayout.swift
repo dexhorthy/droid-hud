@@ -1,14 +1,13 @@
 import Foundation
 
-/// Pure layout maths for the Kitchen HUD view: an order rail where each droid is a ticket.
+/// Pure layout maths for the Kitchen HUD view: an order rail where each droid on the line is a ticket.
 ///
-/// Needs-you droids hang on their own "ask chef" rail, droids still cooking hang on one rail per
-/// station (workstream), and finished droids are plates on the pass.
+/// Needs-you droids hang on their own "ask chef" rail at the top, droids that are cooking (working)
+/// or stuck (error) hang on one rail per station (workstream), and the rest are only counted:
+/// idle droids are "resting", finished ones "served".
 public enum KitchenLayout {
-    public static let defaultStation = "Prep"
-    public static let otherStation = "Other"
-    /// A ticket's cook timer is "hot" (full bar) after this long.
-    public static let fullHeat: TimeInterval = 30 * 60
+    public static let noStation = "No workstream"
+    public static let otherStation = "Other stations"
 
     public struct Rail: Equatable, Sendable {
         public enum Kind: Equatable, Sendable { case ask, station }
@@ -29,18 +28,20 @@ public enum KitchenLayout {
         }
     }
 
-    /// Finished plates, most recently finished first.
+    /// Finished droids, most recently finished first.
     public static func pass(_ droids: [ModeDroid]) -> [ModeDroid] {
         droids.filter { $0.status == .done }.sorted { a, b in
             order(a.lastActivity ?? a.startedAt, b.lastActivity ?? b.startedAt, ascending: false, a.id, b.id)
         }
     }
 
-    /// Tickets still on the line (working, idle, error), one rail per station.
-    /// Within a station: errors, then working by oldest start, then idle. Stations with an error come
-    /// first, then the busiest; ties break on name so the board is stable.
+    /// Idle droids: not tickets, just a count.
+    public static func resting(_ droids: [ModeDroid]) -> [ModeDroid] { droids.filter { $0.status == .idle } }
+
+    /// Tickets on the line (cooking or stuck), one rail per station. Within a station: errors, then the
+    /// longest cooking first. Stations with an error come first, then the busiest; ties break on name.
     public static func stations(_ droids: [ModeDroid]) -> [Rail] {
-        let line = droids.filter { $0.status == .working || $0.status == .idle || $0.status == .error }
+        let line = droids.filter { $0.status == .working || $0.status == .error }
         let groups = Dictionary(grouping: line) { station($0) }
         return groups.map { name, list in
             Rail(kind: .station, name: name, droids: list.sorted(by: lineOrder))
@@ -52,23 +53,23 @@ public enum KitchenLayout {
         }
     }
 
-    /// The ask rail (if anyone needs you) followed by the station rails.
+    /// The ask rail (only if someone needs you) followed by the station rails.
     public static func rails(_ droids: [ModeDroid]) -> [Rail] {
         let waiting = ask(droids)
         return (waiting.isEmpty ? [] : [Rail(kind: .ask, name: "Ask chef", droids: waiting)]) + stations(droids)
     }
 
     public static func station(_ d: ModeDroid) -> String {
-        guard let w = d.workstream?.trimmingCharacters(in: .whitespaces), !w.isEmpty else { return defaultStation }
+        guard let w = d.workstream?.trimmingCharacters(in: .whitespaces), !w.isEmpty else { return noStation }
         return w
     }
 
     static func lineOrder(_ a: ModeDroid, _ b: ModeDroid) -> Bool {
-        func rank(_ s: ModeStatus) -> Int { s == .error ? 0 : s == .working ? 1 : 2 }
+        func rank(_ s: ModeStatus) -> Int { s == .error ? 0 : 1 }
         if rank(a.status) != rank(b.status) { return rank(a.status) < rank(b.status) }
         let ka = a.status == .working ? (a.startedAt ?? a.lastActivity) : (a.lastActivity ?? a.startedAt)
         let kb = b.status == .working ? (b.startedAt ?? b.lastActivity) : (b.lastActivity ?? b.startedAt)
-        return order(ka, kb, ascending: a.status == .working, a.id, b.id)
+        return order(ka, kb, ascending: true, a.id, b.id)
     }
 
     static func order(_ x: Date?, _ y: Date?, ascending: Bool, _ ia: String, _ ib: String) -> Bool {
@@ -80,9 +81,31 @@ public enum KitchenLayout {
         }
     }
 
+    // MARK: Titles
+
+    /// The order written on each ticket, keyed by droid id. A "Group: " prefix that two or more droids
+    /// share is dropped ("Mac views: Radar, RTS" and "Mac views: Subway" become "Radar, RTS" and
+    /// "Subway"), so a short ticket shows what tells it apart.
+    public static func ticketTitles(_ droids: [ModeDroid]) -> [String: String] {
+        func split(_ t: String) -> (prefix: String, rest: String)? {
+            guard let r = t.range(of: ": ") else { return nil }
+            let rest = t[r.upperBound...].trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? nil : (String(t[..<r.lowerBound]), rest)
+        }
+        var counts: [String: Int] = [:]
+        for d in droids { if let p = split(d.title)?.prefix { counts[p, default: 0] += 1 } }
+        var out: [String: String] = [:]
+        for d in droids {
+            let t = d.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let s = split(t), (counts[s.prefix] ?? 0) >= 2 { out[d.id] = s.rest } else { out[d.id] = t }
+        }
+        return out
+    }
+
     // MARK: Timers
 
-    /// Seconds on the ticket's timer: cooking time for working droids, waiting or resting time otherwise.
+    /// Seconds on the ticket's timer, i.e. time in the current state: cooking since the droid started,
+    /// asking or stuck since its last activity.
     public static func elapsed(_ d: ModeDroid, now: Date) -> TimeInterval? {
         let since = d.status == .working ? (d.startedAt ?? d.lastActivity) : (d.lastActivity ?? d.startedAt)
         return since.map { max(0, now.timeIntervalSince($0)) }
@@ -90,48 +113,70 @@ public enum KitchenLayout {
 
     /// Kitchen timer text: "0:42", "12:05", "1h05", "3d".
     public static func timer(_ seconds: TimeInterval?) -> String {
-        guard let s = seconds else { return "—" }
+        guard let s = seconds else { return "" }
         let t = Int(s)
         if t < 3600 { return "\(t / 60):" + String(format: "%02d", t % 60) }
         if t < 86_400 { return "\(t / 3600)h" + String(format: "%02d", (t % 3600) / 60) }
         return "\(t / 86_400)d"
     }
 
-    /// 0...1 fill of a ticket's cook bar.
-    public static func heat(_ seconds: TimeInterval?) -> Double {
-        guard let s = seconds else { return 0 }
-        return min(1, max(0, s / fullHeat))
+    /// How often the timers on screen change: every second while one shows seconds, else every minute.
+    public static func tick(_ seconds: [TimeInterval?]) -> TimeInterval {
+        seconds.contains { ($0 ?? .infinity) < 3600 } ? 1 : 60
+    }
+
+    // MARK: Words
+
+    /// Header counts that are not zero, in the order they matter.
+    public static func headline(_ droids: [ModeDroid]) -> [(count: Int, word: String, status: ModeStatus)] {
+        let ask = droids.filter { $0.status == .waiting }.count
+        let cooking = droids.filter { $0.status == .working }.count
+        let stuck = droids.filter { $0.status == .error }.count
+        return [(ask, "ask chef", ModeStatus.waiting), (cooking, "cooking", .working),
+                (stuck, stuck == 1 ? "error" : "errors", .error)].filter { $0.count > 0 }
+    }
+
+    /// The quiet bottom line, e.g. "14 resting · 3 served"; nil when both are zero.
+    public static func footer(_ droids: [ModeDroid]) -> String? {
+        let resting = resting(droids).count, served = pass(droids).count
+        let parts = [resting > 0 ? "\(resting) resting" : nil, served > 0 ? "\(served) served" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// One sentence for VoiceOver, without zero counts.
+    public static func summary(_ droids: [ModeDroid]) -> String {
+        if droids.isEmpty { return "Kitchen closed" }
+        let words = headline(droids).map { "\($0.count) \($0.word)" } + (footer(droids).map { [$0] } ?? [])
+        return words.joined(separator: ", ")
     }
 
     // MARK: Fitting rails into the window
 
     public struct Plan: Equatable, Sendable {
-        /// Rails after merging the ones that didn't fit into a last "Other" rail.
+        /// Rails after merging the ones that didn't fit into a last "Other stations" rail.
         public let rails: [Rail]
         /// Ticket lines each rail gets.
         public let lines: [Int]
         /// Tickets per line.
         public let perLine: Int
 
-        /// Tickets rail `i` can show (one slot goes to a "+N" marker when it overflows).
-        public func shown(_ i: Int) -> Int {
-            let cap = lines[i] * perLine
-            let n = rails[i].droids.count
-            return n <= cap ? n : max(0, cap - 1)
-        }
+        /// Tickets rail `i` can show; the rest are counted as "+N" beside the rail's name.
+        public func shown(_ i: Int) -> Int { min(rails[i].droids.count, lines[i] * perLine) }
 
         public func hidden(_ i: Int) -> Int { rails[i].droids.count - shown(i) }
     }
 
-    /// Tickets of width `ticket` that fit side by side in `width`.
-    public static func perLine(width: Double, ticket: Double, gap: Double) -> Int {
-        guard ticket > 0, width >= ticket else { return width > 0 ? 1 : 0 }
-        return Int(((width + gap) / (ticket + gap)).rounded(.down))
+    /// Tickets at least `minTicket` wide that fit side by side in `width`, and the width that lets
+    /// them fill it exactly.
+    public static func fit(width: Double, minTicket: Double, gap: Double) -> (perLine: Int, ticket: Double) {
+        guard width > 0 else { return (0, 0) }
+        let n = max(1, Int(((width + gap) / (minTicket + gap)).rounded(.down)))
+        return (n, (width - gap * Double(n - 1)) / Double(n))
     }
 
-    /// Lays rails into `height`: every rail gets one line (plus `railOverhead` for its label or clip),
-    /// rails that don't fit merge into a last "Other" station rail, then spare lines go to crowded
-    /// rails in order, so needs-you tickets are the last to be hidden.
+    /// Lays rails into `height`: every rail gets one line (plus `railOverhead` for its label), rails that
+    /// don't fit merge into a last "Other stations" rail, then spare lines go to crowded rails in order,
+    /// so needs-you tickets are the last to be hidden.
     public static func plan(_ rails: [Rail], perLine: Int, height: Double, lineHeight: Double,
                             railOverhead: Double = 0) -> Plan {
         let per = max(1, perLine)
@@ -157,26 +202,5 @@ public enum KitchenLayout {
             }
         }
         return Plan(rails: kept, lines: lines, perLine: per)
-    }
-
-    /// Plates on the pass and how many are summarised as "+N".
-    public static func plates(_ count: Int, width: Double, plate: Double, gap: Double) -> (shown: Int, hidden: Int) {
-        let cap = perLine(width: width, ticket: plate, gap: gap)
-        if count <= cap { return (count, 0) }
-        let shown = max(0, cap - 1)
-        return (shown, count - shown)
-    }
-
-    /// Header tally, e.g. "2 ask chef · 9 on the line · 4 served".
-    public static func tally(_ droids: [ModeDroid]) -> String {
-        let ask = droids.filter { $0.status == .waiting }.count
-        let served = droids.filter { $0.status == .done }.count
-        let line = droids.count - ask - served
-        if droids.isEmpty { return "Kitchen closed" }
-        var parts: [String] = []
-        if ask > 0 { parts.append("\(ask) ask chef") }
-        parts.append("\(line) on the line")
-        parts.append("\(served) served")
-        return parts.joined(separator: " · ")
     }
 }
