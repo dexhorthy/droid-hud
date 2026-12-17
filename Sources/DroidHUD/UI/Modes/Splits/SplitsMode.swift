@@ -129,13 +129,15 @@ struct SplitsView: View {
 
     /// Wall-clock moment `ctx.now` was last refreshed, so the clocks tick between data updates.
     @State private var wallAnchor = Date()
+    @Environment(\.hudStore) private var store
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { tl in
             let run = SplitsRun(ctx.droids, now: liveNow(tl.date))
             Group {
                 if ctx.droids.isEmpty {
-                    SplitsEmpty(sizeClass: ctx.sizeClass)
+                    // Inside the HUD, an empty fleet before the first successful fetch is still loading.
+                    SplitsEmpty(sizeClass: ctx.sizeClass, loading: store != nil && store?.lastUpdated == nil)
                 } else {
                     switch ctx.sizeClass {
                     case .strip: SplitsStrip(run: run, ctx: ctx, clock: bigClock(run, size: clockSize))
@@ -603,11 +605,21 @@ struct SplitsStrip: View {
 
 struct SplitsEmpty: View {
     let sizeClass: HUDSizeClass
+    var loading = false
 
     var body: some View {
+        if loading {
+            Text("LOADING…").dsLabel(DS.textFaint, size: 10).lineLimit(1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            idle
+        }
+    }
+
+    private var idle: some View {
         let strip = sizeClass == .strip
         let layout = strip ? AnyLayout(HStackLayout(spacing: DS.space(4))) : AnyLayout(VStackLayout(spacing: DS.space(2)))
-        layout {
+        return layout {
             Text(SL.clock(0)).font(DS.Typeface.mono(strip ? 24 : 40, .medium)).monospacedDigit().foregroundStyle(DS.textFaint)
             Text("NO RUN IN PROGRESS").dsLabel(DS.textFaint, size: 10).lineLimit(1)
         }
@@ -628,3 +640,4 @@ private func splitsPreview(_ size: HUDSizeClass, count: Int = 12) -> some View {
 #Preview("Regular") { splitsPreview(.regular) }
 #Preview("Large") { splitsPreview(.large, count: 60) }
 #Preview("Empty") { splitsPreview(.regular, count: 0) }
+#Preview("Loading") { SplitsEmpty(sizeClass: .regular, loading: true).frame(width: 420, height: 520).background(DS.bg) }
