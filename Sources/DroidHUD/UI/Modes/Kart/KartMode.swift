@@ -12,7 +12,7 @@ struct KartView: View {
     let ctx: ModeContext
     @State private var hovered: String?
 
-    private var p: DS.Palette { .dark }
+    private var p: DS.Palette { ctx.palette }
     private var sc: HUDSizeClass { ctx.sizeClass }
     private var W: CGFloat { ctx.size.width }
     private var H: CGFloat { ctx.size.height }
@@ -191,13 +191,13 @@ struct KartView: View {
 
     private func drawKart(_ g: GraphicsContext, _ m: Mark) {
         let k = m.kart
-        let c = DS.status(k.status)
+        let c = p.status(k.status)
         switch k.status {
         case .working:
             g.fill(kartPath(at: m.point, angle: m.angle, length: kartL, width: kartW), with: .color(c))
         case .waiting:
             g.fill(kartPath(at: m.point, angle: m.angle, length: kartL, width: kartW), with: .color(c))
-            let q = g.resolve(Text("?").font(DS.Typeface.mono(small ? 8 : 9, .medium)).foregroundColor(p.accent))
+            let q = g.resolve(Text("?").font(p.mono(small ? 8 : 9, weight: .medium)).foregroundColor(p.accent))
             g.draw(q, at: CGPoint(x: m.point.x + kartL * 0.6 + 2, y: m.point.y - kartL * 0.45), anchor: .center)
         case .idle:
             g.stroke(kartPath(at: m.point, angle: m.angle, length: kartL - 1, width: kartW - 1), with: .color(p.text3), lineWidth: DS.Stroke.line)
@@ -223,12 +223,12 @@ struct KartView: View {
         var arc = Path()
         let a = Angle.radians(phase * 2 * .pi)
         arc.addArc(center: pt, radius: kartL / 2 + 2.5, startAngle: a, endAngle: a + .degrees(100), clockwise: false)
-        g.stroke(arc, with: .color(DS.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
+        g.stroke(arc, with: .color(p.status(.working)), style: StrokeStyle(lineWidth: DS.Stroke.line, lineCap: .butt))
     }
 
     private func drawBoxLabel(_ g: GraphicsContext, _ s: String, _ rect: CGRect) {
         let color: Color = s == "PIT" ? p.text3 : p.text3
-        let t = g.resolve(Text(s).font(DS.Typeface.micro).tracking(0.7).foregroundColor(color))
+        let t = g.resolve(Text(s).font(p.mono(9)).tracking(0.7).foregroundColor(color))
         g.draw(t, at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
         let lineY = rect.maxY
         var underline = Path()
@@ -238,7 +238,7 @@ struct KartView: View {
     }
 
     private func overflow(_ g: GraphicsContext, _ s: String, at pt: CGPoint, color: Color) {
-        let t = g.resolve(Text(s).font(DS.Typeface.micro).foregroundColor(color))
+        let t = g.resolve(Text(s).font(p.mono(9)).foregroundColor(color))
         g.draw(t, at: pt, anchor: .trailing)
     }
 
@@ -262,15 +262,15 @@ struct KartView: View {
         let pit = count(race, .waiting)
         let racing = count(race, .working) + count(race, .idle)
         return HStack(spacing: 10) {
-            Text("Kart").dsLabel(p.text2).lineLimit(1).fixedSize()
+            Text("Kart").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
             Spacer(minLength: 4)
             if pit > 0 {
-                Text("PIT \(pit)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
+                Text("PIT \(pit)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.accent).lineLimit(1).fixedSize()
             }
             if sc != .compact {
-                Text("RACING \(racing)").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
+                Text("RACING \(racing)").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
             }
-            Text("FIN \(count(race, .done))").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
+            Text("FIN \(count(race, .done))").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 12)
         .padding(.top, small ? 6 : 10)
@@ -299,13 +299,13 @@ struct KartView: View {
     private func row(_ s: KartLayout.Standing) -> some View {
         let k = s.kart
         return HStack(spacing: 6) {
-            Text(s.label).font(DS.Typeface.micro).foregroundStyle(k.status == .waiting ? p.accent : p.text3).monospacedDigit()
+            Text(s.label).font(p.mono(9)).foregroundStyle(k.status == .waiting ? p.accent : p.text3).monospacedDigit()
                 .frame(width: 24, alignment: .leading)
             kartIcon(k)
-            Text(k.title).font(DS.Typeface.micro).foregroundStyle(p.text2).lineLimit(1).truncationMode(.tail)
+            Text(k.title).font(p.mono(9)).foregroundStyle(p.text2).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
             if sc != .column { ticks(k.ticks) }
-            Text(KartLayout.statText(k)).font(DS.Typeface.micro).tracking(0.5)
+            Text(KartLayout.statText(k)).font(p.mono(9)).tracking(0.5)
                 .foregroundStyle(k.status == .waiting ? p.accent : p.text3).monospacedDigit()
                 .frame(width: 40, alignment: .trailing)
         }
@@ -319,9 +319,9 @@ struct KartView: View {
         let shown = Array(KartLayout.standings(race).prefix(maxRows))
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("STANDINGS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                Text("STANDINGS").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                 Spacer()
-                if sc != .column { Text("ITEMS").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3) }
+                if sc != .column { Text("ITEMS").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3) }
             }
             .padding(.bottom, 6)
             Rectangle().fill(p.line).frame(height: DS.Stroke.line)
@@ -330,13 +330,13 @@ struct KartView: View {
                     .overlay(alignment: .bottom) { Rectangle().fill(p.line).frame(height: DS.Stroke.hairline) }
             }
             if race.count > shown.count {
-                Text("+\(race.count - shown.count) MORE").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3).padding(.top, 5)
+                Text("+\(race.count - shown.count) MORE").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3).padding(.top, 5)
             }
         }
     }
 
     private func emptyLabel(_ s: String, at pt: CGPoint) -> some View {
-        Text(s).dsLabel(p.text3)
+        Text(s).dsLabel(p.text3, in: p)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(p.bg, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).strokeBorder(p.line, lineWidth: DS.Stroke.line))
@@ -348,8 +348,8 @@ struct KartView: View {
         let x = min(max(pt.x + 12, 8), W - w - 8)
         let y = pt.y + 56 > H ? max(pt.y - 52, 0) : pt.y + 12
         return VStack(alignment: .leading, spacing: 2) {
-            Text(d.title).font(DS.Typeface.caption).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
-            Text(d.status.label).dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9).lineLimit(1)
+            Text(d.title).font(p.sans(11)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
+            Text(d.status.label).dsLabel(d.status == .waiting ? p.accent : p.text3, size: 9, in: p).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(width: w, alignment: .leading)
@@ -367,12 +367,12 @@ struct KartView: View {
         let top3 = KartLayout.standings(race).filter { $0.kart.status != .waiting }.prefix(3)
         let pitShown = min(pit.count, 5)
         return HStack(spacing: 12) {
-            Text("Kart").dsLabel(p.text2).lineLimit(1).fixedSize()
+            Text("Kart").dsLabel(p.text2, in: p).lineLimit(1).fixedSize()
             HStack(spacing: 4) {
-                Text("PIT").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(pit.isEmpty ? p.text3 : p.accent)
+                Text("PIT").font(p.mono(9)).tracking(0.7).foregroundStyle(pit.isEmpty ? p.text3 : p.accent)
                 ForEach(pit.prefix(pitShown)) { k in kartIcon(k).frame(width: 16) }
                 if pit.count > pitShown {
-                    Text("+\(pit.count - pitShown)").font(DS.Typeface.micro).foregroundStyle(p.accent).monospacedDigit()
+                    Text("+\(pit.count - pitShown)").font(p.mono(9)).foregroundStyle(p.accent).monospacedDigit()
                 }
             }
             .fixedSize()
@@ -418,15 +418,15 @@ struct KartView: View {
             .frame(minWidth: 120)
             HStack(spacing: 10) {
                 if race.isEmpty {
-                    Text("NO KARTS ON TRACK").font(DS.Typeface.micro).tracking(0.7).foregroundStyle(p.text3)
+                    Text("NO KARTS ON TRACK").font(p.mono(9)).tracking(0.7).foregroundStyle(p.text3)
                 }
                 ForEach(Array(top3), id: \.kart.id) { s in
                     let k = s.kart
                     HStack(spacing: 4) {
-                        Text(s.label).font(DS.Typeface.micro).foregroundStyle(p.text3)
+                        Text(s.label).font(p.mono(9)).foregroundStyle(p.text3)
                         Text(k.title.count > 12 ? String(k.title.prefix(11)) + "…" : k.title)
-                            .font(DS.Typeface.micro).foregroundStyle(p.text2).lineLimit(1)
-                        Text(KartLayout.statText(k)).font(DS.Typeface.micro)
+                            .font(p.mono(9)).foregroundStyle(p.text2).lineLimit(1)
+                        Text(KartLayout.statText(k)).font(p.mono(9))
                             .foregroundStyle(k.status == .waiting ? p.accent : p.text3).monospacedDigit()
                     }
                     .fixedSize()
