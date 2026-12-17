@@ -84,6 +84,7 @@ final class WeatherLayoutTests: XCTestCase {
     func testChartForcesPlacementWhenNothingFits() {
         let chart = WeatherLayout.chart(WeatherLayout.systems(for: ModeDroid.demo(count: 60)), in: CGRect(x: 0, y: 0, width: 40, height: 40))
         XCTAssertEqual(chart.pitch, 6)
+        XCTAssertTrue(chart.systems.allSatisfy { $0.spacing == 2.5 })
         XCTAssertFalse(chart.systems.isEmpty)
         for s in chart.systems { XCTAssertTrue(CGRect(x: 0, y: 0, width: 40, height: 40).contains(s.center)) }
     }
@@ -105,6 +106,9 @@ final class WeatherLayoutTests: XCTestCase {
         XCTAssertTrue(WeatherLayout.forecast(s).hasPrefix("STORM OVER "))
         XCTAssertTrue(WeatherLayout.forecast(s).hasSuffix(" +1"))
         XCTAssertEqual(WeatherLayout.forecast(WeatherLayout.systems(for: [d("1", .working)])), "FAIR WEATHER")
+        let mixed = WeatherLayout.systems(for: [d("1", .waiting, nil), d("2", .waiting, nil), d("3", .waiting, "web")])
+        XCTAssertEqual(WeatherLayout.forecast(mixed), "STORM OVER WEB +1")
+        XCTAssertEqual(WeatherLayout.forecast(WeatherLayout.systems(for: [d("1", .waiting, nil)])), "STORM OVER UNASSIGNED")
         XCTAssertEqual(WeatherLayout.forecast(WeatherLayout.systems(for: [d("1", .done)])), "SETTLED")
     }
 }

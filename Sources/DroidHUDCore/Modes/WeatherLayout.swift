@@ -8,7 +8,7 @@ import CoreGraphics
 /// droids push it up (a high, H). Droids are station marks around the system's centre.
 public enum WeatherLayout {
     public static let standard = 1013
-    public static let noWorkstreamName = "No workstream"
+    public static let noWorkstreamName = "Unassigned"
     /// Space between two isobars, in points.
     public static let isobarSpacing = 5.0
     /// Clear zone around the centre letter, in points.
@@ -31,6 +31,7 @@ public enum WeatherLayout {
     public struct System: Equatable, Identifiable, Sendable {
         /// The workstream name, or `noWorkstreamName`.
         public let id: String
+        public let isUnassigned: Bool
         public let name: String
         /// Most urgent first, then by id.
         public let droidIDs: [String]
@@ -69,16 +70,18 @@ public enum WeatherLayout {
     }
 
     /// One system per workstream. Lows first (deepest first), then highs (weakest first);
-    /// "No workstream" sorts by pressure like any other.
+    /// "Unassigned" sorts by pressure like any other.
     public static func systems(for droids: [ModeDroid]) -> [System] {
         var groups: [String: [ModeDroid]] = [:]
         for d in droids { groups[key(d.workstream), default: []].append(d) }
-        let out: [System] = groups.map { name, ds in
+        var out: [System] = []
+        for (name, ds) in groups {
             let sorted = ds.sorted { $0.status.urgency != $1.status.urgency ? $0.status.urgency < $1.status.urgency : $0.id < $1.id }
             func n(_ s: ModeStatus) -> Int { ds.filter { $0.status == s }.count }
-            return System(id: name, name: name, droidIDs: sorted.map(\.id),
-                          pressure: pressure(waiting: n(.waiting), errors: n(.error), working: n(.working), idle: n(.idle), done: n(.done)),
-                          waiting: n(.waiting), errors: n(.error), working: n(.working), condition: condition(ds.map(\.status)))
+            let p: Int = pressure(waiting: n(.waiting), errors: n(.error), working: n(.working), idle: n(.idle), done: n(.done))
+            out.append(System(id: name, isUnassigned: name == noWorkstreamName, name: name, droidIDs: sorted.map(\.id),
+                              pressure: p, waiting: n(.waiting), errors: n(.error), working: n(.working),
+                              condition: condition(ds.map(\.status))))
         }
         return out.sorted { a, b in
             if a.pressure != b.pressure { return a.pressure < b.pressure }
@@ -115,8 +118,8 @@ public enum WeatherLayout {
     }
 
     /// Outer radius of a whole system: stations, a gap, then its isobars.
-    public static func outerRadius(_ s: System, pitch: Double) -> Double {
-        stationRadius(count: s.droidIDs.count, pitch: pitch) + 4 + Double(s.isobars) * isobarSpacing
+    public static func outerRadius(_ s: System, pitch: Double, spacing: Double = isobarSpacing) -> Double {
+        stationRadius(count: s.droidIDs.count, pitch: pitch) + 4 + Double(s.isobars) * spacing
     }
 
     public struct Placed: Equatable, Sendable {
@@ -124,6 +127,8 @@ public enum WeatherLayout {
         public let center: CGPoint
         public let radius: Double
         public let stations: [CGPoint]
+        /// Space between this system's isobars.
+        public let spacing: Double
     }
 
     public struct Chart: Equatable, Sendable {
@@ -133,30 +138,36 @@ public enum WeatherLayout {
 
     /// Lays systems out in `rect` with the largest station pitch in `pitchRange` that fits without overlap.
     /// If nothing fits at the smallest pitch, systems keep that pitch and may overlap, clamped inside `rect`.
-    public static func chart(_ systems: [System], in rect: CGRect, pitchRange: ClosedRange<Double> = 6...16) -> Chart {
+    /// Crowded charts first tighten the isobars (down to `minSpacing`), then fall back to overlap.
+    public static func chart(_ systems: [System], in rect: CGRect, pitchRange: ClosedRange<Double> = 6...16,
+                             minSpacing: Double = 2.5) -> Chart {
         guard !systems.isEmpty, rect.width > 0, rect.height > 0 else { return Chart(systems: [], pitch: pitchRange.lowerBound) }
         var lo = pitchRange.lowerBound, hi = pitchRange.upperBound
-        var best = pack(systems, in: rect, pitch: lo)
-        if let top = pack(systems, in: rect, pitch: hi) { return finish(systems, top, pitch: hi) }
-        if best == nil { return finish(systems, forced(systems, in: rect, pitch: lo), pitch: lo) }
+        if let top = pack(systems, in: rect, pitch: hi, spacing: isobarSpacing) { return finish(systems, top, pitch: hi, spacing: isobarSpacing) }
+        guard var best = pack(systems, in: rect, pitch: lo, spacing: isobarSpacing) else {
+            if let tight = pack(systems, in: rect, pitch: lo, spacing: minSpacing) {
+                return finish(systems, tight, pitch: lo, spacing: minSpacing)
+            }
+            return finish(systems, forced(systems, in: rect, pitch: lo), pitch: lo, spacing: minSpacing)
+        }
         for _ in 0..<12 {
             let mid = (lo + hi) / 2
-            if let c = pack(systems, in: rect, pitch: mid) { best = c; lo = mid } else { hi = mid }
+            if let c = pack(systems, in: rect, pitch: mid, spacing: isobarSpacing) { best = c; lo = mid } else { hi = mid }
         }
-        return finish(systems, best ?? [], pitch: lo)
+        return finish(systems, best, pitch: lo, spacing: isobarSpacing)
     }
 
-    static func finish(_ systems: [System], _ centers: [CGPoint], pitch: Double) -> Chart {
+    static func finish(_ systems: [System], _ centers: [CGPoint], pitch: Double, spacing: Double) -> Chart {
         Chart(systems: zip(systems, centers).map { s, c in
-            Placed(system: s, center: c, radius: outerRadius(s, pitch: pitch),
-                   stations: stations(count: s.droidIDs.count, center: c, pitch: pitch))
+            Placed(system: s, center: c, radius: outerRadius(s, pitch: pitch, spacing: spacing),
+                   stations: stations(count: s.droidIDs.count, center: c, pitch: pitch), spacing: spacing)
         }, pitch: pitch)
     }
 
     /// Greedy placement of the biggest systems first, each at the first free spot on a spiral
     /// out from the middle of `rect`. Nil when one doesn't fit.
-    static func pack(_ systems: [System], in rect: CGRect, pitch: Double) -> [CGPoint]? {
-        let radii = systems.map { outerRadius($0, pitch: pitch) }
+    static func pack(_ systems: [System], in rect: CGRect, pitch: Double, spacing: Double) -> [CGPoint]? {
+        let radii = systems.map { outerRadius($0, pitch: pitch, spacing: spacing) }
         let order = radii.indices.sorted { radii[$0] != radii[$1] ? radii[$0] > radii[$1] : $0 < $1 }
         let mid = CGPoint(x: rect.midX, y: rect.midY)
         let aspect = Double(rect.width / max(rect.height, 1))
@@ -219,7 +230,7 @@ public enum WeatherLayout {
 
     /// Radius of the `index`-th isobar (0 innermost) of a placed system.
     public static func isobarRadius(_ s: Placed, index: Int) -> Double {
-        s.radius - Double(s.system.isobars - 1 - index) * isobarSpacing
+        s.radius - Double(s.system.isobars - 1 - index) * s.spacing
     }
 
     // MARK: Text
@@ -227,9 +238,12 @@ public enum WeatherLayout {
     /// "1004 hPa".
     public static func pressureText(_ p: Int) -> String { "\(p) hPa" }
 
-    /// The headline forecast, e.g. "STORM OVER BILLING" or "CLEAR SKIES".
+    /// The headline forecast, e.g. "STORM OVER BILLING" or "CLEAR SKIES". A named workstream takes
+    /// the headline over the unassigned bucket when both share the worst condition.
     public static func forecast(_ systems: [System]) -> String {
-        guard let worst = systems.first(where: { $0.waiting > 0 }) ?? systems.first(where: { $0.errors > 0 }) else {
+        let named = systems.filter { !$0.isUnassigned }
+        func pick(_ hit: (System) -> Bool) -> System? { named.first(where: hit) ?? systems.first(where: hit) }
+        guard let worst = pick({ $0.waiting > 0 }) ?? pick({ $0.errors > 0 }) else {
             if systems.isEmpty { return "CLEAR SKIES" }
             return systems.contains { $0.working > 0 } ? "FAIR WEATHER" : "SETTLED"
         }

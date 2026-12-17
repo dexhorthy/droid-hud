@@ -35,7 +35,7 @@ struct WeatherView: View {
     var body: some View {
         let systems = self.systems
         let chart = WeatherLayout.chart(systems, in: chartArea.insetBy(dx: 2, dy: 2),
-                                        pitchRange: sc == .large ? 8...24 : 6...20)
+                                        pitchRange: sc == .large ? 8...24 : (sc == .compact || sc == .column ? 5...20 : 6...20))
         let markR = markR(chart.pitch)
         let byId = Dictionary(ctx.droids.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
