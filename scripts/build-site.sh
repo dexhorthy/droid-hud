@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assembles the landing page: site/ plus the mockup images and hero from the repo.
+# Assembles the landing page: site/ plus the mockup images, hero and Geist fonts from the repo.
 #   scripts/build-site.sh [out-dir]      default: dist/site
 # Preview with: python3 -m http.server -d dist/site 8000
 set -euo pipefail
@@ -12,6 +12,8 @@ cp -R site/. "$out/"
 rm -f "$out/README.md"
 cp design/mockups/*.png "$out/assets/mockups/"
 cp docs/images/hero.png "$out/assets/hero.png"
+mkdir -p "$out/assets/fonts"
+cp Sources/DroidHUD/Resources/Fonts/*.ttf Sources/DroidHUD/Resources/Fonts/Geist-OFL.txt "$out/assets/fonts/"
 touch "$out/.nojekyll"
 
 # Every local asset the pages reference must exist.

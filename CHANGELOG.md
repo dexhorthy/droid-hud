@@ -13,13 +13,14 @@ The first release. Everything below is new.
 
 - Menu bar item with a live needs-you or running count, a pulsing icon while a droid waits on you, and a popover with droids, workstreams and an activity feed.
 - Floating HUD panel that stays on top across Spaces and full-screen apps, in compact and expanded layouts, with opacity, click-through and corner snapping.
-- Six themes: Midnight Glass, Phosphor (with scanlines and glow), Amber Terminal, Synthwave, Factory Orange and Paper.
+- Thirteen themes, with Factory Dark as the default and Factory Light beside it; every theme meets WCAG AA contrast. Sound packs, animated status rings, celebrations and Reduce Motion support.
+- Desktop widgets (small, medium and large), Control Center controls, Shortcuts actions, Spotlight and a Focus filter.
 - Act in place: allow or deny permission prompts, answer ask-user questions, reply and interrupt, each through a documented Factory endpoint. When Factory refuses, the HUD explains and opens the session in Factory.
 - Notifications with Allow once, Reply, Open and Mute actions; quiet hours, snooze, per-event choices, sounds and spoken alerts.
 - Watchdogs: stuck-droid alerts, a daily credit budget and reminders when a droid keeps waiting on you.
 - Dashboard window: fleet stats, activity chart, top repos, models and spenders, pull requests, automations with 7-day run stats, computers, and message search.
 - Command palette (⌥⌘K), global hotkeys and keyboard navigation in the HUD.
-- `droidhud://` links, Shortcuts actions, launch at login and export to JSON, CSV or Markdown.
+- `droidhud://` links, launch at login and export to JSON, CSV or Markdown.
 - Update check against GitHub releases: once a day (or on demand from the menu bar and Settings → General), with skip-this-version and an optional pre-release channel.
 
 ### `droidhud` CLI

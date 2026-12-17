@@ -1,4 +1,22 @@
-// Copy buttons, the theme switcher and the terminal tabs. No dependencies, no tracking.
+// Copy buttons, the Factory Dark / Light switch and the terminal tabs. No dependencies, no tracking.
+const root = document.documentElement;
+const saved = localStorage.getItem("droidhud-site-theme");
+const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+setTheme(saved || (prefersLight ? "light" : "dark"));
+
+function setTheme(mode) {
+  root.dataset.theme = mode;
+  document.querySelector('meta[name="theme-color"]').content = mode === "light" ? "#F9F9F9" : "#020202";
+  const shot = document.querySelector(".theme-shot");
+  if (shot) shot.setAttribute("aria-label", `Compact HUD in the Factory ${mode === "light" ? "Light" : "Dark"} theme`);
+}
+
+document.querySelector(".mode").addEventListener("click", () => {
+  const next = root.dataset.theme === "light" ? "dark" : "light";
+  setTheme(next);
+  localStorage.setItem("droidhud-site-theme", next);
+});
+
 document.querySelectorAll("[data-copy]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     try {
@@ -10,33 +28,6 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
     }
   });
 });
-
-const themeNames = ["Midnight Glass", "Phosphor", "Amber Terminal", "Synthwave", "Factory Orange", "Paper"];
-const shot = document.querySelector(".theme-shot");
-const tabs = [...document.querySelectorAll("[data-theme]")];
-function selectTheme(i) {
-  tabs.forEach((t, j) => t.setAttribute("aria-selected", String(i === j)));
-  shot.dataset.index = String(i);
-  shot.setAttribute("aria-label", `Compact HUD in the ${themeNames[i]} theme`);
-}
-tabs.forEach((t, i) => t.addEventListener("click", () => { selectTheme(i); stopCycle(); }));
-
-// Cycle themes while the section is on screen, until someone picks one.
-let cycle = null;
-let current = 0;
-let stopped = false;
-const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-function stopCycle() { clearInterval(cycle); cycle = null; stopped = true; }
-if (!reduced && "IntersectionObserver" in window) {
-  new IntersectionObserver(([entry]) => {
-    if (stopped) return;
-    if (entry.isIntersecting && !cycle) {
-      cycle = setInterval(() => { current = (current + 1) % tabs.length; selectTheme(current); }, 2600);
-    } else if (!entry.isIntersecting && cycle) {
-      clearInterval(cycle); cycle = null;
-    }
-  }, { threshold: 0.4 }).observe(shot);
-}
 
 document.querySelectorAll("[data-term]").forEach((btn) => {
   btn.addEventListener("click", () => {

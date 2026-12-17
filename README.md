@@ -25,7 +25,7 @@ It comes with a terminal twin, `droidhud`, that runs anywhere Swift runs (includ
 
 A translucent panel stays on top across Spaces and full-screen apps. Droids that need you rise to the top with their question or permission prompt inline, so you can answer from the panel. Compact or expanded, with opacity, click-through and corner snapping.
 
-<img src="design/mockups/hud-panel-midnight.png" alt="HUD panel mockup in the Midnight theme" width="420">
+<img src="design/mockups/hud-panel.png" alt="HUD panel mockup in the Factory Dark theme" width="420">
 
 ### The menu bar, at a glance
 
@@ -43,19 +43,26 @@ Allow once, reply inline, open or mute, straight from the notification. Quiet ho
 
 Fleet stats, an activity chart, top repos, models and spenders, every linked pull request, automations with their 7-day run history, computers and message search across sessions.
 
-<img src="design/mockups/dashboard.png" alt="Dashboard mockup" width="560">
+<img src="design/mockups/dashboard.png" alt="Dashboard mockup in Factory Light" width="560">
 
-### Six themes
+### Widgets and Control Center
 
-Midnight Glass, Phosphor (scanlines and glow), Amber Terminal, Synthwave, Factory Orange and Paper.
+Small, medium and large desktop widgets (who needs you, the droid you're watching, the whole board) and Control Center controls, in the same theme as the HUD.
 
-<img src="design/mockups/hud-themes.png" alt="Compact HUD in all six themes" width="100%">
+<img src="design/mockups/widgets-desktop.png" alt="Desktop widget and Control Center mockups" width="100%">
+
+### Thirteen themes
+
+Factory Dark (the default) and Factory Light follow factory.ai's look: Geist, warm neutrals, hairlines, and orange only for droids that need you. Also Midnight Glass, Minimal Glass, Phosphor, CRT Holo, Grid, Amber Terminal, Synthwave, Paper, Daylight and two high-contrast themes. Every theme meets WCAG AA contrast, follows Reduce Motion, and can mark states with shapes as well as color.
+
+<img src="design/mockups/hud-themes.png" alt="Compact HUD in Factory Dark and Factory Light" width="100%">
 
 ### And
 
 - **Command palette** (⌥⌘K) with fuzzy search over droids and actions, plus global hotkeys.
 - **Query language** for filters: `is:running repo:web -is:idle model:opus "release notes"`.
-- **`droidhud://` links**, Shortcuts actions, launch at login, and export to JSON, CSV or Markdown.
+- **`droidhud://` links**, Shortcuts actions, Spotlight, launch at login, and export to JSON, CSV or Markdown.
+- **Sound packs and motion**: synthesized sound packs, animated status rings and celebrations, all following Reduce Motion.
 - **Demo mode** with a simulated fleet, so you can try everything without a key.
 - **Update check** against GitHub releases, once a day or on demand. It only tells you; it never installs anything on its own.
 
