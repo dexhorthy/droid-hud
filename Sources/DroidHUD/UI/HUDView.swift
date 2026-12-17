@@ -1,0 +1,308 @@
+#if os(macOS)
+import DroidHUDCore
+import SwiftUI
+
+/// Content of the floating HUD panel.
+struct HUDRootView: View {
+    @EnvironmentObject var store: HUDStore
+    var onClose: () -> Void
+    @FocusState private var focused: Bool
+    @State private var showFilter = false
+
+    var body: some View {
+        let theme = store.theme
+        let colors = ThemeColors(theme: theme)
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                HUDHeader(onClose: onClose, showFilter: $showFilter)
+                if showFilter {
+                    TextField("Filter: is:running repo:web …", text: $store.filterText)
+                        .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
+                        .padding(.horizontal, 10).padding(.bottom, 6)
+                }
+                if store.settings.hudMode == .compact {
+                    CompactHUDList()
+                } else {
+                    ExpandedHUDList()
+                }
+            }
+            if let toast = store.toast { ToastView(toast: toast).padding(.bottom, 8) }
+            if store.allClearFlash { AllClearBanner().transition(.scale.combined(with: .opacity)) }
+        }
+        .background {
+            ZStack {
+                VisualEffectBackground(material: theme.prefersDark ? .hudWindow : .popover)
+                colors.background.opacity(theme.scanlines ? 0.92 : 0.55)
+                if theme.scanlines { ScanlineOverlay(color: colors.accent) }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4))
+        .overlay(RoundedRectangle(cornerRadius: theme.cornerRadius + 4).stroke(colors.accent.opacity(theme.glow ? 0.6 : 0.18), lineWidth: 1))
+        .hudTheme(theme)
+        .preferredColorScheme(theme.prefersDark ? .dark : .light)
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: ["j", "k", "o", "p", "m", "f", "c", "/"], phases: .down) { press in
+            handleKey(press.characters)
+        }
+        .onKeyPress(.downArrow) { move(1); return .handled }
+        .onKeyPress(.upArrow) { move(-1); return .handled }
+        .onKeyPress(.escape) {
+            if showFilter { showFilter = false; store.filterText = ""; return .handled }
+            if store.selectedSessionId != nil { store.selectedSessionId = nil; return .handled }
+            return .ignored
+        }
+        .animation(.easeInOut(duration: 0.2), value: store.toast)
+        .animation(.spring(duration: 0.4), value: store.allClearFlash)
+    }
+
+    private func handleKey(_ chars: String) -> KeyPress.Result {
+        let selected = store.selectedSessionId
+        switch chars {
+        case "j": move(1)
+        case "k": move(-1)
+        case "o": if let id = selected { store.openInFactory(id) }
+        case "p": if let id = selected { store.togglePin(id) }
+        case "m": if let id = selected { store.toggleMute(id) }
+        case "c": store.settings.hudMode = store.settings.hudMode == .compact ? .expanded : .compact
+        case "f", "/": showFilter = true
+        default: return .ignored
+        }
+        return .handled
+    }
+
+    private func move(_ delta: Int) {
+        let list = store.hudSessions
+        guard !list.isEmpty else { return }
+        let current = store.selectedSessionId.flatMap { id in list.firstIndex { $0.id == id } } ?? (delta > 0 ? -1 : list.count)
+        let next = min(max(current + delta, 0), list.count - 1)
+        store.selectedSessionId = list[next].id
+    }
+}
+
+struct HUDHeader: View {
+    @EnvironmentObject var store: HUDStore
+    var onClose: () -> Void
+    @Binding var showFilter: Bool
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        let stats = store.stats
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Text(theme.monospaced ? "◢◤ DROID HUD" : "Droid HUD")
+                    .font(.system(size: 12, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                    .tracking(theme.monospaced ? 2 : 0.5)
+                    .foregroundStyle(colors.accent)
+                    .hudGlow(colors.accent, enabled: theme.glow)
+                Spacer()
+                ConnectionBadge(state: store.connection, lastUpdated: store.lastUpdated)
+                Menu {
+                    Picker("Mode", selection: $store.settings.hudMode) {
+                        ForEach(HUDMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Sort", selection: $store.settings.sort) {
+                        ForEach(SessionSort.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Theme", selection: $store.settings.themeId) {
+                        ForEach(HUDTheme.all) { Text($0.name).tag($0.id) }
+                    }
+                    Toggle("Hide idle droids", isOn: $store.settings.hideIdleInHUD)
+                    Toggle("Click-through", isOn: $store.settings.clickThrough)
+                    Divider()
+                    Menu("Saved filters") {
+                        Button("Clear filter") { store.filterText = "" }
+                        ForEach(store.settings.savedFilters) { f in Button(f.name) { store.filterText = f.query; showFilter = true } }
+                    }
+                    Button("Refresh now") { store.refresh() }
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .foregroundStyle(colors.secondary)
+                Button(action: onClose) { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(colors.secondary)
+                    .help("Hide HUD (⌥⌘D)")
+            }
+            HStack(spacing: 12) {
+                counter(stats.needsInput, "need you", .needsInput, colors)
+                counter(stats.running, "running", .running, colors)
+                counter(stats.queued, "queued", .queued, colors)
+                counter(stats.idle, "idle", .idle, colors)
+                Spacer()
+                SparklineView(values: store.history.buckets(30, window: 900) { Double($0.active) }, color: colors.state(.running))
+                    .frame(width: 70, height: 18)
+                    .help("Active droids, last 15 minutes")
+            }
+            StateMixBar(snapshot: store.snapshot)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private func counter(_ n: Int, _ label: String, _ state: DroidState, _ colors: ThemeColors) -> some View {
+        Button {
+            store.filterText = n > 0 && store.filterText.isEmpty ? queryFor(state) : ""
+        } label: {
+            HStack(spacing: 3) {
+                Text("\(n)")
+                    .font(.system(size: 15, weight: .bold, design: theme.monospaced ? .monospaced : .rounded))
+                    .foregroundStyle(n > 0 ? colors.state(state) : colors.secondary)
+                    .hudGlow(colors.state(state), enabled: theme.glow && n > 0)
+                    .contentTransition(.numericText())
+                Text(label).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Filter to \(label)")
+    }
+
+    private func queryFor(_ s: DroidState) -> String {
+        switch s {
+        case .needsInput: return "is:needs"
+        case .running: return "is:running"
+        case .queued: return "is:queued"
+        case .idle, .archived: return "is:idle"
+        }
+    }
+}
+
+struct ExpandedHUDList: View {
+    @EnvironmentObject var store: HUDStore
+
+    var body: some View {
+        let sessions = store.hudSessions
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    if sessions.isEmpty { EmptyHUDState() }
+                    ForEach(sessions.prefix(max(store.settings.hudMaxRows, 1) * 4)) { s in
+                        SessionCard(session: s, isSelected: store.selectedSessionId == s.id).id(s.id)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+            }
+            .onChange(of: store.selectedSessionId) { _, id in
+                if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+            }
+        }
+    }
+}
+
+/// One line per droid, for a small always-visible strip.
+struct CompactHUDList: View {
+    @EnvironmentObject var store: HUDStore
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        let sessions = Array(store.hudSessions.prefix(store.settings.hudMaxRows))
+        VStack(spacing: 2) {
+            if sessions.isEmpty { EmptyHUDState() }
+            ForEach(sessions) { s in
+                HStack(spacing: 6) {
+                    PulsingDot(state: s.state, size: 7)
+                    Text(s.title).font(colors.font(.caption, weight: .medium)).foregroundStyle(colors.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if s.needsInput {
+                        Text(s.attention?.kind == .permission ? "APPROVE" : "ANSWER")
+                            .font(.system(size: 9, weight: .heavy)).foregroundStyle(colors.state(.needsInput))
+                    } else if s.isActive {
+                        ElapsedText(since: s.createdAt).font(colors.font(.caption2)).foregroundStyle(colors.state(s.state))
+                    } else {
+                        RelativeText(date: s.updatedAt).font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+                    }
+                }
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(store.selectedSessionId == s.id ? colors.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+                .onTapGesture { store.selectedSessionId = s.id }
+                .onTapGesture(count: 2) { store.openInFactory(s.id) }
+                .contextMenu { SessionMenu(session: s) }
+            }
+            let hidden = store.hudSessions.count - sessions.count
+            if hidden > 0 {
+                Text("+\(hidden) more").font(colors.font(.caption2)).foregroundStyle(colors.secondary)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.bottom, 8)
+    }
+}
+
+struct EmptyHUDState: View {
+    @EnvironmentObject var store: HUDStore
+    @Environment(\.hudTheme) private var theme
+
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        VStack(spacing: 8) {
+            switch store.connection {
+            case .noKey:
+                Image(systemName: "key.fill").font(.title).foregroundStyle(colors.accent)
+                Text("Add your Factory API key to get started").font(colors.font(.callout, weight: .semibold))
+                HStack {
+                    Button("Open Settings") { AppDelegate.shared?.showSettings() }
+                    Button("Try demo mode") { store.settings.demoMode = true }
+                }
+                .controlSize(.small)
+            case .unauthorized(let message):
+                Image(systemName: "lock.trianglebadge.exclamationmark").font(.title).foregroundStyle(colors.danger)
+                Text(message).font(colors.font(.callout))
+                Button("Update key…") { AppDelegate.shared?.showSettings() }.controlSize(.small)
+            case .connecting:
+                ProgressView().controlSize(.small)
+                Text("Connecting to Factory…").font(colors.font(.caption)).foregroundStyle(colors.secondary)
+            default:
+                Image(systemName: store.filterText.isEmpty ? "moon.zzz.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.title2).foregroundStyle(colors.secondary)
+                Text(store.filterText.isEmpty ? "All quiet. No droids to show." : "Nothing matches “\(store.filterText)”")
+                    .font(colors.font(.caption)).foregroundStyle(colors.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .foregroundStyle(colors.text)
+    }
+}
+
+struct AllClearBanner: View {
+    @Environment(\.hudTheme) private var theme
+    var body: some View {
+        let colors = ThemeColors(theme: theme)
+        VStack(spacing: 4) {
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 34)).foregroundStyle(colors.state(.running))
+                .hudGlow(colors.state(.running), enabled: true, radius: 12)
+            Text(theme.monospaced ? "ALL CLEAR" : "All droids done")
+                .font(.system(size: 14, weight: .heavy, design: theme.monospaced ? .monospaced : .rounded))
+                .tracking(theme.monospaced ? 3 : 0)
+                .foregroundStyle(colors.text)
+        }
+        .padding(18)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.bottom, 40)
+    }
+}
+
+/// NSVisualEffectView bridge for the frosted-glass panel background.
+struct VisualEffectBackground: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = material
+        v.blendingMode = .behindWindow
+        v.state = .active
+        return v
+    }
+    func updateNSView(_ v: NSVisualEffectView, context: Context) { v.material = material }
+}
+#endif
