@@ -2,89 +2,65 @@ import XCTest
 @testable import DroidHUDCore
 
 final class SubwayLayoutTests: XCTestCase {
-    private let size = CGSize(width: 420, height: 400)
-    private let metrics = SubwayMetrics(axis: .horizontal, alongStart: 100, alongEnd: 20, crossStart: 40, crossEnd: 40)
+    typealias L = SubwayLayout
+    let now = ModeDroid.demoNow
 
-    func testStationsRunInOrderInsideTheTrack() {
-        let map = SubwayLayout.map(trains: [], size: size, metrics: metrics)
-        let along = map.stations.map(\.along)
-        XCTAssertEqual(map.stations.map(\.stage), SubwayStage.allCases)
-        XCTAssertEqual(along, along.sorted())
-        XCTAssertGreaterThanOrEqual(along.first!, 100)
-        XCTAssertLessThanOrEqual(along.last!, 400)
+    func d(_ id: String, _ s: ModeStatus, ws: String? = nil, started: Double = -600, last: Double = -10) -> ModeDroid {
+        ModeDroid(id: id, title: "T \(id)", status: s, workstream: ws,
+                  startedAt: now.addingTimeInterval(started), lastActivity: now.addingTimeInterval(last))
     }
 
-    func testOneLinePerWorkstreamUnassignedLast() {
-        let trains = [SubwayTrainInput(id: "1", line: nil, stage: .working),
-                      SubwayTrainInput(id: "2", line: "web", stage: .queued),
-                      SubwayTrainInput(id: "3", line: "billing", stage: .done)]
-        let map = SubwayLayout.map(trains: trains, size: size, metrics: metrics)
-        XCTAssertEqual(map.lines.map(\.name), ["billing", "web", SubwayLayout.unassignedName])
-        XCTAssertEqual(map.lines.map(\.bullet), ["A", "B", "C"])
-        XCTAssertEqual(map.trains.count, 3)
+    func testPlacesFollowTheLifecycle() {
+        XCTAssertEqual(L.Place(.working), .station(.working))
+        XCTAssertEqual(L.Place(.waiting), .held)
+        XCTAssertEqual(L.Place(.error), .held)
+        XCTAssertEqual(L.Place(.idle), .station(.review))
+        XCTAssertEqual(L.Place(.done), .station(.done))
+        XCTAssertEqual(L.Stage.allCases.map(\.label), ["WORKING", "REVIEW", "DONE"])
     }
 
-    func testTooManyLinesMergeIntoOther() {
-        let trains = (0..<30).map { SubwayTrainInput(id: "\($0)", line: "ws\($0 % 15)", stage: .working) }
-        let small = SubwayMetrics(axis: .horizontal, crossStart: 0, crossEnd: 0, minLineSpacing: 40)
-        let map = SubwayLayout.map(trains: trains, size: CGSize(width: 400, height: 120), metrics: small)
-        XCTAssertEqual(map.lines.count, 4)
-        XCTAssertEqual(map.lines.last?.key, SubwayLayout.otherLineKey)
-        XCTAssertEqual(map.lines.last?.mergedLines, 12)
-        let shown = map.trains.count + map.overflow.reduce(0) { $0 + $1.count }
-        XCTAssertEqual(shown, 30, "every train is drawn or counted in a +N marker")
+    func testLinesByUrgencyThenBusiestWithQuietLinesLast() {
+        let lines = L.lines([d("a", .idle, ws: "quiet"), d("b", .working, ws: "one"),
+                             d("c", .working, ws: "two"), d("c2", .working, ws: "two"),
+                             d("e", .error, ws: "fault"), d("h", .waiting, ws: "hold"), d("u", .working),
+                             d("z", .done, ws: "alpha")])
+        XCTAssertEqual(lines.map(\.name), ["hold", "fault", "two", "one", L.unassigned, "alpha", "quiet"])
+        XCTAssertEqual(lines.map(\.isQuiet), [false, false, false, false, false, true, true])
     }
 
-    func testCrowdedPlatformOverflows() {
-        let trains = (0..<60).map { SubwayTrainInput(id: "\($0)", line: "a", stage: .review) }
-        let map = SubwayLayout.map(trains: trains, size: size, metrics: metrics)
-        XCTAssertEqual(map.trains.count + map.overflow.reduce(0) { $0 + $1.count }, 60)
-        XCTAssertFalse(map.overflow.isEmpty)
-        // Priority order: the first trains stay visible.
-        XCTAssertTrue(map.trains.contains { $0.id == "0" })
+    func testLineMembersLongestRunningFirstAndAlertsWaitingFirst() {
+        let l = L.lines([d("new", .working, ws: "w", started: -60), d("old", .working, ws: "w", started: -6000),
+                         d("e", .error, ws: "w", last: -50), d("h2", .waiting, ws: "w", last: -10),
+                         d("h1", .waiting, ws: "w", last: -500)])[0]
+        XCTAssertEqual(l.droids.prefix(2).map(\.id), ["old", "e"])
+        XCTAssertEqual(l.alerts.map(\.id), ["h1", "h2", "e"])
     }
 
-    func testPackKeepsPitchAndBounds() {
-        let out = SubwayLayout.pack(desired: [10, 10, 11, 50], pitch: 8, lower: 0, upper: 100)
-        for (a, b) in zip(out, out.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 8 - 1e-6) }
-        XCTAssertTrue(out.allSatisfy { $0 >= 0 && $0 <= 100 })
-        XCTAssertEqual(SubwayLayout.pack(desired: [], pitch: 8, lower: 0, upper: 10), [])
+    func testTrackPlacesTrainsBetweenTheRightStations() {
+        let ds = [d("w1", .working, started: -900), d("w2", .working, started: -60), d("h", .waiting),
+                  d("r", .idle), d("x", .done)]
+        let t = L.track(ds, width: 200, pitch: 10)
+        XCTAssertEqual(t.stations[.working], 0); XCTAssertEqual(t.stations[.review], 120); XCTAssertEqual(t.stations[.done], 200)
+        let x = Dictionary(t.trains.map { ($0.id, $0.x) }, uniquingKeysWith: { a, _ in a })
+        XCTAssertEqual(x["w2"], 5, "newest working train sits at WORKING")
+        XCTAssertEqual(x["w1"], 15, "the longest-running one is nearest REVIEW")
+        XCTAssertEqual(x["h"], 110, "held trains stop before REVIEW")
+        XCTAssertEqual(x["r"], 130)
+        XCTAssertEqual(x["x"], 195)
+        XCTAssertTrue(t.overflow.isEmpty)
     }
 
-    func testWorkingTrainsAdvanceWithProgress() {
-        let a = SubwayTrainInput(id: "a", line: "x", stage: .working, progress: 0)
-        let b = SubwayTrainInput(id: "b", line: "x", stage: .working, progress: 1)
-        let map = SubwayLayout.map(trains: [a, b], size: size, metrics: metrics)
-        let pa = map.trains.first { $0.id == "a" }!.along, pb = map.trains.first { $0.id == "b" }!.along
-        XCTAssertLessThan(pa, pb)
-        XCTAssertLessThan(pb, map.station(.review))
-    }
-
-    func testHitTest() {
-        let map = SubwayLayout.map(trains: [SubwayTrainInput(id: "t", line: "x", stage: .done)], size: size,
-                                   metrics: metrics)
-        let t = map.trains[0]
-        XCTAssertEqual(map.hitTest(t.center), "t")
-        XCTAssertNil(map.hitTest(CGPoint(x: t.center.x, y: t.center.y + 50)))
-    }
-
-    func testVerticalAxisSwapsCoordinates() {
-        let m = SubwayMetrics(axis: .vertical, alongStart: 40, alongEnd: 40, crossStart: 60, crossEnd: 10)
-        let map = SubwayLayout.map(trains: [SubwayTrainInput(id: "t", line: "x", stage: .queued)],
-                                   size: CGSize(width: 220, height: 700), metrics: m)
-        XCTAssertEqual(map.lines[0].start.x, map.lines[0].end.x)
-        XCTAssertLessThan(map.lines[0].start.y, map.lines[0].end.y)
-    }
-
-    func testHelpers() {
-        XCTAssertEqual(SubwayLayout.bullet(0), "A")
-        XCTAssertEqual(SubwayLayout.bullet(25), "Z")
-        XCTAssertEqual(SubwayLayout.bullet(26), "27")
-        let now = Date(timeIntervalSince1970: 100_000)
-        XCTAssertEqual(SubwayLayout.cars(startedAt: now.addingTimeInterval(-60), now: now), 1)
-        XCTAssertEqual(SubwayLayout.cars(startedAt: now.addingTimeInterval(-3600), now: now), 2)
-        XCTAssertEqual(SubwayLayout.cars(startedAt: now.addingTimeInterval(-3 * 3600), now: now), 3)
-        XCTAssertEqual(SubwayLayout.freshness(lastActivity: now, now: now), 1)
-        XCTAssertEqual(SubwayLayout.freshness(lastActivity: now.addingTimeInterval(-7200), now: now), 0.45)
+    func testCrowdedTrackKeepsHeldTrainsAndCountsTheRest() {
+        let ds = (0..<30).map { d("w\($0)", .working, started: Double(-$0 * 60)) } + [d("h", .waiting)]
+        // Working stretch 5...110 at pitch 10: 11 slots, 1 held, 8 working and a two-slot "+22".
+        let t = L.track(ds, width: 200, pitch: 10)
+        XCTAssertTrue(t.trains.contains { $0.id == "h" })
+        XCTAssertEqual(t.trains.filter { $0.place == .station(.working) }.count, 8)
+        XCTAssertEqual(t.overflow, [L.Overflow(place: .station(.working), x: 90, count: 22)])
+        let rd = (0..<20).map { d("r\($0)", .idle) } + (0..<20).map { d("x\($0)", .done) }
+        let t2 = L.track(rd, width: 200, pitch: 10)
+        XCTAssertEqual(t2.trains.count + t2.overflow.reduce(0) { $0 + $1.count }, 40)
+        XCTAssertEqual(t2.overflow.count, 2)
+        XCTAssertTrue(t2.trains.allSatisfy { $0.x >= 130 && $0.x <= 195 })
     }
 }
